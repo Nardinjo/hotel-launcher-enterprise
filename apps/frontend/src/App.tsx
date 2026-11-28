@@ -13,6 +13,7 @@ import { AppsPage } from './pages/apps/AppsPage';
 import { LineupPage } from './pages/iptv/LineupPage';
 import { CampaignPage } from './pages/ota/CampaignPage';
 import { OtaPage } from './pages/ota/OtaPage';
+import { MonitoringPage } from './pages/monitoring/MonitoringPage';
 import { LineupsPage } from './pages/iptv/LineupsPage';
 import { CommandsPage } from './pages/commands/CommandsPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
@@ -70,6 +71,7 @@ export function App() {
           <Route path="/fleet/hotels/:hotelId" element={<RequirePermission permissions={['hotels.read']}><HotelDetailPage /></RequirePermission>} />
           <Route path="/fleet/devices" element={<RequirePermission permissions={['devices.read']}><DevicesPage /></RequirePermission>} />
           <Route path="/fleet/commands" element={<RequirePermission permissions={['devices.read']}><CommandsPage /></RequirePermission>} />
+          <Route path="/monitoring" element={<RequirePermission permissions={['monitoring.read']}><MonitoringPage /></RequirePermission>} />
           <Route path="/fleet/alerts" element={<RequirePermission permissions={['monitoring.read']}><AlertsPage /></RequirePermission>} />
           <Route path="/branding" element={<RequirePermission permissions={['branding.read']}><BrandingPage /></RequirePermission>} />
           <Route path="/branding/:themeId" element={<RequirePermission permissions={['branding.read']}><ThemeEditorPage /></RequirePermission>} />

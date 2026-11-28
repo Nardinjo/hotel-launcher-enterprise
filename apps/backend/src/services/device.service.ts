@@ -2,7 +2,8 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import {
   DEVICE_MAX_TAGS,
   DEVICE_OFFLINE_AFTER_SECONDS,
-  DEVICE_WARNING_THRESHOLDS,
+  type AlertRuleSet,
+  type AlertSeverity,
   type Device,
   type DeviceConfig,
   type DeviceHeartbeat,
@@ -31,6 +32,7 @@ import { Errors } from '../utils/errors.js';
 import { nowIso, parseJson, toIso, toIsoRequired } from '../utils/time.js';
 import { alertService, type AlertService } from './alert.service.js';
 import { appService } from './app.service.js';
+import { alertRules } from './alert-rules.js';
 import { otaService } from './ota.service.js';
 import { IptvRepository } from '../repositories/iptv.repository.js';
 import { ThemeRepository } from '../repositories/theme.repository.js';
@@ -47,32 +49,36 @@ const hashSecret = (secret: string) => createHash('sha256').update(secret).diges
 
 interface HealthIssue {
   type: string;
+  severity: AlertSeverity;
   message: string;
   details: Record<string, unknown>;
 }
 
-/** Evaluates heartbeat metrics against warning thresholds. */
-export function evaluateHealth(m: DeviceMetrics): HealthIssue[] {
+/** Evaluates heartbeat metrics against the enabled rules of the TV's hotel. */
+export function evaluateHealth(m: DeviceMetrics, rules: AlertRuleSet): HealthIssue[] {
   const issues: HealthIssue[] = [];
-  if (m.temperatureC !== undefined && m.temperatureC >= DEVICE_WARNING_THRESHOLDS.temperatureC) {
-    issues.push({ type: 'device_high_temperature', message: `Temperature is ${m.temperatureC.toFixed(0)} °C`, details: { temperatureC: m.temperatureC } });
+  const temp = rules.device_high_temperature;
+  if (temp.enabled && m.temperatureC !== undefined && m.temperatureC >= temp.threshold) {
+    issues.push({ type: 'device_high_temperature', severity: temp.severity, message: `Temperature is ${m.temperatureC.toFixed(0)} °C`, details: { temperatureC: m.temperatureC, threshold: temp.threshold } });
   }
-  if (m.storageTotalMb && m.storageUsedMb !== undefined) {
+  const storage = rules.device_low_storage;
+  if (storage.enabled && m.storageTotalMb && m.storageUsedMb !== undefined) {
     const freePct = ((m.storageTotalMb - m.storageUsedMb) / m.storageTotalMb) * 100;
-    if (freePct < DEVICE_WARNING_THRESHOLDS.storageFreePercent) {
-      issues.push({ type: 'device_low_storage', message: `Only ${freePct.toFixed(1)}% storage free`, details: { freePercent: freePct } });
+    if (freePct < storage.threshold) {
+      issues.push({ type: 'device_low_storage', severity: storage.severity, message: `Only ${freePct.toFixed(1)}% storage free`, details: { freePercent: freePct, threshold: storage.threshold } });
     }
   }
-  if (m.memoryTotalMb && m.memoryUsedMb !== undefined) {
+  const memory = rules.device_low_memory;
+  if (memory.enabled && m.memoryTotalMb && m.memoryUsedMb !== undefined) {
     const freePct = ((m.memoryTotalMb - m.memoryUsedMb) / m.memoryTotalMb) * 100;
-    if (freePct < DEVICE_WARNING_THRESHOLDS.memoryFreePercent) {
-      issues.push({ type: 'device_low_memory', message: `Only ${freePct.toFixed(1)}% memory free`, details: { freePercent: freePct } });
+    if (freePct < memory.threshold) {
+      issues.push({ type: 'device_low_memory', severity: memory.severity, message: `Only ${freePct.toFixed(1)}% memory free`, details: { freePercent: freePct, threshold: memory.threshold } });
     }
   }
   return issues;
 }
 
-const HEALTH_ALERT_TYPES = ['device_high_temperature', 'device_low_storage', 'device_low_memory'];
+export const HEALTH_ALERT_TYPES = ['device_high_temperature', 'device_low_storage', 'device_low_memory'];
 
 /** Heartbeats are kept at most once per slot for charts. */
 export const METRIC_SAMPLE_INTERVAL_MS = 5 * 60_000;
@@ -239,7 +245,7 @@ export class DeviceService {
   async heartbeat(deviceId: string, payload: DeviceHeartbeat, ipAddress: string | null): Promise<DeviceStatus> {
     const row = await this.devices.findById(deviceId);
     if (!row) throw Errors.notFound('Device');
-    const issues = evaluateHealth(payload.metrics);
+    const issues = evaluateHealth(payload.metrics, await alertRules.forHotel(row.hotel_id));
     const status: DeviceStatus = issues.length ? 'warning' : 'online';
     const wasOffline = row.status === 'offline';
     const now = Date.now();
@@ -258,10 +264,13 @@ export class DeviceService {
     });
     const raised = new Set(issues.map((i) => i.type));
     for (const issue of issues) {
-      await this.alerts.raise({ hotelId: row.hotel_id, deviceId, type: issue.type, severity: 'warning', message: issue.message, details: issue.details });
+      await this.alerts.raise({ hotelId: row.hotel_id, deviceId, type: issue.type, severity: issue.severity, message: issue.message, details: issue.details });
     }
     for (const type of HEALTH_ALERT_TYPES) if (!raised.has(type)) await this.alerts.resolveForDevice(deviceId, type);
-    if (wasOffline) eventBus.emit('device.online', { deviceId, hotelId: row.hotel_id });
+    if (wasOffline) {
+      await this.alerts.resolveForDevice(deviceId, 'device_offline');
+      eventBus.emit('device.online', { deviceId, hotelId: row.hotel_id });
+    }
     if (payload.launcherVersionCode !== undefined && payload.launcherVersionCode !== (row.launcher_version_code == null ? null : Number(row.launcher_version_code))) {
       await otaService.launcherChanged(deviceId);
     }

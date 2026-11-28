@@ -29,6 +29,16 @@ export class AlertRepository {
     return this.conn<AlertRow>('alerts').where({ device_id: deviceId, type }).whereNot('status', 'resolved').first();
   }
 
+  /** The unresolved hotel-wide alert (no TV) of a type, if any. */
+  findActiveForHotel(hotelId: string, type: string): Promise<AlertRow | undefined> {
+    return this.conn<AlertRow>('alerts').where({ hotel_id: hotelId, type }).whereNull('device_id').whereNot('status', 'resolved').first();
+  }
+
+  /** Unresolved alerts of the given types. */
+  activeOfTypes(types: string[]): Promise<AlertRow[]> {
+    return this.conn<AlertRow>('alerts').whereIn('type', types).whereNot('status', 'resolved');
+  }
+
   async insert(row: AlertRow): Promise<void> {
     await this.conn('alerts').insert({ ...row, details: row.details === null ? null : JSON.stringify(row.details) });
   }

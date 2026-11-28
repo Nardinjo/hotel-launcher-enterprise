@@ -34,8 +34,8 @@ export function useFleetRealtime(enabled = true): { connected: boolean } {
       schedule('devices', 'dashboard', 'hotels');
     };
     // Rooms show whether their TVs are online.
-    const onStatus = () => schedule('devices', 'dashboard', 'hotels', 'rooms');
-    const onAlert = () => schedule('alerts', 'dashboard');
+    const onStatus = () => schedule('devices', 'dashboard', 'hotels', 'rooms', 'monitoring');
+    const onAlert = () => schedule('alerts', 'dashboard', 'monitoring');
     const onCommand = () => schedule('commands');
 
     socket.on('deviceUpdate', onUpdate);

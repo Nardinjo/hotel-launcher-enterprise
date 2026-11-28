@@ -4,6 +4,7 @@ import { CommandRepository } from '../repositories/command.repository.js';
 import { DeviceHistoryRepository } from '../repositories/device-history.repository.js';
 import { RefreshTokenRepository } from '../repositories/refresh-token.repository.js';
 import { iptvService } from '../services/iptv.service.js';
+import { notificationService } from '../services/notification.service.js';
 
 const HOUR = 3_600_000;
 /** Connection events are kept longer than metric samples: they are small and explain outages. */
@@ -36,6 +37,12 @@ export function startMaintenanceJobs(): () => void {
       if (programmes) logger.info({ programmes }, 'Purged past programme guide entries');
     } catch (err) {
       logger.error({ err }, 'Programme guide purge failed');
+    }
+    try {
+      const deliveries = await notificationService.purge();
+      if (deliveries) logger.info({ deliveries }, 'Purged old notification deliveries');
+    } catch (err) {
+      logger.error({ err }, 'Notification delivery purge failed');
     }
   };
   const timer = setInterval(run, HOUR);

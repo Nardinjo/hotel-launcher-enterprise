@@ -7,6 +7,7 @@ import { db } from './database/knex.js';
 import { startFleetJobs } from './jobs/fleet.job.js';
 import { startMaintenanceJobs } from './jobs/maintenance.job.js';
 import { createSocketServer } from './socket/index.js';
+import { notificationService } from './services/notification.service.js';
 
 async function main(): Promise<void> {
   await prepareDatabase();
@@ -15,7 +16,9 @@ async function main(): Promise<void> {
   const sockets = createSocketServer(httpServer);
   const stopMaintenance = startMaintenanceJobs();
   const stopFleet = startFleetJobs();
+  const stopNotifications = notificationService.start();
   const stopJobs = () => {
+    stopNotifications();
     stopMaintenance();
     stopFleet();
   };
