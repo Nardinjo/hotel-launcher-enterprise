@@ -33,6 +33,7 @@ import { nowIso, parseJson, toIso, toIsoRequired } from '../utils/time.js';
 import { alertService, type AlertService } from './alert.service.js';
 import { appService } from './app.service.js';
 import { alertRules } from './alert-rules.js';
+import { mediaLibraryService } from './media-library.service.js';
 import { otaService } from './ota.service.js';
 import { IptvRepository } from '../repositories/iptv.repository.js';
 import { ThemeRepository } from '../repositories/theme.repository.js';
@@ -370,6 +371,8 @@ export class DeviceService {
         await auditService.record(actor.ctx, { action: 'device.tags', entityType: 'device', entityId: id, metadata: { from: current, to: next } }, trx);
       });
       await this.publish(id);
+      // Signage schedules and update campaigns pick TVs by tag.
+      eventBus.emit('device.config_changed', { deviceId: id });
     }
     return this.get(actor.hotelScope, id);
   }
@@ -391,7 +394,10 @@ export class DeviceService {
       await repo.remove(ids, remove);
       await auditService.record(actor.ctx, { action: 'device.bulk_tags', entityType: 'device', metadata: { devices: ids.length, deviceIds: ids.slice(0, 50), add, remove } }, trx);
     });
-    for (const id of ids) await this.publish(id);
+    for (const id of ids) {
+      await this.publish(id);
+      eventBus.emit('device.config_changed', { deviceId: id });
+    }
     return { updated: ids.length };
   }
 
@@ -457,6 +463,7 @@ export class DeviceService {
       branding: resolveBranding(hotel ?? null, hotel ? await new ThemeRepository().publishedForHotel(hotel.id) : undefined),
       apps: hotel ? await appService.forHotel(hotel.id) : [],
       ota: await otaService.forDevice(device.id),
+      media: hotel ? await mediaLibraryService.forDevice(hotel, (await new DeviceTagRepository().forDevices([device.id])).get(device.id) ?? []) : [],
       iptv: lineup ? { lineupId: lineup.id, version: lineup.version, channelCount: Number(lineup.channel_count), guideUpdatedAt: toIso(lineup.guide_imported_at) } : null,
       generatedAt: nowIso(),
     };

@@ -10,6 +10,7 @@ import * as m20261128000009 from './20261128000009_apps.js';
 import * as m20261128000010 from './20261128000010_ota.js';
 import * as m20261128000011 from './20261128000011_monitoring.js';
 import * as m20261128000012 from './20261128000012_assist.js';
+import * as m20261128000013 from './20261128000013_media.js';
 import * as m20261128000004 from './20261128000004_room_stays.js';
 
 interface Migration {
@@ -31,6 +32,7 @@ const migrations: Record<string, Migration> = {
   '20261128000010_ota': m20261128000010,
   '20261128000011_monitoring': m20261128000011,
   '20261128000012_assist': m20261128000012,
+  '20261128000013_media': m20261128000013,
 };
 
 /** Bundled migration source so migrations work identically from tsx and compiled dist. */

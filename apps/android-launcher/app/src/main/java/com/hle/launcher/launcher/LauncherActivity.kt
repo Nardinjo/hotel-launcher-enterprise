@@ -89,7 +89,14 @@ class LauncherActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        application.container.signage.homeInteraction()
         application.container.homeVisible.value = true
+    }
+
+    /** Any remote key on the home screen restarts the screensaver's idle time. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        application.container.signage.homeInteraction()
     }
 
     override fun onPause() {

@@ -27,10 +27,16 @@ import com.hle.launcher.network.ServerProbe
 import com.hle.launcher.ota.OtaManager
 import com.hle.launcher.security.KeystoreSecretProtector
 import com.hle.launcher.settings.ServerConfigRepository
+import com.hle.launcher.signage.SignageController
+import com.hle.launcher.signage.SignageLibrary
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -90,13 +96,23 @@ class AppContainer(app: Application) {
     }
     val appIcons = MediaCache(apiClientFactory.http, app.cacheDir, "app-icons")
 
-    /** Whether the home screen is in front; launcher updates wait for it so no guest is interrupted. */
+    /** Whether the home screen is in front. */
     val homeVisible = MutableStateFlow(false)
-    val ota = OtaManager(app, appScope, credentials, apiClientFactory, guestConfig.config, homeVisible, BuildConfig.VERSION_CODE) {
+
+    /** Signage and screensaver playlists, stored on the TV so they play offline. */
+    val signageLibrary = SignageLibrary(appScope, credentials, guestConfig.config, apiClientFactory.http, File(app.filesDir, "signage"))
+    val signage = SignageController(app, appScope, signageLibrary, homeVisible)
+
+    /** Nobody is using the TV: the home screen, signage or the screensaver is showing. Launcher updates wait for it. */
+    private val unattended = combine(homeVisible, signage.showing) { home, playing -> home || playing }
+        .stateIn(appScope, SharingStarted.Eagerly, false)
+    val ota = OtaManager(app, appScope, credentials, apiClientFactory, guestConfig.config, unattended, BuildConfig.VERSION_CODE) {
         deviceControls.managementMode() == ManagementMode.DEVICE_OWNER
     }
 
     init {
+        signageLibrary.start()
+        signage.start()
         // Keep the live TV channels and guide in step with the hotel's configuration.
         appScope.launch { guestConfig.config.map { it?.iptv }.distinctUntilChanged().collect { iptv.sync(it) } }
         // Install the hotel's apps and report what this TV has.

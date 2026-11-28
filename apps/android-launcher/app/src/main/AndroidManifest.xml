@@ -81,6 +81,16 @@
             android:screenOrientation="landscape"
             android:theme="@style/Theme.HotelLauncher.GuidedStep" />
 
+        <!-- Signage and screensaver playlists, full screen over the home screen. -->
+        <activity
+            android:name=".signage.SignageActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.HotelLauncher.Player" />
+
         <!-- Asks the checked-in guest before staff may see the screen (remote assistance). -->
         <activity
             android:name=".assist.ConsentActivity"
