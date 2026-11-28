@@ -1,0 +1,23 @@
+import type { Knex } from 'knex';
+import * as m20261128000001 from './20261128000001_auth_rbac_audit.js';
+
+interface Migration {
+  up: (knex: Knex) => Promise<void>;
+  down: (knex: Knex) => Promise<void>;
+}
+
+/** Ordered list of migrations. Append new migrations; never edit applied ones. */
+const migrations: Record<string, Migration> = {
+  '20261128000001_auth_rbac_audit': m20261128000001,
+};
+
+/** Bundled migration source so migrations work identically from tsx and compiled dist. */
+export const migrationSource: Knex.MigrationSource<string> = {
+  getMigrations: async () => Object.keys(migrations).sort(),
+  getMigrationName: (name) => name,
+  getMigration: async (name) => {
+    const migration = migrations[name];
+    if (!migration) throw new Error(`Unknown migration ${name}`);
+    return migration;
+  },
+};

@@ -1,0 +1,33 @@
+# Security model
+
+## Authentication
+
+- **Passwords** are hashed with Argon2id (19 MiB, t=2). Hashes are upgraded transparently on login when parameters change. Policy: 12–128 characters with upper, lower and digit (`packages/shared/src/api.ts`).
+- **Login** returns the same error for unknown emails and wrong passwords, and spends equal time on both. After `LOGIN_MAX_FAILED_ATTEMPTS` failures the account locks for `LOGIN_LOCKOUT_MINUTES`; administrators can unlock it. Login is also rate limited per IP.
+- **Access tokens** are HS256 JWTs (default 15 minutes) carrying only the user id and session id. They are held in memory by the web admin, never in storage.
+- **Refresh tokens** are 384-bit random values, stored only as SHA-256 hashes, delivered in an `HttpOnly; SameSite=Strict` cookie scoped to `/api/v1/auth`. Every refresh rotates the token. Presenting an already-rotated token more than 15 seconds after rotation is treated as theft: the whole session is revoked and the event is audited. Within 15 seconds it is treated as a concurrent refresh from another tab and answered with `REFRESH_RACE` so the client retries with the new cookie.
+- **CSRF**: the two cookie-authenticated endpoints (`/auth/refresh`, `/auth/logout`) require a double-submit `X-CSRF-Token` header matching the `hle_csrf` cookie. All other endpoints use the `Authorization` header and are not CSRF-exposed.
+- **Immediate revocation**: every request resolves the user and session from the database (cached ≤10 s, invalidated instantly on the same node). Disabling a user, resetting a password, logging out or revoking a session ends access and disconnects that session's sockets.
+- **Forced password change**: users created or reset with "must change password" can only reach `/auth/*` until they change it.
+
+## Authorization
+
+- Permissions are fine-grained keys (`users.update`, `devices.command.privileged`, …) defined once in `packages/shared/src/permissions.ts` and synced to the database on start.
+- Roles bundle permissions; users may hold several roles. Five built-in roles are seeded; their permissions can be edited except Super Administrator, which always holds everything.
+- **Escalation guard**: an administrator can only grant, revoke or assign permissions they hold themselves, and can only reset passwords or delete users whose roles they could have assigned.
+- **Lock-out guard**: a change that would leave no active Super Administrator is rolled back.
+- Users cannot disable, delete or change the roles of their own account.
+
+## Audit log
+
+Every sign-in (success and failure), lockout, logout, session revocation, password change and
+user/role change is recorded with actor, IP, user agent, request id and a structured diff.
+Audit entries are written in the same transaction as the change they describe. The log is
+filterable, exportable (CSV with formula-injection protection, or JSON; exports are themselves
+audited) and streamed live to authorised admins over Socket.IO.
+
+## Transport and headers
+
+Helmet (strict CSP for the JSON API, frame-ancestors none), CORS allow-list from `CORS_ORIGINS`,
+`Cache-Control: no-store`, 1 MB JSON body limit, global rate limit, request ids on every response.
+`COOKIE_SECURE=true` is enforced in production. TLS termination (Nginx + Let's Encrypt) is part of Phase 20.

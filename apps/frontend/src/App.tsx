@@ -1,0 +1,63 @@
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { Box, CircularProgress } from '@mui/material';
+import { RequirePermission } from './components/RequirePermission';
+import { useAuth } from './context/AuthContext';
+import { AppLayout } from './layouts/AppLayout';
+import { AccountPage } from './pages/account/AccountPage';
+import { AuditLogPage } from './pages/audit/AuditLogPage';
+import { ForcePasswordChangePage } from './pages/ForcePasswordChangePage';
+import { LoginPage } from './pages/LoginPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { RolesPage } from './pages/roles/RolesPage';
+import { UsersPage } from './pages/users/UsersPage';
+import { defaultPath } from './utils/navigation';
+
+function FullScreenLoader() {
+  return (
+    <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+      <CircularProgress aria-label="Loading" />
+    </Box>
+  );
+}
+
+function RequireAuth() {
+  const { status, user } = useAuth();
+  const location = useLocation();
+  if (status === 'loading') return <FullScreenLoader />;
+  if (status === 'anonymous') return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  if (user?.mustChangePassword && location.pathname !== '/change-password') return <Navigate to="/change-password" replace />;
+  return <Outlet />;
+}
+
+function AnonymousOnly() {
+  const { status } = useAuth();
+  if (status === 'loading') return <FullScreenLoader />;
+  if (status === 'authenticated') return <Navigate to="/" replace />;
+  return <Outlet />;
+}
+
+function Home() {
+  const { can } = useAuth();
+  return <Navigate to={defaultPath(can)} replace />;
+}
+
+export function App() {
+  return (
+    <Routes>
+      <Route element={<AnonymousOnly />}>
+        <Route path="/login" element={<LoginPage />} />
+      </Route>
+      <Route element={<RequireAuth />}>
+        <Route path="/change-password" element={<ForcePasswordChangePage />} />
+        <Route element={<AppLayout />}>
+          <Route index element={<Home />} />
+          <Route path="/admin/users" element={<RequirePermission permissions={['users.read']}><UsersPage /></RequirePermission>} />
+          <Route path="/admin/roles" element={<RequirePermission permissions={['roles.read']}><RolesPage /></RequirePermission>} />
+          <Route path="/admin/audit" element={<RequirePermission permissions={['audit.read']}><AuditLogPage /></RequirePermission>} />
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Route>
+    </Routes>
+  );
+}

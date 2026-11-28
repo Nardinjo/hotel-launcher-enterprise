@@ -1,0 +1,55 @@
+import compression from 'compression';
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express, { type Express } from 'express';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import { API_PREFIX } from '@hle/shared';
+import { corsOrigins, env } from './config/env.js';
+import { logger } from './config/logger.js';
+import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { apiLimiter } from './middleware/rate-limit.js';
+import { requestContext } from './middleware/request-context.js';
+import { apiRouter } from './routes/index.js';
+
+export function createApp(): Express {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', env.TRUST_PROXY);
+
+  app.use(requestContext);
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req) => (req as express.Request).requestId,
+      customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info'),
+      autoLogging: { ignore: (req) => req.url?.startsWith(`${API_PREFIX}/health`) ?? false },
+    }),
+  );
+  app.use(
+    helmet({
+      contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+      crossOriginResourcePolicy: { policy: 'same-site' },
+    }),
+  );
+  app.use(
+    cors({
+      origin: (origin, cb) => cb(null, !origin || corsOrigins.includes(origin)),
+      credentials: true,
+      exposedHeaders: ['X-Request-Id', 'Content-Disposition'],
+      maxAge: 600,
+    }),
+  );
+  app.use(compression());
+  app.use(express.json({ limit: '1mb' }));
+  app.use(cookieParser());
+  app.use((_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
+  app.use(API_PREFIX, apiLimiter, apiRouter);
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}
