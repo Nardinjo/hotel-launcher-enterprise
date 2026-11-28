@@ -85,8 +85,9 @@ Android unit tests, lint and debug APK build.
 | 2 | Dashboard with live fleet status, plus the data behind it: hotels, rooms, TV enrollment, heartbeats and health alerts (parts of phases 3, 4, 5 and 11) | Done |
 | 3 | Hotels: guest languages and welcome messages, stay times, guest Wi-Fi, logo and accent colour, room CSV import and export, TV home screen driven by the hotel's settings | Done |
 | 4 | Rooms: guest check-in and check-out with stay history, floor map with occupancy and TV status, bulk status changes, TVs greeting the checked-in guest by name in their language | Done |
-| 5 | TV fleet | Next |
-| 6–20 | Commands, commands, branding, IPTV, apps, OTA, monitoring, remote assistance, media, messaging, analytics, administration, security hardening, performance, testing, deployment | Planned |
+| 5 | TV fleet: health history charts and connection log with availability, tags with bulk tagging, inventory filters (model, launcher version, tag), CSV export, replacing a broken TV with a new one | Done |
+| 6 | Remote commands | Next |
+| 7–20 | Branding, IPTV, apps, OTA, monitoring, remote assistance, media, messaging, analytics, administration, security hardening, performance, testing, deployment | Planned |
 
 ## Documentation
 

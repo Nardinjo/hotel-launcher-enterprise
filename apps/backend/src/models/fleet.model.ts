@@ -197,7 +197,7 @@ export interface DeviceListRow extends DeviceRow {
   room_number: string | null;
 }
 
-export function toDevice(row: DeviceListRow): Device {
+export function toDevice(row: DeviceListRow, tags: string[] = []): Device {
   return {
     id: row.id,
     hotelId: row.hotel_id,
@@ -218,6 +218,7 @@ export function toDevice(row: DeviceListRow): Device {
     metrics: parseJson<DeviceMetrics>(row.metrics),
     lastSeenAt: toIso(row.last_seen_at),
     registeredAt: toIsoRequired(row.registered_at),
+    tags,
   };
 }
 

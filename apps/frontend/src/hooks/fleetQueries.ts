@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { BulkRoomStatusRequest, CheckInRequest, HotelInput, RoomInput } from '@hle/shared';
+import type { BulkDeviceTagsRequest, BulkRoomStatusRequest, CheckInRequest, HotelInput, RoomInput } from '@hle/shared';
 import {
   alertsApi,
   dashboardApi,
@@ -25,6 +25,9 @@ export const fleetKeys = {
   devices: ['devices'] as const,
   deviceList: (p: DeviceListParams) => ['devices', 'list', p] as const,
   device: (id: string) => ['devices', 'detail', id] as const,
+  // Kept outside the 'devices' prefix: live heartbeats refresh device lists every second, history needn't.
+  deviceHistory: (id: string, hours: number) => ['deviceHistory', id, hours] as const,
+  deviceFacets: (hotelId: string | undefined) => ['deviceFacets', hotelId ?? 'all'] as const,
   alerts: ['alerts'] as const,
   alertList: (p: AlertListParams) => ['alerts', 'list', p] as const,
   dashboard: ['dashboard'] as const,
@@ -39,9 +42,13 @@ export const useHotel = (id: string) => useQuery({ queryKey: fleetKeys.hotel(id)
 export const useRoomList = (hotelId: string, p: RoomListParams, enabled = true) =>
   useQuery({ queryKey: fleetKeys.roomList(hotelId, p), queryFn: () => roomsApi.list(hotelId, p), placeholderData: keepPreviousData, enabled: enabled && !!hotelId });
 export const useEnrollmentCodes = (hotelId: string) => useQuery({ queryKey: fleetKeys.enrollment(hotelId), queryFn: () => enrollmentApi.list(hotelId) });
-export const useDeviceList = (p: DeviceListParams) =>
-  useQuery({ queryKey: fleetKeys.deviceList(p), queryFn: () => devicesApi.list(p), placeholderData: keepPreviousData });
+export const useDeviceList = (p: DeviceListParams, enabled = true) =>
+  useQuery({ queryKey: fleetKeys.deviceList(p), queryFn: () => devicesApi.list(p), placeholderData: keepPreviousData, enabled });
 export const useDevice = (id: string | null) => useQuery({ queryKey: fleetKeys.device(id ?? ''), queryFn: () => devicesApi.get(id!), enabled: !!id });
+export const useDeviceHistory = (id: string | null, hours: number) =>
+  useQuery({ queryKey: fleetKeys.deviceHistory(id ?? '', hours), queryFn: () => devicesApi.history(id!, hours), enabled: !!id, placeholderData: keepPreviousData, refetchInterval: 60_000 });
+export const useDeviceFacets = (hotelId?: string) =>
+  useQuery({ queryKey: fleetKeys.deviceFacets(hotelId), queryFn: () => devicesApi.facets(hotelId), staleTime: 60_000 });
 export const useAlertList = (p: AlertListParams, enabled = true) =>
   useQuery({ queryKey: fleetKeys.alertList(p), queryFn: () => alertsApi.list(p), placeholderData: keepPreviousData, enabled });
 
@@ -112,6 +119,12 @@ export function useDeviceMutations() {
   return {
     update: useMutation({ mutationFn: ({ id, body }: { id: string; body: { name?: string; roomId?: string | null } }) => devicesApi.update(id, body), onSuccess: done }),
     remove: useMutation({ mutationFn: (id: string) => devicesApi.remove(id), onSuccess: done }),
+    setTags: useMutation({ mutationFn: ({ id, tags }: { id: string; tags: string[] }) => devicesApi.setTags(id, tags), onSuccess: () => invalidate(fleetKeys.devices, ['deviceFacets']) }),
+    bulkTags: useMutation({ mutationFn: (b: BulkDeviceTagsRequest) => devicesApi.bulkTags(b), onSuccess: () => invalidate(fleetKeys.devices, ['deviceFacets']) }),
+    replace: useMutation({
+      mutationFn: ({ id, replacementId }: { id: string; replacementId: string }) => devicesApi.replace(id, replacementId),
+      onSuccess: () => { done(); invalidate(['deviceFacets'], ['deviceHistory']); },
+    }),
   };
 }
 

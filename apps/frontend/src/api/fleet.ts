@@ -8,7 +8,10 @@ import type {
   Hotel,
   HotelInput,
   Paginated,
+  BulkDeviceTagsRequest,
   BulkRoomStatusRequest,
+  DeviceFacets,
+  DeviceHistory,
   CheckInRequest,
   Room,
   RoomImportResult,
@@ -50,7 +53,14 @@ export interface DeviceListParams {
   hotelId?: string;
   roomId?: string;
   unassigned?: 'true';
+  tag?: string;
+  manufacturer?: string;
+  model?: string;
+  launcherVersion?: string;
+  androidVersion?: string;
 }
+
+export type DeviceFilterParams = Omit<DeviceListParams, 'page' | 'pageSize' | 'sort' | 'order'>;
 
 export interface AlertListParams {
   page: number;
@@ -117,6 +127,12 @@ export const devicesApi = {
   get: (id: string) => api.get<Device>(`/devices/${id}`).then((r) => r.data),
   update: (id: string, b: { name?: string; roomId?: string | null }) => api.patch<Device>(`/devices/${id}`, b).then((r) => r.data),
   remove: (id: string) => api.delete(`/devices/${id}`).then(() => undefined),
+  history: (id: string, hours: number) => api.get<DeviceHistory>(`/devices/${id}/history`, { params: { hours } }).then((r) => r.data),
+  facets: (hotelId?: string) => api.get<DeviceFacets>('/devices/facets', { params: clean({ hotelId }) }).then((r) => r.data),
+  setTags: (id: string, tags: string[]) => api.put<Device>(`/devices/${id}/tags`, { tags }).then((r) => r.data),
+  bulkTags: (b: BulkDeviceTagsRequest) => api.post<{ updated: number }>('/devices/bulk-tags', b).then((r) => r.data),
+  replace: (id: string, replacementId: string) => api.post<Device>(`/devices/${id}/replace`, { replacementId }).then((r) => r.data),
+  exportCsv: (p: DeviceFilterParams) => api.get<Blob>('/devices/export', { params: clean(p), responseType: 'blob' }).then((r) => r.data),
 };
 
 export const alertsApi = {

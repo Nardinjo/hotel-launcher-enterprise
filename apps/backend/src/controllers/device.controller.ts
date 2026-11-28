@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
+import { DEVICE_HISTORY_MAX_HOURS, DEVICE_MAX_TAGS, DEVICE_TAG_PATTERN } from '@hle/shared';
 import { DEVICE_SORT_COLUMNS } from '../repositories/device.repository.js';
 import { deviceService } from '../services/device.service.js';
 import { listQuerySchema } from '../utils/pagination.js';
@@ -9,12 +10,28 @@ import { actorOf } from './user.controller.js';
 const sortKeys = Object.keys(DEVICE_SORT_COLUMNS) as [keyof typeof DEVICE_SORT_COLUMNS, ...(keyof typeof DEVICE_SORT_COLUMNS)[]];
 const idSchema = z.object({ id: z.uuid() });
 
-const listSchema = listQuerySchema(sortKeys, 'name').extend({
+const tag = z.string().trim().toLowerCase().regex(DEVICE_TAG_PATTERN, 'Tags use lower-case letters, digits and dashes (up to 40)');
+const filterFields = {
   status: z.enum(['online', 'offline', 'warning']).optional(),
   hotelId: z.uuid().optional(),
   roomId: z.uuid().optional(),
   unassigned: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
-});
+  tag: tag.optional(),
+  manufacturer: z.string().max(80).optional(),
+  model: z.string().max(120).optional(),
+  launcherVersion: z.string().max(32).optional(),
+  androidVersion: z.string().max(32).optional(),
+};
+const listSchema = listQuerySchema(sortKeys, 'name').extend(filterFields);
+const exportSchema = z.object({ ...filterFields, search: z.string().trim().max(200).optional() });
+const historySchema = z.object({ hours: z.coerce.number().int().min(1).max(DEVICE_HISTORY_MAX_HOURS).default(24) });
+const facetsSchema = z.object({ hotelId: z.uuid().optional() });
+const tagsSchema = z.object({ tags: z.array(tag).max(DEVICE_MAX_TAGS) }).strict();
+const bulkTagsSchema = z
+  .object({ deviceIds: z.array(z.uuid()).min(1).max(1000), add: z.array(tag).max(DEVICE_MAX_TAGS).optional(), remove: z.array(tag).max(100).optional() })
+  .strict()
+  .refine((v) => (v.add?.length ?? 0) + (v.remove?.length ?? 0) > 0, { message: 'Add or remove at least one tag', path: ['add'] });
+const replaceSchema = z.object({ replacementId: z.uuid() }).strict();
 
 const updateSchema = z.object({ name: z.string().trim().min(1).max(120).optional(), roomId: z.uuid().nullable().optional() }).strict();
 
@@ -48,6 +65,27 @@ export const deviceController = {
   },
   async update(req: Request, res: Response) {
     res.json(await deviceService.update(actorOf(req), parse(idSchema, req.params).id, parse(updateSchema, req.body)));
+  },
+  async history(req: Request, res: Response) {
+    res.json(await deviceService.history(actorOf(req).hotelScope, parse(idSchema, req.params).id, parse(historySchema, req.query).hours));
+  },
+  async facets(req: Request, res: Response) {
+    res.json(await deviceService.facets(actorOf(req).hotelScope, parse(facetsSchema, req.query).hotelId));
+  },
+  async exportCsv(req: Request, res: Response) {
+    const csv = await deviceService.exportCsv(actorOf(req).hotelScope, parse(exportSchema, req.query));
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="tvs-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.send('\uFEFF' + csv);
+  },
+  async setTags(req: Request, res: Response) {
+    res.json(await deviceService.setTags(actorOf(req), parse(idSchema, req.params).id, parse(tagsSchema, req.body).tags));
+  },
+  async bulkTags(req: Request, res: Response) {
+    res.json(await deviceService.bulkTags(actorOf(req), parse(bulkTagsSchema, req.body)));
+  },
+  async replace(req: Request, res: Response) {
+    res.json(await deviceService.replace(actorOf(req), parse(idSchema, req.params).id, parse(replaceSchema, req.body).replacementId));
   },
   async remove(req: Request, res: Response) {
     await deviceService.delete(actorOf(req), parse(idSchema, req.params).id);

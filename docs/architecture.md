@@ -17,7 +17,7 @@ routes → controllers → services → repositories → database (Knex)
 - **database/** holds the Knex instance, bundled migrations and the bootstrap (migrate, sync permissions/roles, create first admin).
 - **realtime/event-bus.ts** is an in-process typed event bus. Services emit domain events (`audit.created`, `session.revoked`, `user.access_changed`); the socket layer fans them out.
 - **socket/** hosts Socket.IO namespaces. `/admin` authenticates with the access token. `/device` is reserved for TVs (Phase 5).
-- **jobs/** contains periodic maintenance (stale refresh-token purge).
+- **jobs/** contains periodic work: marking silent TVs offline and fleet snapshots every 5 minutes, and an hourly purge of stale refresh tokens and device history past retention (health readings 14 days, connection events 90 days). Heartbeats are stored as health readings at most once per TV per 5-minute slot, enforced by a unique index so several API processes never store duplicates.
 
 ### Database portability
 
