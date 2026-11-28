@@ -199,6 +199,15 @@ export function GuestExperienceTab({ hotel, canEdit }: { hotel: Hotel; canEdit: 
             </Stack>
           </CardContent>
         </Card>
+        <Card>
+          <CardHeader title="Live TV" />
+          <CardContent sx={{ pt: 0 }}>
+            <Typography variant="body2" color="text.secondary">
+              {hotel.lineupName ? <>Guests watch the channels of the <strong>{hotel.lineupName}</strong> lineup. </> : 'No channel lineup, so TVs offer no live TV. '}
+              {can('iptv.read') && <Link component={RouterLink} to={hotel.lineupId ? `/iptv/${hotel.lineupId}` : '/iptv'}>{hotel.lineupId ? 'Open lineup' : 'Choose one under TV channels'}</Link>}
+            </Typography>
+          </CardContent>
+        </Card>
       </Stack>
     </Box>
   );

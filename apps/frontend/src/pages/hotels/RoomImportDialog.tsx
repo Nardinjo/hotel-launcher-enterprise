@@ -11,25 +11,19 @@ import {
   Radio,
   RadioGroup,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
   Typography,
 } from '@mui/material';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { ROOM_IMPORT_MAX_ROWS, type RoomImportResult } from '@hle/shared';
 import { errorMessage } from '../../api/client';
+import { saveBlob } from '../../utils/download';
+import { LineIssuesTable } from '../../components/LineIssuesTable';
 import { useRoomMutations } from '../../hooks/fleetQueries';
 
 const TEMPLATE = 'number,floor,room_type,status,occupied,notes\r\n101,1,Deluxe double,available,no,\r\n102,1,Sea view suite,maintenance,no,AC service\r\n';
 
 function downloadTemplate() {
-  const url = URL.createObjectURL(new Blob(['﻿' + TEMPLATE], { type: 'text/csv' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: 'rooms-template.csv' });
-  a.click();
-  URL.revokeObjectURL(url);
+  saveBlob(new Blob(['﻿' + TEMPLATE], { type: 'text/csv' }), 'rooms-template.csv');
 }
 
 /** Two steps: check the file (dry run, shows what would change and every problem), then import. */
@@ -110,24 +104,7 @@ export function RoomImportDialog({ hotelId, open, onClose }: { hotelId: string; 
                 <Alert severity="error" sx={{ mb: 1 }}>
                   {preview.errors.length} problem{preview.errors.length === 1 ? '' : 's'} found in {preview.rows} rows. Fix the file and check it again.
                 </Alert>
-                <Box sx={{ maxHeight: 280, overflowY: 'auto' }}>
-                  <Table size="small" stickyHeader>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell sx={{ width: 80 }}>Line</TableCell>
-                        <TableCell>Problem</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {preview.errors.map((e, i) => (
-                        <TableRow key={i}>
-                          <TableCell sx={{ fontVariantNumeric: 'tabular-nums' }}>{e.line}</TableCell>
-                          <TableCell>{e.message}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </Box>
+                <LineIssuesTable issues={preview.errors} />
               </Box>
             ) : (
               <Alert severity={canApply ? 'info' : 'success'}>

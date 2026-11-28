@@ -4,3 +4,4 @@ export * from './socket.js';
 export * from './fleet.js';
 export * from './commands.js';
 export * from './branding.js';
+export * from './iptv.js';

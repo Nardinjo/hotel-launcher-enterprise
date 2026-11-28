@@ -68,20 +68,6 @@ export class ThemeRepository {
     await this.conn('themes').where({ id }).delete();
   }
 
-  /** Hotels using each theme. */
-  async hotelsByTheme(themeIds: string[]): Promise<Map<string, { id: string; name: string }[]>> {
-    const out = new Map<string, { id: string; name: string }[]>();
-    if (!themeIds.length) return out;
-    const rows = (await this.conn('hotels').whereIn('theme_id', themeIds).orderBy('name').select('id', 'name', 'theme_id')) as { id: string; name: string; theme_id: string }[];
-    for (const r of rows) out.set(r.theme_id, [...(out.get(r.theme_id) ?? []), { id: r.id, name: r.name }]);
-    return out;
-  }
-
-  async setHotels(themeId: string, assign: string[], unassign: string[]): Promise<void> {
-    if (assign.length) await this.conn('hotels').whereIn('id', assign).update({ theme_id: themeId });
-    if (unassign.length) await this.conn('hotels').whereIn('id', unassign).andWhere('theme_id', themeId).update({ theme_id: null });
-  }
-
   async addVersion(row: ThemeVersionRow): Promise<void> {
     await this.conn('theme_versions').insert({ ...row, settings: JSON.stringify(row.settings) });
   }

@@ -40,4 +40,13 @@
     <string name="stay_wifi_open">Wi-Fi %1$s</string>
     <string name="stay_checkout">Check-out by %1$s</string>
     <string name="stay_checkout_date">Check-out %1$s by %2$s</string>
+    <string name="action_watch_tv">Watch TV</string>
+    <string name="tv_channel_list">Channels</string>
+    <string name="tv_no_channels">No TV channels are set up for this hotel yet.</string>
+    <string name="tv_loading">Loading channels…</string>
+    <string name="tv_unavailable">%1$s is not available right now. Trying again…</string>
+    <string name="tv_no_guide">No programme information</string>
+    <string name="tv_time_range">%1$s – %2$s</string>
+    <string name="tv_next">Next  %1$s  %2$s</string>
+    <string name="tv_no_such_channel">There is no channel %1$d</string>
 </resources>

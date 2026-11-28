@@ -10,6 +10,7 @@ import TvOutlined from '@mui/icons-material/TvOutlined';
 import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined';
 import SettingsRemoteOutlined from '@mui/icons-material/SettingsRemoteOutlined';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
+import LiveTvOutlined from '@mui/icons-material/LiveTvOutlined';
 
 export interface NavItem {
   label: string;
@@ -36,7 +37,10 @@ export const NAVIGATION: NavSection[] = [
   },
   {
     title: 'Content',
-    items: [{ label: 'Branding', path: '/branding', icon: <PaletteOutlined />, permissions: ['branding.read'] }],
+    items: [
+      { label: 'Branding', path: '/branding', icon: <PaletteOutlined />, permissions: ['branding.read'] },
+      { label: 'TV channels', path: '/iptv', icon: <LiveTvOutlined />, permissions: ['iptv.read'] },
+    ],
   },
   {
     title: 'Administration',

@@ -8,4 +8,7 @@
     <color name="status_online">#34D399</color>
     <color name="status_offline">#F87171</color>
     <color name="status_unknown">#94A3B8</color>
+    <color name="primary_light">#60A5FA</color>
+    <!-- Panels over live video: dark enough to read, light enough to see the picture. -->
+    <color name="tv_panel">#D90B1220</color>
 </resources>

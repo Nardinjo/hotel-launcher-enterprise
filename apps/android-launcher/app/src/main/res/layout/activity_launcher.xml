@@ -136,6 +136,20 @@
             android:textColor="@color/text_secondary"
             android:textSize="20sp"
             android:visibility="gone" />
+
+        <Button
+            android:id="@+id/watchTvButton"
+            android:layout_width="wrap_content"
+            android:layout_height="56dp"
+            android:layout_marginTop="32dp"
+            android:background="@drawable/focus_button"
+            android:focusable="true"
+            android:paddingHorizontal="32dp"
+            android:text="@string/action_watch_tv"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
+            android:textSize="20sp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <LinearLayout

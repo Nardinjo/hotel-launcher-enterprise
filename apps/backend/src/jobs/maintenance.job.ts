@@ -3,12 +3,13 @@ import { DEVICE_HISTORY_MAX_HOURS } from '@hle/shared';
 import { CommandRepository } from '../repositories/command.repository.js';
 import { DeviceHistoryRepository } from '../repositories/device-history.repository.js';
 import { RefreshTokenRepository } from '../repositories/refresh-token.repository.js';
+import { iptvService } from '../services/iptv.service.js';
 
 const HOUR = 3_600_000;
 /** Connection events are kept longer than metric samples: they are small and explain outages. */
 const DEVICE_EVENT_RETENTION_DAYS = 90;
 
-/** Hourly clean-up: stale refresh tokens and device history past its retention. */
+/** Hourly clean-up: stale refresh tokens, device history past its retention and past programmes. */
 export function startMaintenanceJobs(): () => void {
   const tokens = new RefreshTokenRepository();
   const history = new DeviceHistoryRepository();
@@ -29,6 +30,12 @@ export function startMaintenanceJobs(): () => void {
       if (removed.samples || removed.events || batches) logger.info({ ...removed, commandBatches: batches }, 'Purged old device history');
     } catch (err) {
       logger.error({ err }, 'Device history purge failed');
+    }
+    try {
+      const programmes = await iptvService.purgeProgrammes();
+      if (programmes) logger.info({ programmes }, 'Purged past programme guide entries');
+    } catch (err) {
+      logger.error({ err }, 'Programme guide purge failed');
     }
   };
   const timer = setInterval(run, HOUR);

@@ -16,6 +16,7 @@ import { isUniqueViolation } from '../utils/db-errors.js';
 import { Errors } from '../utils/errors.js';
 import { nowIso, parseJson, toIso, toIsoRequired } from '../utils/time.js';
 import { auditService } from './audit.service.js';
+import { themeAssignment } from './hotel-assignment.js';
 import { canAccessHotel, type HotelScope } from './hotel-scope.js';
 import { mediaService } from './media.service.js';
 import type { Actor } from './user.service.js';
@@ -71,14 +72,14 @@ export class ThemeService {
 
   async list(scope: HotelScope): Promise<Theme[]> {
     const rows = await this.themes.list();
-    const hotels = await this.themes.hotelsByTheme(rows.map((r) => r.id));
+    const hotels = await themeAssignment.hotelsBy(rows.map((r) => r.id));
     return rows.map((r) => this.toTheme(r, hotels.get(r.id) ?? [], scope));
   }
 
   async get(scope: HotelScope, id: string): Promise<Theme> {
     const row = await this.themes.find(id);
     if (!row) throw Errors.notFound('Theme');
-    return this.toTheme(row, (await this.themes.hotelsByTheme([id])).get(id) ?? [], scope);
+    return this.toTheme(row, await themeAssignment.hotelsOf(id), scope);
   }
 
   /**
@@ -88,11 +89,7 @@ export class ThemeService {
   private async editable(actor: Actor, id: string): Promise<{ row: ThemeListRow; hotels: { id: string; name: string }[] }> {
     const row = await this.themes.find(id);
     if (!row) throw Errors.notFound('Theme');
-    const hotels = (await this.themes.hotelsByTheme([id])).get(id) ?? [];
-    if (hotels.some((h) => !canAccessHotel(actor.hotelScope, h.id))) {
-      throw Errors.forbidden('Hotels outside your access use this theme, so you cannot change it');
-    }
-    return { row, hotels };
+    return { row, hotels: await themeAssignment.assertEditable(actor.hotelScope, id) };
   }
 
   private notify(hotelIds: string[]): void {
@@ -268,18 +265,11 @@ export class ThemeService {
   async setHotels(actor: Actor, id: string, hotelIds: string[]): Promise<Theme> {
     const row = await this.themes.find(id);
     if (!row) throw Errors.notFound('Theme');
-    const wanted = [...new Set(hotelIds)];
-    if (wanted.length && row.published_version === null) throw Errors.conflict('Publish the theme before assigning it to hotels');
-    const outside = wanted.filter((h) => !canAccessHotel(actor.hotelScope, h));
-    if (outside.length) throw Errors.validation([{ path: 'hotelIds', message: 'One or more hotels do not exist or are outside your access' }]);
-    const found = wanted.length ? ((await db('hotels').whereIn('id', wanted).select('id', 'theme_id')) as { id: string; theme_id: string | null }[]) : [];
-    if (found.length !== wanted.length) throw Errors.validation([{ path: 'hotelIds', message: 'One or more hotels do not exist or are outside your access' }]);
-    const current = ((await this.themes.hotelsByTheme([id])).get(id) ?? []).filter((h) => canAccessHotel(actor.hotelScope, h.id)).map((h) => h.id);
-    const assign = found.filter((h) => h.theme_id !== id).map((h) => h.id);
-    const unassign = current.filter((h) => !wanted.includes(h));
+    if (hotelIds.length && row.published_version === null) throw Errors.conflict('Publish the theme before assigning it to hotels');
+    const { assign, unassign } = await themeAssignment.plan(actor.hotelScope, id, hotelIds);
     if (!assign.length && !unassign.length) return this.get(actor.hotelScope, id);
     await db.transaction(async (trx) => {
-      await new ThemeRepository(trx).setHotels(id, assign, unassign);
+      await themeAssignment.apply(trx, id, { assign, unassign });
       await auditService.record(actor.ctx, { action: 'theme.assign', entityType: 'theme', entityId: id, metadata: { assigned: assign, unassigned: unassign } }, trx);
     });
     this.notify([...assign, ...unassign]);

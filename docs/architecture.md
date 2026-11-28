@@ -18,6 +18,7 @@ routes → controllers → services → repositories → database (Knex)
 - **realtime/event-bus.ts** is an in-process typed event bus. Services emit domain events (`audit.created`, `session.revoked`, `user.access_changed`); the socket layer fans them out.
 - **socket/** hosts Socket.IO namespaces. `/admin` authenticates with the access token. `/device` carries TV heartbeats, settings pushes and remote commands.
 - **Branding** (`services/theme.service.ts`): a theme row holds the draft; each publish appends a `theme_versions` row and points the theme at it, so rolling back is publishing an old row again. TVs read only published versions, resolved in `/device/config`. Wallpapers are content-addressed files under `media/themes/<id>/`; a file is deleted only when neither the draft nor any version uses it.
+- **IPTV** (`services/iptv.service.ts`): `channel_lineups` hold `channels` (unique number per lineup) and `epg_programmes` keyed by XMLTV channel id, so the guide survives channel edits. Every channel change bumps the lineup `version` in the same transaction; TVs compare it with their cached list. M3U (`utils/m3u.ts`) and XMLTV (`utils/xmltv.ts`, a streaming SAX parser) are parsed on the server. Themes and lineups share the hotel assignment and access rules in `services/hotel-assignment.ts`.
 - **Remote commands** (`services/command.service.ts`): a command is stored as a batch plus one row per TV. The socket layer delivers queued rows to each connected TV one at a time; a row is claimed (`queued` → `sent`) with a conditional update before it is sent, so concurrent triggers never deliver it twice, and a TV that does not acknowledge within 20 s gets it marked failed rather than resent. Delivery runs in the API process holding the TV's socket; running several API processes needs the Socket.IO Redis adapter (Phase 20). `jobs/fleet.job.ts` expires rows past their TTL every 30 s.
 - **jobs/** contains periodic work: marking silent TVs offline and fleet snapshots every 5 minutes, and an hourly purge of stale refresh tokens and device history past retention (health readings 14 days, connection events 90 days). Heartbeats are stored as health readings at most once per TV per 5-minute slot, enforced by a unique index so several API processes never store duplicates.
 
@@ -65,7 +66,8 @@ Single `app` module organised by feature package (`launcher`, `settings`, `netwo
 - `guest`: `GuestConfigRepository` loads `GET /device/config` on connect and on every `configChanged`
   push and caches it in Room, so the home screen renders straight after a reboot. `GuestContent`
   picks the welcome message for the checked-in guest's language, then the TV's, and adds a personal
-  greeting (`GuestGreeting`) when a guest is checked in; `LogoLoader` caches the content-addressed logo. - `commands`: `FleetConnection` receives `command` events and hands them to `CommandExecutor`, which
+  greeting (`GuestGreeting`) when a guest is checked in; `LogoLoader` caches the content-addressed logo.
+- `commands`: `FleetConnection` receives `command` events and hands them to `CommandExecutor`, which
   checks the payload and the launcher's `ManagementMode` and calls `DeviceControls`
   (`AndroidDeviceControls`: AudioManager, DevicePolicyManager, wake lock, leanback launch intents).
   The answer is sent as the event's acknowledgement; a restart runs a second after answering.
@@ -73,5 +75,11 @@ Single `app` module organised by feature package (`launcher`, `settings`, `netwo
 - `branding`: `ThemeStyle` turns the config's `branding` into colours, font, clock format, layout and
   what is shown; `WallpaperLoader` caches the wallpapers through `MediaCache` (content-addressed, so
   never stale) and `LauncherViewModel` runs the slideshow, which the home screen cross-fades.
-  Feature packages for apps, OTA, IPTV and player are added with
+- `iptv`: `IptvRepository` keeps the channel list (Room) and a day of programme guide (a file, too
+  big for a Room row) in step with `config.iptv`. `PlayerActivity` plays streams with Media3
+  ExoPlayer (HLS, DASH, RTSP, RTMP, MPEG-TS over HTTP or UDP multicast, and RTP multicast through
+  `RtpDataSource`) with channel up/down, number entry, a channel list and a now/next banner.
+  `ChannelNavigator`, `NumberEntry`, `GuideIndex` and `SyncPlan` hold the logic and are unit tested.
+
+Feature packages for apps and OTA are added with
 the phases that implement them. Dependencies are wired in `AppContainer`.
