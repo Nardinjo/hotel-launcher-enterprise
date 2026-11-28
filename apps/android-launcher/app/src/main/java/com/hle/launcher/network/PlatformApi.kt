@@ -29,10 +29,22 @@ interface PlatformApi {
     @GET("api/v1/device/epg")
     suspend fun deviceGuide(@Header("Authorization") authorization: String, @Query("hours") hours: Int): Guide
 
+    /** Progress of a launcher update; answers 204. */
+    @POST("api/v1/device/ota/report")
+    suspend fun reportOta(@Header("Authorization") authorization: String, @Body body: OtaReport): Response<Unit>
+
     /** What the TV has installed of its hotel's apps; answers 204. */
     @POST("api/v1/device/apps/report")
     suspend fun reportApps(@Header("Authorization") authorization: String, @Body body: AppReport): Response<Unit>
 }
+
+@Serializable
+data class OtaReport(
+    val campaignId: String,
+    /** downloading, installing, updated, failed or needs_device_owner. */
+    val state: String,
+    val error: String? = null,
+)
 
 @Serializable
 data class AppReport(val apps: List<Entry>) {
@@ -97,8 +109,19 @@ data class DeviceConfig(
     val iptv: Iptv? = null,
     /** The hotel's apps in home-screen order; empty on servers before Phase 9. */
     val apps: List<App> = emptyList(),
+    /** A launcher update this TV should install in its window; null when there is none. */
+    val ota: Ota? = null,
     val generatedAt: String,
 ) {
+    @Serializable
+    data class Ota(
+        val campaignId: String,
+        val build: Release,
+        /** Hotel-local "HH:MM"; equal start and end means any time. */
+        val windowStart: String,
+        val windowEnd: String,
+    )
+
     @Serializable
     data class App(
         val appId: String,
@@ -110,6 +133,7 @@ data class DeviceConfig(
         val release: Release? = null,
     )
 
+    /** An APK to install: an app release or a launcher build. */
     @Serializable
     data class Release(
         val id: String,
@@ -200,6 +224,7 @@ data class RegistrationRequest(
     val androidVersion: String? = null,
     val sdkInt: Int? = null,
     val launcherVersion: String? = null,
+    val launcherVersionCode: Int? = null,
 )
 
 @Serializable

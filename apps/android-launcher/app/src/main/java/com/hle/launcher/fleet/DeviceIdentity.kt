@@ -36,6 +36,7 @@ class DeviceIdentity(private val context: Context, private val dao: ConfigDao) {
             androidVersion = info.androidVersion,
             sdkInt = info.sdkInt,
             launcherVersion = info.launcherVersion,
+            launcherVersionCode = info.launcherVersionCode,
         )
     }
 

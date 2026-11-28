@@ -16,23 +16,8 @@ const STATES: Record<AppInstallState, { label: string; color: 'success' | 'info'
   not_installed: { label: 'Not installed', color: 'default' },
 };
 
-export const installStateLabel = (s: AppInstallState) => STATES[s].label;
-
 export function InstallStateChip({ state }: { state: AppInstallState }) {
   return <Chip size="small" variant="outlined" color={STATES[state].color} label={STATES[state].label} />;
-}
-
-/** 1536 → "1.5 KB"; binary units, as Android shows sizes. */
-export function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  const units = ['KB', 'MB', 'GB'];
-  let v = n / 1024;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v >= 100 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
 }
 
 /**

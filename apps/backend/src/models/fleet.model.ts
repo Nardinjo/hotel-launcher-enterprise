@@ -189,6 +189,7 @@ export interface DeviceRow {
   android_version: string;
   sdk_int: number;
   launcher_version: string;
+  launcher_version_code?: number | string | null;
   ip_address: string;
   status: DeviceStatus;
   metrics: unknown;
@@ -220,6 +221,7 @@ export function toDevice(row: DeviceListRow, tags: string[] = []): Device {
     androidVersion: row.android_version,
     sdkInt: Number(row.sdk_int),
     launcherVersion: row.launcher_version,
+    launcherVersionCode: row.launcher_version_code == null ? null : Number(row.launcher_version_code),
     ipAddress: row.ip_address,
     status: row.status,
     metrics: parseJson<DeviceMetrics>(row.metrics),

@@ -19,6 +19,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.hle.launcher.R
 import com.hle.launcher.branding.ThemeStyle
+import com.hle.launcher.container
 import com.hle.launcher.databinding.ActivityLauncherBinding
 import com.hle.launcher.device.DeviceInfo
 import com.hle.launcher.enrollment.EnrollmentActivity
@@ -84,6 +85,16 @@ class LauncherActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        application.container.homeVisible.value = true
+    }
+
+    override fun onPause() {
+        application.container.homeVisible.value = false
+        super.onPause()
     }
 
     override fun onStart() {

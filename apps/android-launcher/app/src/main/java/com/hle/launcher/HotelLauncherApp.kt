@@ -19,11 +19,13 @@ import com.hle.launcher.iptv.IptvRepository
 import com.hle.launcher.network.ApiClientFactory
 import com.hle.launcher.network.ServerHealthWorker
 import com.hle.launcher.network.ServerProbe
+import com.hle.launcher.ota.OtaManager
 import com.hle.launcher.security.KeystoreSecretProtector
 import com.hle.launcher.settings.ServerConfigRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -72,11 +74,19 @@ class AppContainer(app: Application) {
     }
     val appIcons = MediaCache(apiClientFactory.http, app.cacheDir, "app-icons")
 
+    /** Whether the home screen is in front; launcher updates wait for it so no guest is interrupted. */
+    val homeVisible = MutableStateFlow(false)
+    val ota = OtaManager(app, appScope, credentials, apiClientFactory, guestConfig.config, homeVisible, BuildConfig.VERSION_CODE) {
+        deviceControls.managementMode() == ManagementMode.DEVICE_OWNER
+    }
+
     init {
         // Keep the live TV channels and guide in step with the hotel's configuration.
         appScope.launch { guestConfig.config.map { it?.iptv }.distinctUntilChanged().collect { iptv.sync(it) } }
         // Install the hotel's apps and report what this TV has.
         apps.start()
+        // Update the launcher itself when a campaign offers a newer build.
+        ota.start()
     }
 }
 

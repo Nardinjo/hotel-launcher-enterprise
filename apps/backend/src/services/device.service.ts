@@ -31,6 +31,7 @@ import { Errors } from '../utils/errors.js';
 import { nowIso, parseJson, toIso, toIsoRequired } from '../utils/time.js';
 import { alertService, type AlertService } from './alert.service.js';
 import { appService } from './app.service.js';
+import { otaService } from './ota.service.js';
 import { IptvRepository } from '../repositories/iptv.repository.js';
 import { ThemeRepository } from '../repositories/theme.repository.js';
 import { resolveBranding } from './theme.service.js';
@@ -176,6 +177,7 @@ export class DeviceService {
       android_version: input.androidVersion ?? '',
       sdk_int: input.sdkInt ?? 0,
       launcher_version: input.launcherVersion ?? '',
+      launcher_version_code: input.launcherVersionCode ?? null,
       ip_address: ctx.ipAddress ?? '',
     };
 
@@ -250,6 +252,7 @@ export class DeviceService {
       last_seen_at: new Date(now).toISOString(),
       updated_at: new Date(now).toISOString(),
       ...(payload.launcherVersion ? { launcher_version: payload.launcherVersion } : {}),
+      ...(payload.launcherVersionCode !== undefined ? { launcher_version_code: payload.launcherVersionCode } : {}),
       ...(payload.managementMode ? { management_mode: payload.managementMode } : {}),
       ...(payload.ipAddress || ipAddress ? { ip_address: payload.ipAddress ?? ipAddress ?? '' } : {}),
     });
@@ -259,6 +262,9 @@ export class DeviceService {
     }
     for (const type of HEALTH_ALERT_TYPES) if (!raised.has(type)) await this.alerts.resolveForDevice(deviceId, type);
     if (wasOffline) eventBus.emit('device.online', { deviceId, hotelId: row.hotel_id });
+    if (payload.launcherVersionCode !== undefined && payload.launcherVersionCode !== (row.launcher_version_code == null ? null : Number(row.launcher_version_code))) {
+      await otaService.launcherChanged(deviceId);
+    }
     await this.publish(deviceId);
     return status;
   }
@@ -441,6 +447,7 @@ export class DeviceService {
       guest: stay ? { name: stay.guest_name, language: stay.language, departureDate: stay.departure_date } : null,
       branding: resolveBranding(hotel ?? null, hotel ? await new ThemeRepository().publishedForHotel(hotel.id) : undefined),
       apps: hotel ? await appService.forHotel(hotel.id) : [],
+      ota: await otaService.forDevice(device.id),
       iptv: lineup ? { lineupId: lineup.id, version: lineup.version, channelCount: Number(lineup.channel_count), guideUpdatedAt: toIso(lineup.guide_imported_at) } : null,
       generatedAt: nowIso(),
     };

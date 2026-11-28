@@ -3,6 +3,8 @@ import { createReadStream } from 'node:fs';
 import { mkdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { env } from '../config/env.js';
+import { ApkError, readApk, type ApkInfo } from '../utils/apk.js';
+import { Errors } from '../utils/errors.js';
 
 export const APP_STORAGE_ROOT = path.resolve(env.APP_STORAGE_DIR);
 /** Uploads land here first; the service moves accepted APKs into place and deletes the rest. */
@@ -18,6 +20,17 @@ export const appStorage = {
       createReadStream(file).on('data', (c) => hash.update(c)).on('end', resolve).on('error', reject);
     });
     return { sha256: hash.digest('hex'), size: (await stat(file)).size };
+  },
+
+  /** Reads an uploaded APK's manifest and checksum; a file that is not an APK is a 422 on `apk`. */
+  async inspect(file: string): Promise<ApkInfo & { sha256: string; size: number }> {
+    let info: ApkInfo;
+    try {
+      info = await readApk(file);
+    } catch (err) {
+      throw Errors.validation([{ path: 'apk', message: err instanceof ApkError ? err.message : 'The file could not be read as an Android app' }]);
+    }
+    return { ...info, ...(await this.sha256(file)) };
   },
 
   async keep(tmpFile: string, appId: string, sha256: string): Promise<void> {

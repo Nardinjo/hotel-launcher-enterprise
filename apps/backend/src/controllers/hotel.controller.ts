@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { ROOM_STATUSES } from '@hle/shared';
+import { ROOM_STATUSES, TIME_OF_DAY_PATTERN } from '@hle/shared';
 import { HOTEL_SORT_COLUMNS } from '../repositories/hotel.repository.js';
 import { ROOM_SORT_COLUMNS } from '../repositories/room.repository.js';
 import { enrollmentService } from '../services/enrollment.service.js';
@@ -18,7 +18,7 @@ const roomParams = z.object({ hotelId: z.uuid(), roomId: z.uuid() });
 const tokenParams = z.object({ hotelId: z.uuid(), tokenId: z.uuid() });
 
 const language = z.string().trim().regex(/^[a-z]{2}(-[A-Z]{2})?$/, 'Use a language code such as en or en-GB');
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a 24-hour time such as 14:00');
+const time = z.string().regex(TIME_OF_DAY_PATTERN, 'Use a 24-hour time such as 14:00');
 
 const hotelFields = {
   code: z.string().trim().regex(/^[A-Za-z0-9_-]{2,32}$/, 'Use 2-32 letters, digits, dashes or underscores'),

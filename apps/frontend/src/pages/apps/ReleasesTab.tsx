@@ -6,7 +6,7 @@ import type { AppRelease, ManagedApp } from '@hle/shared';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useAppMutations } from '../../hooks/appQueries';
 import { formatDateTime } from '../../utils/format';
-import { formatBytes } from './appStatus';
+import { formatBytes } from '../../utils/format';
 import { UploadApkDialog } from './UploadApkDialog';
 
 export function ReleasesTab({ app, editable }: { app: ManagedApp; editable: boolean }) {

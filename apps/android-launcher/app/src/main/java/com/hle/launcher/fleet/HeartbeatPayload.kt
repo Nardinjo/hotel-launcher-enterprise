@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class HeartbeatPayload(
     val launcherVersion: String,
+    /** The versionCode, which OTA compares to decide whether this TV needs an update. */
+    val launcherVersionCode: Int? = null,
     val ipAddress: String? = null,
     /** device_owner, device_admin or standard: tells the server which commands can work. */
     val managementMode: String? = null,

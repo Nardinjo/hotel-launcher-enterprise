@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { APP_CATEGORIES, APP_INSTALL_STATES, PACKAGE_NAME_PATTERN } from '@hle/shared';
 import { appService } from '../services/app.service.js';
-import { Errors } from '../utils/errors.js';
+import { sendApk } from '../utils/send-apk.js';
 import { parse } from '../utils/validation.js';
 import { actorOf } from './user.controller.js';
 
@@ -78,13 +78,6 @@ export const appController = {
     res.status(204).end();
   },
   async deviceDownload(req: Request, res: Response, next: NextFunction) {
-    const file = await appService.deviceDownload(req.deviceId!, parse(z.object({ releaseId: z.uuid() }), req.params).releaseId);
-    res.sendFile(
-      file.path,
-      { headers: { 'Content-Type': 'application/vnd.android.package-archive', 'Content-Disposition': `attachment; filename="${file.fileName}"`, 'X-Checksum-Sha256': file.sha256 } },
-      (err) => {
-        if (err && !res.headersSent) next((err as NodeJS.ErrnoException).code === 'ENOENT' ? Errors.notFound('Release file') : err);
-      },
-    );
+    sendApk(res, next, await appService.deviceDownload(req.deviceId!, parse(z.object({ releaseId: z.uuid() }), req.params).releaseId));
   },
 };

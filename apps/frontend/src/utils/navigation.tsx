@@ -12,6 +12,7 @@ import SettingsRemoteOutlined from '@mui/icons-material/SettingsRemoteOutlined';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import LiveTvOutlined from '@mui/icons-material/LiveTvOutlined';
 import AppsOutlined from '@mui/icons-material/AppsOutlined';
+import SystemUpdateOutlined from '@mui/icons-material/SystemUpdateOutlined';
 
 export interface NavItem {
   label: string;
@@ -34,6 +35,7 @@ export const NAVIGATION: NavSection[] = [
       { label: 'TV fleet', path: '/fleet/devices', icon: <TvOutlined />, permissions: ['devices.read'] },
       { label: 'Remote commands', path: '/fleet/commands', icon: <SettingsRemoteOutlined />, permissions: ['devices.read'] },
       { label: 'Alerts', path: '/fleet/alerts', icon: <NotificationsActiveOutlined />, permissions: ['monitoring.read'] },
+      { label: 'Launcher updates', path: '/ota', icon: <SystemUpdateOutlined />, permissions: ['ota.read'] },
     ],
   },
   {

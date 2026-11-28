@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LAUNCHER_PACKAGE_DEFAULT, PACKAGE_NAME_PATTERN } from '@hle/shared';
 
 const bool = z
   .string()
@@ -33,6 +34,8 @@ const schema = z
     MEDIA_DIR: z.string().default('./data/media'),
     /** Directory for uploaded APKs. Not public: TVs download them with their device credentials. */
     APP_STORAGE_DIR: z.string().default('./data/apps'),
+    /** Package name of the launcher; OTA only accepts builds of this package. */
+    LAUNCHER_PACKAGE: z.string().regex(PACKAGE_NAME_PATTERN).default(LAUNCHER_PACKAGE_DEFAULT),
 
     BOOTSTRAP_ADMIN_EMAIL: z.string().optional(),
     BOOTSTRAP_ADMIN_PASSWORD: z.string().optional(),

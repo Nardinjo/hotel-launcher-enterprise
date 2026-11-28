@@ -118,7 +118,7 @@ other hotels answer 404.
 
 | Method | Path | Permission | Notes |
 | --- | --- | --- | --- |
-| POST | `/devices/register` | public, rate limited | Body: `enrollmentCode`, `hardwareId` (8–128 chars, stable per TV); optional `serial`, `macAddress`, `manufacturer`, `model`, `androidVersion`, `sdkInt`, `launcherVersion`. Returns `{ deviceId, deviceSecret, hotelId, hotelName }`. Enrolling the same `hardwareId` again keeps the TV and rotates its secret |
+| POST | `/devices/register` | public, rate limited | Body: `enrollmentCode`, `hardwareId` (8–128 chars, stable per TV); optional `serial`, `macAddress`, `manufacturer`, `model`, `androidVersion`, `sdkInt`, `launcherVersion`, `launcherVersionCode`. Returns `{ deviceId, deviceSecret, hotelId, hotelName }`. Enrolling the same `hardwareId` again keeps the TV and rotates its secret |
 | GET | `/devices` | `devices.read` | Filters: `search` (name, serial, hardware id, MAC, IP, model, room), `status` (`online`, `warning`, `offline`), `hotelId`, `roomId`, `unassigned=true`, `tag`, and exact `manufacturer`, `model`, `launcherVersion`, `androidVersion`. Sort: `name`, `status`, `lastSeenAt`, `model`, `hotel`, `room`, `launcherVersion`. Each TV includes `tags` |
 | GET | `/devices/facets` | `devices.read` | Optional `hotelId`. Distinct `manufacturers`, `models`, `launcherVersions`, `androidVersions` and `tags`, each `[{ value, count }]`, across the TVs the user can see |
 | GET | `/devices/export` | `devices.read` | Same filters as the list. CSV of up to 20,000 TVs: name, hotel, room, status, last seen, hardware, versions, network, tags |
@@ -134,11 +134,13 @@ other hotels answer 404.
 
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, `guest` (`{ name, language, departureDate }` of the checked-in guest, or null), and `branding`: the live theme settings with `themeId`, `version`, the resolved `accentColor` and `wallpaperUrls` (the built-in look when the hotel has no published theme), `iptv`: `{ lineupId, version, channelCount, guideUpdatedAt }` of the hotel's channel lineup, or null, and `apps`: the hotel's apps in home-screen order (`appId`, `packageName`, `label`, `iconUrl`, `showOnHome`, and `release` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, or null to only show the app where it is installed) |
+| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, `guest` (`{ name, language, departureDate }` of the checked-in guest, or null), and `branding`: the live theme settings with `themeId`, `version`, the resolved `accentColor` and `wallpaperUrls` (the built-in look when the hotel has no published theme), `iptv`: `{ lineupId, version, channelCount, guideUpdatedAt }` of the hotel's channel lineup, or null, and `apps`: the hotel's apps in home-screen order (`appId`, `packageName`, `label`, `iconUrl`, `showOnHome`, and `release` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, or null to only show the app where it is installed), and `ota`: the launcher update a running campaign offers this TV (`campaignId`, `build` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, and the hotel-local `windowStart`/`windowEnd`, equal for any time), or null |
 | GET | `/device/channels` | Device | `DeviceChannelList`: `lineupId`, `version` and the lineup's enabled channels in number order (`id`, `number`, `name`, `streamUrl`, `logoUrl`, `category`, `language`). Fetch again when `iptv.version` changes |
 | GET | `/device/epg?hours=24` | Device | `Guide` from an hour ago for `hours` (1–48) more: `programmes` with `channelId`, `title`, `description`, `category`, `start`, `end`. Fetch again when `iptv.guideUpdatedAt` changes |
 | GET | `/device/apps/releases/:releaseId/apk` | Device | The APK of a release the TV's hotel rolls out (404 for any other), with `X-Checksum-Sha256` |
 | POST | `/device/apps/report` | Device | Body: `apps`, up to 500 of `{ packageName, versionCode, versionName, state, error }` (`state`: `installed`, `pending`, `downloading`, `installing`, `failed`, `needs_device_owner`, `not_installed`; missing versions mean not installed). Answers 204 |
+| GET | `/device/ota/builds/:buildId/apk` | Device | The launcher build a campaign offers this TV (404 otherwise), with `X-Checksum-Sha256` |
+| POST | `/device/ota/report` | Device | Body: `campaignId`, `state` (`downloading`, `installing`, `updated`, `failed`, `needs_device_owner`), optional `error`. 404 for a campaign that does not include the TV's hotel. Answers 204 |
 
 Media files are served at `/media/...` (outside `/api/v1`), public and cached as immutable; logo names
 change with their content.
@@ -229,6 +231,35 @@ hotels cannot change an app that hotels outside their access use. Recorded actio
 `app.release_upload`, `app.update`, `app.icon_update`, `app.delete`, `app.release_delete`,
 `app.rollout`, `app.reorder`.
 
+## Launcher updates (OTA)
+
+A launcher build is an APK of the launcher package (`LAUNCHER_PACKAGE`, default `com.hle.launcher`).
+A campaign offers one build to the TVs of some hotels, optionally only those with given tags, to a
+share of them (`rolloutPercent`) and only inside a hotel-local time window. Each TV falls in a fixed
+bucket (SHA-256 of campaign and TV id), so widening the rollout only adds TVs. A TV counts as
+updated once it runs that version code or newer, whatever it reported.
+
+| Method | Path | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/ota/builds` | `ota.read` | `LauncherBuild` list, newest first: `versionCode`, `versionName`, `minSdk`, `targetSdk`, `sizeBytes`, `sha256`, `notes`, `uploadedBy`, `uploadedAt`, `deviceCount` (TVs running it), `campaignCount` |
+| POST | `/ota/builds/upload` | `ota.manage` | Multipart field `apk` and optional `notes`. 422 when the APK is not the launcher package, 409 if the version code exists |
+| PATCH | `/ota/builds/:id` | `ota.manage` | Body: `notes` |
+| DELETE | `/ota/builds/:id` | `ota.manage` | 409 while a campaign uses it |
+| GET | `/ota/campaigns` | `ota.read` | `OtaCampaign` list: `name`, `buildId`, `buildVersionCode`, `buildVersionName`, `status` (`draft`, `running`, `paused`, `completed`, `cancelled`), `hotels`, `tags`, `rolloutPercent`, `windowStart`, `windowEnd`, `pauseAfterFailures`, `progress` (`targeted`, `updated`, `inProgress`, `failed`, `waiting`, `notYetReached`), timestamps. Only hotels the user can access are listed and counted |
+| POST | `/ota/campaigns` | `ota.manage` | Creates a draft. Body: `name`, `buildId`, `hotelIds` (all accessible to the user, else 422), `tags`, `rolloutPercent` 1–100, `windowStart`, `windowEnd` (`HH:MM`; may cross midnight), `pauseAfterFailures` (0 never pauses) |
+| GET | `/ota/campaigns/:id` | `ota.read` | |
+| PUT | `/ota/campaigns/:id` | `ota.manage` | Same body. While running only the name, window, failure limit and a wider rollout may change (409 otherwise) |
+| POST | `/ota/campaigns/:id/actions` | `ota.manage` | Body: `action`: `start` (draft), `pause` (running), `resume` (paused), `cancel` (draft, running or paused). 409 from any other status |
+| DELETE | `/ota/campaigns/:id` | `ota.manage` | 409 while running or paused |
+| GET | `/ota/campaigns/:id/devices?state=` | `ota.read` | One row per TV the campaign reaches (within the user's hotels): `deviceId`, `deviceName`, `hotelId`, `hotelName`, `roomNumber`, `online`, `launcherVersion`, `launcherVersionCode`, `state` (`waiting`, or the TV states above), `error`, `updatedAt`. Optional `state` filter |
+
+A running campaign pauses itself when as many TVs as `pauseAfterFailures` failed, and completes when
+it is at 100% and every targeted TV is updated, whether a TV reports it or its next heartbeat carries
+the new version code. Staff limited to some hotels see only those, and cannot change a campaign that
+includes other hotels. Recorded actions: `ota.build_upload`, `ota.build_update`, `ota.build_delete`,
+`ota.campaign_create`, `ota.campaign_update`, `ota.campaign_start`, `ota.campaign_pause`,
+`ota.campaign_resume`, `ota.campaign_cancel`, `ota.campaign_delete`, `ota.campaign_complete`.
+
 ## Remote commands
 
 | Method | Path | Permission | Notes |
@@ -295,7 +326,7 @@ Authenticated with `auth: { deviceId, secret }` from registration. A rejected TV
 | --- | --- | --- |
 | server → client | `registered` | `{ deviceId, hotelId, roomId, heartbeatIntervalSeconds }` |
 | server → client | `configChanged` | none; fetch `/device/config` again |
-| client → server | `heartbeat` (ack) | `{ launcherVersion?, ipAddress?, metrics: { cpuPercent?, memoryUsedMb?, memoryTotalMb?, storageUsedMb?, storageTotalMb?, temperatureC?, uptimeSeconds?, wifiRssi?, networkType?, foregroundApp? } }` → `{ ok, status }` |
+| client → server | `heartbeat` (ack) | `{ launcherVersion?, launcherVersionCode?, managementMode?, ipAddress?, metrics: { cpuPercent?, memoryUsedMb?, memoryTotalMb?, storageUsedMb?, storageTotalMb?, temperatureC?, uptimeSeconds?, wifiRssi?, networkType?, foregroundApp? } }` → `{ ok, status }` |
 
 | client → server | `heartbeat` also carries | `managementMode`: `device_owner`, `device_admin` or `standard` |
 | server → client | `command` (ack) | `{ id, type, payload }` → the TV answers `{ status: "succeeded" \| "failed", message?, code? }` within 20 s |

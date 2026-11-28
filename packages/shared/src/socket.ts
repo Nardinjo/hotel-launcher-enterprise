@@ -27,6 +27,7 @@ export interface AdminClientToServerEvents {
 /** Heartbeat payload a TV emits every DEVICE_HEARTBEAT_INTERVAL_SECONDS. */
 export interface DeviceHeartbeat {
   launcherVersion?: string;
+  launcherVersionCode?: number;
   ipAddress?: string;
   managementMode?: ManagementMode;
   metrics: DeviceMetrics;
