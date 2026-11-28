@@ -21,6 +21,7 @@ import {
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
+import SendOutlined from '@mui/icons-material/SendOutlined';
 import { errorMessage } from '../../api/client';
 import { devicesApi, type DeviceFilterParams, type DeviceListParams } from '../../api/fleet';
 import { useAuth } from '../../context/AuthContext';
@@ -30,12 +31,22 @@ import { DeviceStatusChip } from '../../components/fleet/DeviceStatusChip';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useDeviceFacets, useDeviceList, useDeviceMutations, useHotelOptions } from '../../hooks/fleetQueries';
 import { formatRelative } from '../../utils/format';
+import { describeCommand } from '../../utils/commands';
+import { SendCommandDialog } from '../commands/SendCommandDialog';
 import { DeviceDetailDrawer } from './DeviceDetailDrawer';
 import { TagInput, isValidTag } from './TagInput';
 
 type StatusFilter = '' | 'online' | 'warning' | 'offline' | 'unassigned';
 
-function BulkTagBar({ selected, tagOptions, onDone }: { selected: string[]; tagOptions: string[]; onDone: (summary: string) => void }) {
+interface BulkBarProps {
+  selected: string[];
+  tagOptions: string[];
+  canTag: boolean;
+  onDone: (summary: string) => void;
+  onSendCommand?: () => void;
+}
+
+function BulkActionsBar({ selected, tagOptions, canTag, onDone, onSendCommand }: BulkBarProps) {
   const { bulkTags } = useDeviceMutations();
   const [tags, setTags] = useState<string[]>([]);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -52,11 +63,16 @@ function BulkTagBar({ selected, tagOptions, onDone }: { selected: string[]; tagO
   return (
     <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ px: 2, py: 1.5, alignItems: { md: 'center' }, bgcolor: 'action.selected' }} role="region" aria-label="Bulk actions">
       <Typography variant="body2" sx={{ fontWeight: 600, flexShrink: 0 }}>{selected.length} selected</Typography>
-      <Box sx={{ flex: 1, minWidth: 220 }}>
-        <TagInput value={tags} onChange={setTags} options={tagOptions} label="Tags to add or remove" helperText="" />
-      </Box>
-      <Button variant="contained" size="small" disabled={!ready} loading={bulkTags.isPending} onClick={() => void run('add')}>Add tags</Button>
-      <Button variant="outlined" size="small" disabled={!ready} loading={bulkTags.isPending} onClick={() => void run('remove')}>Remove tags</Button>
+      {canTag ? (
+        <>
+          <Box sx={{ flex: 1, minWidth: 220 }}>
+            <TagInput value={tags} onChange={setTags} options={tagOptions} label="Tags to add or remove" helperText="" />
+          </Box>
+          <Button variant="contained" size="small" disabled={!ready} loading={bulkTags.isPending} onClick={() => void run('add')}>Add tags</Button>
+          <Button variant="outlined" size="small" disabled={!ready} loading={bulkTags.isPending} onClick={() => void run('remove')}>Remove tags</Button>
+        </>
+      ) : <Box sx={{ flex: 1 }} />}
+      {onSendCommand && <Button variant="outlined" size="small" startIcon={<SendOutlined />} onClick={onSendCommand} sx={{ flexShrink: 0 }}>Send command</Button>}
       {message && <Typography variant="body2" sx={{ color: message.ok ? 'text.secondary' : 'error.main' }}>{message.text}</Typography>}
     </Stack>
   );
@@ -82,6 +98,9 @@ export function DeviceTable({ hotelId, initialStatus = '' }: { hotelId?: string;
   const [bulkResult, setBulkResult] = useState<string | null>(null);
   const { can } = useAuth();
   const canTag = can('devices.update');
+  const canCommand = can('devices.command');
+  const canSelect = canTag || canCommand;
+  const [sendingTo, setSendingTo] = useState<string[] | null>(null);
   const debounced = useDebounce(search);
   const hotels = useHotelOptions(!hotelId);
   const scopeHotel = hotelId ?? (hotelFilter || undefined);
@@ -160,8 +179,14 @@ export function DeviceTable({ hotelId, initialStatus = '' }: { hotelId?: string;
         <Button variant="outlined" startIcon={<FileDownloadOutlined />} onClick={() => void exportCsv()} sx={{ flexShrink: 0, alignSelf: { md: 'center' } }}>Export CSV</Button>
       </Stack>
       {exportError && <Alert severity="error" sx={{ mx: 2, mb: 2 }}>{exportError}</Alert>}
-      {canTag && checked.length > 0 && (
-        <BulkTagBar selected={checked} tagOptions={facets.data?.tags.map((t) => t.value) ?? []} onDone={(summary) => { setChecked([]); setBulkResult(summary); }} />
+      {canSelect && checked.length > 0 && (
+        <BulkActionsBar
+          selected={checked}
+          canTag={canTag}
+          tagOptions={facets.data?.tags.map((t) => t.value) ?? []}
+          onDone={(summary) => { setChecked([]); setBulkResult(summary); }}
+          onSendCommand={canCommand ? () => setSendingTo(checked) : undefined}
+        />
       )}
       {bulkResult && checked.length === 0 && <Alert severity="success" onClose={() => setBulkResult(null)} sx={{ mx: 2, mb: 2 }}>{bulkResult}</Alert>}
       <QueryState isLoading={list.isLoading} error={list.error} onRetry={() => void list.refetch()}>
@@ -169,7 +194,7 @@ export function DeviceTable({ hotelId, initialStatus = '' }: { hotelId?: string;
           <Table>
             <TableHead>
               <TableRow>
-                {canTag && (
+                {canSelect && (
                   <TableCell padding="checkbox">
                     <Checkbox size="small" checked={allOnPage} indeterminate={!allOnPage && pageIds.some((id) => checked.includes(id))} onChange={toggleAll} slotProps={{ input: { 'aria-label': 'Select all TVs on this page' } }} />
                   </TableCell>
@@ -186,7 +211,7 @@ export function DeviceTable({ hotelId, initialStatus = '' }: { hotelId?: string;
             <TableBody>
               {rows.map((d) => (
                 <TableRow key={d.id} hover selected={checked.includes(d.id)} sx={{ cursor: 'pointer' }} onClick={() => setSelected(d.id)}>
-                  {canTag && (
+                  {canSelect && (
                     <TableCell padding="checkbox" onClick={(e) => e.stopPropagation()}>
                       <Checkbox size="small" checked={checked.includes(d.id)} onChange={() => toggle(d.id)} slotProps={{ input: { 'aria-label': `Select ${d.name}` } }} />
                     </TableCell>
@@ -210,7 +235,7 @@ export function DeviceTable({ hotelId, initialStatus = '' }: { hotelId?: string;
               ))}
               {rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={(hotelId ? 6 : 7) + (canTag ? 1 : 0)}>
+                  <TableCell colSpan={(hotelId ? 6 : 7) + (canSelect ? 1 : 0)}>
                     <Box sx={{ py: 6, textAlign: 'center', color: 'text.secondary' }}>
                       {filtered ? 'No TVs match these filters.' : 'No TVs enrolled yet. Create an enrollment code on a hotel, then enter it on the TV.'}
                     </Box>
@@ -223,6 +248,12 @@ export function DeviceTable({ hotelId, initialStatus = '' }: { hotelId?: string;
         <TablePagination component="div" count={list.data?.meta.total ?? 0} page={page} rowsPerPage={pageSize} rowsPerPageOptions={[10, 25, 50, 100]} onPageChange={(_e, p) => setPage(p)} onRowsPerPageChange={(e) => { setPageSize(Number(e.target.value)); setPage(0); }} />
       </QueryState>
       <DeviceDetailDrawer deviceId={selected} onClose={() => setSelected(null)} onSelect={setSelected} />
+      <SendCommandDialog
+        open={!!sendingTo}
+        target={{ deviceIds: sendingTo ?? [], label: `${sendingTo?.length ?? 0} selected ${sendingTo?.length === 1 ? 'TV' : 'TVs'}` }}
+        onClose={() => setSendingTo(null)}
+        onSent={(b) => { setChecked([]); setBulkResult(`${describeCommand(b.type, b.payload)} sent to ${b.total} ${b.total === 1 ? 'TV' : 'TVs'}. Follow it under Remote commands.`); }}
+      />
     </Card>
   );
 }
