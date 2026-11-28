@@ -64,8 +64,13 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.work.runtime.ktx)
+    // org.json ships with Android; the copy pulled in by socket.io would clash with it.
+    implementation(libs.socketio.client) {
+        exclude(group = "org.json", module = "json")
+    }
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.org.json)
 }

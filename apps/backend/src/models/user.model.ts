@@ -8,6 +8,7 @@ export interface UserRow {
   password_hash: string;
   status: 'active' | 'disabled';
   must_change_password: boolean | number;
+  all_hotels: boolean | number;
   failed_login_attempts: number;
   locked_until: string | Date | null;
   last_login_at: string | Date | null;
@@ -22,13 +23,15 @@ export function effectiveStatus(row: Pick<UserRow, 'status' | 'locked_until'>, n
   return 'active';
 }
 
-export function toUser(row: UserRow, roles: RoleSummary[]): User {
+export function toUser(row: UserRow, roles: RoleSummary[], hotelIds: string[]): User {
   return {
     id: row.id,
     email: row.email,
     fullName: row.full_name,
     status: effectiveStatus(row),
     roles,
+    allHotels: Boolean(row.all_hotels),
+    hotelIds: Boolean(row.all_hotels) ? [] : hotelIds,
     mustChangePassword: Boolean(row.must_change_password),
     lastLoginAt: toIso(row.last_login_at),
     createdAt: toIsoRequired(row.created_at),

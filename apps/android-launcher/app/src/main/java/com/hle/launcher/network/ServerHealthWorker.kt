@@ -14,8 +14,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Background reachability check so the launcher logs connectivity problems even while a guest
- * is watching another app. Realtime heartbeats over Socket.IO replace this as the primary
- * signal once device registration is in place.
+ * is watching another app. Enrolled TVs report through the realtime heartbeat in FleetService;
+ * this worker covers TVs that are not enrolled yet.
  */
 class ServerHealthWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {

@@ -56,6 +56,21 @@ export class UserRepository {
     }
   }
 
+  async setHotels(userId: string, hotelIds: string[]): Promise<void> {
+    await this.conn('user_hotels').where({ user_id: userId }).delete();
+    if (hotelIds.length) {
+      await this.conn('user_hotels').insert(hotelIds.map((hotel_id) => ({ user_id: userId, hotel_id })));
+    }
+  }
+
+  async hotelsForUsers(userIds: string[]): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>(userIds.map((id) => [id, []]));
+    if (!userIds.length) return result;
+    const rows = (await this.conn('user_hotels').whereIn('user_id', userIds).select('user_id', 'hotel_id')) as { user_id: string; hotel_id: string }[];
+    for (const r of rows) result.get(r.user_id)?.push(r.hotel_id);
+    return result;
+  }
+
   async rolesForUsers(userIds: string[]): Promise<Map<string, RoleSummary[]>> {
     const result = new Map<string, RoleSummary[]>(userIds.map((id) => [id, []]));
     if (!userIds.length) return result;

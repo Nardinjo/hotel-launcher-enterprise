@@ -38,6 +38,9 @@ export interface User {
   fullName: string;
   status: UserStatus;
   roles: RoleSummary[];
+  /** True when the user may access every hotel; otherwise only `hotelIds`. */
+  allHotels: boolean;
+  hotelIds: string[];
   mustChangePassword: boolean;
   lastLoginAt: string | null;
   createdAt: string;
@@ -114,6 +117,8 @@ export interface CreateUserRequest {
   password: string;
   roleIds: string[];
   mustChangePassword?: boolean;
+  allHotels?: boolean;
+  hotelIds?: string[];
 }
 
 export interface UpdateUserRequest {
@@ -121,6 +126,8 @@ export interface UpdateUserRequest {
   fullName?: string;
   status?: Exclude<UserStatus, 'locked'>;
   roleIds?: string[];
+  allHotels?: boolean;
+  hotelIds?: string[];
 }
 
 export interface CreateRoleRequest {

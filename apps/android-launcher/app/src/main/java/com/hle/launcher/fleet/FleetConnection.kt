@@ -1,0 +1,164 @@
+package com.hle.launcher.fleet
+
+import android.util.Log
+import com.hle.launcher.enrollment.CredentialStore
+import com.hle.launcher.enrollment.DeviceCredentials
+import io.socket.client.Ack
+import io.socket.client.IO
+import io.socket.client.Socket
+import io.socket.engineio.client.transports.WebSocket
+import java.net.URI
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import org.json.JSONObject
+
+sealed interface FleetState {
+    /** No credentials. `revoked` is true when the server rejected the ones this TV had. */
+    data class NotEnrolled(val revoked: Boolean = false) : FleetState
+    data class Connecting(val hotelName: String) : FleetState
+    data class Connected(val hotelName: String, val status: String?, val lastHeartbeatAt: Long?) : FleetState
+    data class Disconnected(val hotelName: String, val reason: String) : FleetState
+}
+
+/**
+ * Keeps this TV connected to the server's /device namespace while it is enrolled and sends a
+ * heartbeat with health metrics at the interval the server asks for. Socket.IO reconnects with
+ * backoff after network drops; server-side rejections are handled here.
+ */
+class FleetConnection(
+    private val scope: CoroutineScope,
+    private val store: CredentialStore,
+    private val metrics: MetricsCollector,
+    private val json: Json,
+) {
+    private val _state = MutableStateFlow<FleetState>(FleetState.NotEnrolled())
+    val state: StateFlow<FleetState> = _state.asStateFlow()
+    private var started = false
+    @Volatile private var revoked = false
+
+    @Synchronized
+    fun start() {
+        if (started) return
+        started = true
+        scope.launch {
+            store.credentials.distinctUntilChanged().collectLatest { credentials ->
+                if (credentials == null) {
+                    _state.value = FleetState.NotEnrolled(revoked)
+                } else {
+                    revoked = false
+                    runSession(credentials)
+                }
+            }
+        }
+    }
+
+    private suspend fun runSession(c: DeviceCredentials) {
+        _state.value = FleetState.Connecting(c.hotelName)
+        val socket = createSocket(c)
+        var heartbeatJob: Job? = null
+        var retryJob: Job? = null
+
+        socket.on(Socket.EVENT_CONNECT) {
+            retryJob?.cancel()
+            _state.value = FleetState.Connected(c.hotelName, null, null)
+        }
+        socket.on(EVENT_REGISTERED) { args ->
+            val interval = (args.firstOrNull() as? JSONObject)?.optInt("heartbeatIntervalSeconds", DEFAULT_INTERVAL) ?: DEFAULT_INTERVAL
+            heartbeatJob?.cancel()
+            heartbeatJob = scope.launch {
+                while (isActive) {
+                    sendHeartbeat(socket, c)
+                    delay(interval.coerceIn(5, 600) * 1000L)
+                }
+            }
+        }
+        socket.on(Socket.EVENT_DISCONNECT) { args ->
+            heartbeatJob?.cancel()
+            _state.value = FleetState.Disconnected(c.hotelName, args.firstOrNull()?.toString() ?: "disconnected")
+        }
+        socket.on(Socket.EVENT_CONNECT_ERROR) { args ->
+            val error = args.firstOrNull()
+            val code = (error as? JSONObject)?.optJSONObject("data")?.optString("code")
+            when {
+                code == CODE_UNAUTHORIZED -> {
+                    // Removed in the admin, or re-enrolled from another install: start over.
+                    Log.w(TAG, "Server rejected this TV's credentials")
+                    revoked = true
+                    scope.launch { store.clear() }
+                }
+                error is JSONObject -> {
+                    // A middleware rejection disables automatic reconnection, so retry ourselves.
+                    _state.value = FleetState.Disconnected(c.hotelName, error.optString("message"))
+                    retryJob?.cancel()
+                    retryJob = scope.launch {
+                        delay(RETRY_AFTER_SERVER_ERROR_MS)
+                        socket.connect()
+                    }
+                }
+                else -> _state.value = FleetState.Disconnected(c.hotelName, (error as? Exception)?.message ?: "connection failed")
+            }
+        }
+
+        socket.connect()
+        try {
+            awaitCancellation()
+        } finally {
+            heartbeatJob?.cancel()
+            retryJob?.cancel()
+            socket.off()
+            socket.close()
+        }
+    }
+
+    private fun sendHeartbeat(socket: Socket, c: DeviceCredentials) {
+        val payload = runCatching { metrics.collect() }.getOrElse {
+            Log.w(TAG, "Collecting metrics failed", it)
+            return
+        }
+        val body = JSONObject(json.encodeToString(HeartbeatPayload.serializer(), payload))
+        socket.emit(EVENT_HEARTBEAT, arrayOf<Any>(body), Ack { args ->
+            val ack = args.firstOrNull() as? JSONObject
+            if (ack?.optBoolean("ok") == true) {
+                _state.value = FleetState.Connected(c.hotelName, ack.optString("status").ifBlank { null }, System.currentTimeMillis())
+            } else {
+                Log.w(TAG, "Heartbeat rejected: ${ack?.optString("error")}")
+            }
+        })
+    }
+
+    private fun createSocket(c: DeviceCredentials): Socket {
+        val base = URI(c.serverUrl)
+        val origin = URI(base.scheme, null, base.host, base.port, null, null, null).toString()
+        val prefix = base.rawPath.orEmpty().trimEnd('/')
+        val options = IO.Options.builder()
+            .setPath("$prefix/socket.io")
+            .setTransports(arrayOf(WebSocket.NAME))
+            .setAuth(mapOf("deviceId" to c.deviceId, "secret" to c.secret))
+            .setReconnection(true)
+            .setReconnectionDelay(2_000)
+            .setReconnectionDelayMax(60_000)
+            .setRandomizationFactor(0.5)
+            .build()
+        return IO.socket(URI.create("$origin$NAMESPACE"), options)
+    }
+
+    private companion object {
+        const val TAG = "FleetConnection"
+        const val NAMESPACE = "/device"
+        const val EVENT_REGISTERED = "registered"
+        const val EVENT_HEARTBEAT = "heartbeat"
+        const val CODE_UNAUTHORIZED = "DEVICE_UNAUTHORIZED"
+        const val DEFAULT_INTERVAL = 30
+        const val RETRY_AFTER_SERVER_ERROR_MS = 15_000L
+    }
+}

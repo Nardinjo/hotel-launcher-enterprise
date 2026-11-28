@@ -2,10 +2,19 @@ package com.hle.launcher
 
 import android.app.Application
 import com.hle.launcher.database.AppDatabase
+import com.hle.launcher.enrollment.CredentialStore
+import com.hle.launcher.enrollment.EnrollmentRepository
+import com.hle.launcher.fleet.DeviceIdentity
+import com.hle.launcher.fleet.FleetConnection
+import com.hle.launcher.fleet.MetricsCollector
 import com.hle.launcher.network.ApiClientFactory
 import com.hle.launcher.network.ServerHealthWorker
 import com.hle.launcher.network.ServerProbe
+import com.hle.launcher.security.KeystoreSecretProtector
 import com.hle.launcher.settings.ServerConfigRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 class HotelLauncherApp : Application() {
     lateinit var container: AppContainer
@@ -24,6 +33,13 @@ class AppContainer(app: Application) {
     val serverConfig = ServerConfigRepository(database.configDao(), BuildConfig.DEFAULT_SERVER_URL)
     val apiClientFactory = ApiClientFactory(userAgent = "HotelLauncher/${BuildConfig.VERSION_NAME}")
     val serverProbe = ServerProbe(apiClientFactory)
+
+    /** Lives as long as the process; used for the management connection. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val credentials = CredentialStore(database.configDao(), KeystoreSecretProtector())
+    val deviceIdentity = DeviceIdentity(app, database.configDao())
+    val enrollment = EnrollmentRepository(apiClientFactory, serverConfig::current, credentials, deviceIdentity::registration)
+    val fleetConnection = FleetConnection(appScope, credentials, MetricsCollector(app), apiClientFactory.json)
 }
 
 val Application.container: AppContainer get() = (this as HotelLauncherApp).container

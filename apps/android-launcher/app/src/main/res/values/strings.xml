@@ -16,4 +16,22 @@
     <string name="settings_unreachable">The server did not answer: %1$s</string>
     <string name="settings_saved">Connected. Server address saved.</string>
     <string name="device_info">Model %1$s · Android %2$s · Launcher %3$s</string>
+    <string name="action_enroll">Enroll this TV</string>
+    <string name="enroll_title">Enroll this TV</string>
+    <string name="enroll_description">In the web admin, open the hotel, go to Enrollment codes and create a code. Enter it here to link this TV to the hotel.</string>
+    <string name="enroll_code_label">Enrollment code</string>
+    <string name="enroll_submit">Enroll</string>
+    <string name="enroll_in_progress">Enrolling…</string>
+    <string name="enroll_success">Enrolled to %1$s.</string>
+    <string name="enroll_no_server">Set the server address first.</string>
+    <string name="enroll_invalid_code">Codes have 10 letters and digits, like ABCDE-12345.</string>
+    <string name="enroll_rejected">The server refused the code: %1$s</string>
+    <string name="fleet_not_enrolled">This TV is not enrolled yet</string>
+    <string name="fleet_revoked">This TV was removed from the fleet. Enroll it again.</string>
+    <string name="fleet_connecting">%1$s · connecting to fleet management…</string>
+    <string name="fleet_connected">%1$s · managed TV</string>
+    <string name="fleet_connected_status">%1$s · managed TV · status %2$s</string>
+    <string name="fleet_disconnected">%1$s · fleet connection lost, retrying (%2$s)</string>
+    <string name="fleet_channel_name">Fleet management</string>
+    <string name="fleet_notification_title">Connected to hotel management</string>
 </resources>

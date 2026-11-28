@@ -36,8 +36,9 @@ export class AuthService {
     const row = await this.users.findById(userId);
     if (!row) throw Errors.notFound('User');
     const roles = (await this.users.rolesForUsers([userId])).get(userId) ?? [];
+    const hotels = (await this.users.hotelsForUsers([userId])).get(userId) ?? [];
     const permissions = (await this.users.permissionsForUser(userId)) as PermissionKey[];
-    return { ...toUser(row, roles), permissions };
+    return { ...toUser(row, roles, hotels), permissions };
   }
 
   async login(emailInput: string, password: string, ctx: RequestContext): Promise<IssuedSession> {

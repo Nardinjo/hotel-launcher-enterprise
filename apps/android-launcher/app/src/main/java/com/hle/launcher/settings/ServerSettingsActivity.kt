@@ -70,6 +70,7 @@ class ServerSettingsFragment : GuidedStepSupportFragment() {
             when (val status = container.serverProbe.check(url)) {
                 is ServerStatus.Online -> {
                     container.serverConfig.save(url)
+                    container.credentials.clearIfServerChanged(url)
                     toast(getString(R.string.settings_saved))
                     requireActivity().finish()
                 }

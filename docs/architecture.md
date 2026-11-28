@@ -50,5 +50,14 @@ src/pages      feature pages
 ## Android launcher (`apps/android-launcher`)
 
 Single `app` module organised by feature package (`launcher`, `settings`, `network`, `database`,
-`device`, `boot`). Feature packages for wallpaper, apps, remote, OTA, IPTV and player are added with
+`device`, `boot`, `enrollment`, `fleet`, `security`).
+
+- `enrollment`: exchanges an enrollment code for a device id and secret (`EnrollmentRepository`) and
+  stores them in Room with the secret encrypted by an Android Keystore AES-GCM key (`CredentialStore`).
+  Changing the server address forgets the credentials.
+- `fleet`: `FleetService` is a foreground service (type `specialUse`) started from the home screen
+  and at boot. It hosts `FleetConnection`, which keeps a Socket.IO connection to `/device` and sends
+  heartbeats built by `MetricsCollector` (memory, storage, CPU from `/proc/stat` when readable,
+  SoC temperature from thermal zones, uptime, network type, Wi-Fi RSSI, LAN IP). If the server
+  rejects the credentials the TV forgets them and asks to be enrolled again. Feature packages for wallpaper, apps, remote, OTA, IPTV and player are added with
 the phases that implement them. Dependencies are wired in `AppContainer`.

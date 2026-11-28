@@ -4,6 +4,10 @@ import PeopleOutlined from '@mui/icons-material/PeopleOutlined';
 import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import AccountCircleOutlined from '@mui/icons-material/AccountCircleOutlined';
+import SpaceDashboardOutlined from '@mui/icons-material/SpaceDashboardOutlined';
+import ApartmentOutlined from '@mui/icons-material/ApartmentOutlined';
+import TvOutlined from '@mui/icons-material/TvOutlined';
+import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined';
 
 export interface NavItem {
   label: string;
@@ -18,6 +22,15 @@ export interface NavSection {
 }
 
 export const NAVIGATION: NavSection[] = [
+  {
+    title: 'Operations',
+    items: [
+      { label: 'Dashboard', path: '/dashboard', icon: <SpaceDashboardOutlined />, permissions: ['dashboard.read'] },
+      { label: 'Hotels', path: '/fleet/hotels', icon: <ApartmentOutlined />, permissions: ['hotels.read'] },
+      { label: 'TV fleet', path: '/fleet/devices', icon: <TvOutlined />, permissions: ['devices.read'] },
+      { label: 'Alerts', path: '/fleet/alerts', icon: <NotificationsActiveOutlined />, permissions: ['monitoring.read'] },
+    ],
+  },
   {
     title: 'Administration',
     items: [
