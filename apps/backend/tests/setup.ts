@@ -20,3 +20,4 @@ process.env.LOGIN_LOCKOUT_MINUTES = '15';
 process.env.BOOTSTRAP_ADMIN_EMAIL = '';
 process.env.BOOTSTRAP_ADMIN_PASSWORD = '';
 process.env.MEDIA_DIR = mkdtempSync(path.join(tmpdir(), 'hle-media-'));
+process.env.APP_STORAGE_DIR = mkdtempSync(path.join(tmpdir(), 'hle-apps-'));

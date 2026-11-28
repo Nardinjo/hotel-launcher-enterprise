@@ -18,6 +18,7 @@ import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { Link as RouterLink } from 'react-router-dom';
 import { DEFAULT_THEME_SETTINGS, GUEST_LANGUAGES, type Hotel } from '@hle/shared';
+import { IMAGE_TYPES } from '../../utils/images';
 import { languageName } from '../../utils/languages';
 import { errorMessage } from '../../api/client';
 import { ColorField } from '../../components/ColorField';
@@ -26,8 +27,8 @@ import { TvPreview } from '../../components/fleet/TvPreview';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/themeQueries';
 import { useHotelMutations } from '../../hooks/fleetQueries';
+import { HotelAppsCard } from './HotelAppsCard';
 
-const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const LOGO_MAX_BYTES = 5 * 1024 * 1024;
 
 interface FormState {
@@ -90,7 +91,7 @@ export function GuestExperienceTab({ hotel, canEdit }: { hotel: Hotel; canEdit: 
     if (fileInput.current) fileInput.current.value = '';
     if (!file) return;
     setLogoError(null);
-    if (!LOGO_TYPES.includes(file.type)) return setLogoError('Use a PNG, JPEG or WebP image.');
+    if (!IMAGE_TYPES.includes(file.type)) return setLogoError('Use a PNG, JPEG or WebP image.');
     if (file.size > LOGO_MAX_BYTES) return setLogoError('The image is larger than 5 MB.');
     try {
       await uploadLogo.mutateAsync({ id: hotel.id, file });
@@ -184,7 +185,7 @@ export function GuestExperienceTab({ hotel, canEdit }: { hotel: Hotel; canEdit: 
                 {logoError && <Alert severity="error" sx={{ mb: 1.5 }}>{logoError}</Alert>}
                 {canEdit && (
                   <Stack direction="row" spacing={1}>
-                    <input ref={fileInput} type="file" accept={LOGO_TYPES.join(',')} hidden onChange={(e) => void onLogo(e.target.files?.[0])} aria-label="Logo file" />
+                    <input ref={fileInput} type="file" accept={IMAGE_TYPES.join(',')} hidden onChange={(e) => void onLogo(e.target.files?.[0])} aria-label="Logo file" />
                     <Button variant="outlined" startIcon={<UploadFileOutlined />} onClick={() => fileInput.current?.click()} loading={uploadLogo.isPending}>
                       {hotel.logoUrl ? 'Replace logo' : 'Upload logo'}
                     </Button>
@@ -208,6 +209,7 @@ export function GuestExperienceTab({ hotel, canEdit }: { hotel: Hotel; canEdit: 
             </Typography>
           </CardContent>
         </Card>
+        {can('apps.read') && <HotelAppsCard hotelId={hotel.id} canEdit={canEdit && can('apps.manage')} />}
       </Stack>
     </Box>
   );

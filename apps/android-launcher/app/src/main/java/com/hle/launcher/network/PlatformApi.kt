@@ -1,6 +1,7 @@
 package com.hle.launcher.network
 
 import kotlinx.serialization.Serializable
+import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
@@ -27,6 +28,23 @@ interface PlatformApi {
     /** Programme guide for the lineup's channels, from an hour ago. */
     @GET("api/v1/device/epg")
     suspend fun deviceGuide(@Header("Authorization") authorization: String, @Query("hours") hours: Int): Guide
+
+    /** What the TV has installed of its hotel's apps; answers 204. */
+    @POST("api/v1/device/apps/report")
+    suspend fun reportApps(@Header("Authorization") authorization: String, @Body body: AppReport): Response<Unit>
+}
+
+@Serializable
+data class AppReport(val apps: List<Entry>) {
+    @Serializable
+    data class Entry(
+        val packageName: String,
+        val versionCode: Long?,
+        val versionName: String?,
+        /** installed, pending, downloading, installing, failed, needs_device_owner or not_installed. */
+        val state: String,
+        val error: String? = null,
+    )
 }
 
 @Serializable
@@ -77,8 +95,32 @@ data class DeviceConfig(
     val branding: Branding? = null,
     /** The hotel's live TV lineup; null when it has none (or the server predates Phase 8). */
     val iptv: Iptv? = null,
+    /** The hotel's apps in home-screen order; empty on servers before Phase 9. */
+    val apps: List<App> = emptyList(),
     val generatedAt: String,
 ) {
+    @Serializable
+    data class App(
+        val appId: String,
+        val packageName: String,
+        val label: String,
+        val iconUrl: String? = null,
+        val showOnHome: Boolean = true,
+        /** The version to install; null when the app is only shown where it is already installed. */
+        val release: Release? = null,
+    )
+
+    @Serializable
+    data class Release(
+        val id: String,
+        val versionCode: Long,
+        val versionName: String = "",
+        val sha256: String,
+        val sizeBytes: Long,
+        /** Server-relative, needs the device's Authorization header. */
+        val downloadPath: String,
+    )
+
     @Serializable
     data class Iptv(
         val lineupId: String,

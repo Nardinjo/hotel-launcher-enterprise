@@ -5,6 +5,8 @@ import { authRouter } from './auth.routes.js';
 import { healthRouter } from './health.routes.js';
 import { permissionRouter, roleRouter } from './role.routes.js';
 import { lineupRouter } from './iptv.routes.js';
+import { appRouter } from './app.routes.js';
+import { appController } from '../controllers/app.controller.js';
 import { iptvController } from '../controllers/iptv.controller.js';
 import { themeRouter } from './theme.routes.js';
 import { userRouter } from './user.routes.js';
@@ -23,6 +25,8 @@ apiRouter.post('/devices/register', deviceRegistrationLimiter, deviceController.
 apiRouter.get('/device/config', authenticateDevice, deviceController.config);
 apiRouter.get('/device/channels', authenticateDevice, iptvController.deviceChannels);
 apiRouter.get('/device/epg', authenticateDevice, iptvController.deviceGuide);
+apiRouter.get('/device/apps/releases/:releaseId/apk', authenticateDevice, appController.deviceDownload);
+apiRouter.post('/device/apps/report', authenticateDevice, appController.deviceReport);
 
 const protectedRouter = Router();
 protectedRouter.use(authenticate, requirePasswordCurrent);
@@ -37,5 +41,6 @@ protectedRouter.use('/alerts', alertRouter);
 protectedRouter.use('/commands', commandRouter);
 protectedRouter.use('/themes', themeRouter);
 protectedRouter.use('/iptv/lineups', lineupRouter);
+protectedRouter.use('/apps', appRouter);
 
 apiRouter.use(protectedRouter);

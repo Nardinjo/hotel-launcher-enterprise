@@ -1,3 +1,4 @@
+import type { DeviceApp } from './apps.js';
 import type { DeviceBranding } from './branding.js';
 import type { ManagementMode } from './commands.js';
 export type HotelStatus = 'active' | 'inactive';
@@ -124,6 +125,8 @@ export interface DeviceConfig {
   branding: DeviceBranding;
   /** Present when the hotel has a channel lineup; fetch GET /device/channels when `version` changes. */
   iptv: { lineupId: string; version: number; channelCount: number; guideUpdatedAt: string | null } | null;
+  /** The hotel's apps in home-screen order; TVs install the given releases and report back. */
+  apps: DeviceApp[];
   generatedAt: string;
 }
 

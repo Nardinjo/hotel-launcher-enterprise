@@ -49,4 +49,5 @@
     <string name="tv_time_range">%1$s – %2$s</string>
     <string name="tv_next">Next  %1$s  %2$s</string>
     <string name="tv_no_such_channel">There is no channel %1$d</string>
+    <string name="app_cannot_open">%1$s cannot be opened on this TV</string>
 </resources>

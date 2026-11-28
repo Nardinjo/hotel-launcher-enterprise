@@ -22,8 +22,9 @@ adb install -r app-release.apk
 adb shell dpm set-device-owner com.hle.launcher/.security.LauncherAdminReceiver
 ```
 
-`adb shell dumpsys device_policy` confirms it. The next heartbeat reports `device_owner` and restart
-and clear-app-data start working. Clearing app data needs Android 9 (API 28); older TVs answer
+`adb shell dumpsys device_policy` confirms it. The next heartbeat reports `device_owner` and restart,
+clear-app-data and silent app installs start working. Without device owner, the TV shows the
+hotel's apps only where they are already installed and reports `needs_device_owner` for the others. Clearing app data needs Android 9 (API 28); older TVs answer
 `NOT_SUPPORTED`.
 
 To remove the device owner, factory-reset the TV.

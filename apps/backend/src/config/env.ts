@@ -31,6 +31,8 @@ const schema = z
 
     /** Directory for uploaded media (hotel logos, later branding and content). Served under /media. */
     MEDIA_DIR: z.string().default('./data/media'),
+    /** Directory for uploaded APKs. Not public: TVs download them with their device credentials. */
+    APP_STORAGE_DIR: z.string().default('./data/apps'),
 
     BOOTSTRAP_ADMIN_EMAIL: z.string().optional(),
     BOOTSTRAP_ADMIN_PASSWORD: z.string().optional(),

@@ -89,8 +89,9 @@ Android unit tests, lint and debug APK build.
 | 6 | Remote commands: reload settings, home, volume and mute, open app, screen off and on, restart and clear app data, sent to one TV, a selection, a tag or a whole hotel, queued for offline TVs, with per-TV results live in the web admin | Done |
 | 7 | Branding: shared themes with wallpapers and slideshow, colours, font, clock format and layout, a live TV preview, drafts published as versions with one-click rollback, assigned per hotel | Done |
 | 8 | IPTV: shared channel lineups, M3U import and export with dry run and in-place matching, XMLTV programme guide (plain or gzipped), per-hotel assignment, and a live TV player on the TV with channel list, number entry and now/next | Done |
-| 9 | Apps | Next |
-| 10–20 | OTA, monitoring, remote assistance, media, messaging, analytics, administration, security hardening, performance, testing, deployment | Planned |
+| 9 | Apps: APK upload with manifest reading, preinstalled apps, per-hotel version rollout and rollback, home-screen order and icons, per-TV install status, and silent install on device-owner TVs | Done |
+| 10 | OTA | Next |
+| 11–20 | Monitoring, remote assistance, media, messaging, analytics, administration, security hardening, performance, testing, deployment | Planned |
 
 ## Documentation
 

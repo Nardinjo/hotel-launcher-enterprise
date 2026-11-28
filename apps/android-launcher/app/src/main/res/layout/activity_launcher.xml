@@ -150,6 +150,16 @@
             android:textColor="@color/text_primary"
             android:textSize="20sp"
             android:visibility="gone" />
+
+        <!-- The hotel's apps, in the order set in the dashboard. -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/appsRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="32dp"
+            android:clipToPadding="false"
+            android:orientation="horizontal"
+            android:visibility="gone" />
     </LinearLayout>
 
     <LinearLayout
