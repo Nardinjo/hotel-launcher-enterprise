@@ -134,7 +134,7 @@ other hotels answer 404.
 
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, `guest` (`{ name, language, departureDate }` of the checked-in guest, or null), and `branding`: the live theme settings with `themeId`, `version`, the resolved `accentColor` and `wallpaperUrls` (the built-in look when the hotel has no published theme), `iptv`: `{ lineupId, version, channelCount, guideUpdatedAt }` of the hotel's channel lineup, or null, and `apps`: the hotel's apps in home-screen order (`appId`, `packageName`, `label`, `iconUrl`, `showOnHome`, and `release` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, or null to only show the app where it is installed), and `ota`: the launcher update a running campaign offers this TV (`campaignId`, `build` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, and the hotel-local `windowStart`/`windowEnd`, equal for any time), or null |
+| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, `guest` (`{ name, language, departureDate }` of the checked-in guest, or null), and `branding`: the live theme settings with `themeId`, `version`, the resolved `accentColor` and `wallpaperUrls` (the built-in look when the hotel has no published theme), `iptv`: `{ lineupId, version, channelCount, guideUpdatedAt }` of the hotel's channel lineup, or null, and `apps`: the hotel's apps in home-screen order (`appId`, `packageName`, `label`, `iconUrl`, `showOnHome`, and `release` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, or null to only show the app where it is installed), and `ota`: the launcher update a running campaign offers this TV (`campaignId`, `build` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, and the hotel-local `windowStart`/`windowEnd`, equal for any time), or null, and `media`: the signage and screensaver schedules that reach the TV and have not ended (`id`, `placement`, `startDate`, `endDate`, `daysOfWeek`, `startTime`, `endTime`, `idleMinutes`, `priority`, and `items` with `assetId`, `kind`, `url`, `sha256`, `sizeBytes`, `durationSeconds`), in the hotel's time zone |
 | GET | `/device/channels` | Device | `DeviceChannelList`: `lineupId`, `version` and the lineup's enabled channels in number order (`id`, `number`, `name`, `streamUrl`, `logoUrl`, `category`, `language`). Fetch again when `iptv.version` changes |
 | GET | `/device/epg?hours=24` | Device | `Guide` from an hour ago for `hours` (1–48) more: `programmes` with `channelId`, `title`, `description`, `category`, `start`, `end`. Fetch again when `iptv.guideUpdatedAt` changes |
 | GET | `/device/apps/releases/:releaseId/apk` | Device | The APK of a release the TV's hotel rolls out (404 for any other), with `X-Checksum-Sha256` |
@@ -142,8 +142,8 @@ other hotels answer 404.
 | GET | `/device/ota/builds/:buildId/apk` | Device | The launcher build a campaign offers this TV (404 otherwise), with `X-Checksum-Sha256` |
 | POST | `/device/ota/report` | Device | Body: `campaignId`, `state` (`downloading`, `installing`, `updated`, `failed`, `needs_device_owner`), optional `error`. 404 for a campaign that does not include the TV's hotel. Answers 204 |
 
-Media files are served at `/media/...` (outside `/api/v1`), public and cached as immutable; logo names
-change with their content.
+Media files are served at `/media/...` (outside `/api/v1`), public and cached as immutable, with
+range requests for video; logo, wallpaper and library file names change with their content.
 
 ## Branding
 
@@ -369,6 +369,52 @@ ends every open session.
 
 Recorded actions: `assist.start`, `assist.consent_granted`, `assist.consent_declined`, `assist.logs`,
 `assist.end` (staff ending it, with the number of keys pressed).
+
+## Media and signage
+
+Images and videos, playlists of them, and schedules that play a playlist on a hotel's TVs. The
+library and playlists are shared by every hotel; schedules belong to one hotel and follow the
+user's hotel access (404 outside it). Reading needs `media.read`, changes `media.manage`.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/media/assets?kind=&search=` | `MediaAsset[]`, newest first. `kind` is `image` or `video` |
+| POST | `/media/assets` | Multipart, field `file`, optional `name`. PNG, JPEG or WebP up to 25 MB, fitted inside 1920×1080 and stored as JPEG with a 320×180 thumbnail; MP4 or WebM up to 1 GB, kept as uploaded after its size and length are read from the file. 422 for anything else |
+| GET | `/media/assets/:id` | `MediaAsset` |
+| PATCH | `/media/assets/:id` | Body `{ name }` |
+| DELETE | `/media/assets/:id` | 409 while a playlist uses it |
+| GET | `/media/playlists` | `Playlist[]` with their items and assets |
+| POST | `/media/playlists` | Body `{ name, items: [{ assetId, durationSeconds }] }`, up to 100 items; `durationSeconds` (3–600) is how long an image shows, videos play to the end. Names are unique (409) |
+| GET | `/media/playlists/:id` | `Playlist` |
+| PUT | `/media/playlists/:id` | Same body. 403 when a hotel outside the user's access plays it |
+| DELETE | `/media/playlists/:id` | 409 while a schedule plays it |
+| GET | `/media/schedules?hotelId=&playlistId=` | `MediaSchedule[]` of the user's hotels, by hotel, then priority |
+| POST | `/media/schedules` | `MediaScheduleInput`, see below |
+| GET | `/media/schedules/:id` | `MediaSchedule` |
+| PUT | `/media/schedules/:id` | `MediaScheduleInput` |
+| DELETE | `/media/schedules/:id` | |
+
+`MediaAsset`: `name`, `kind`, `mimeType`, `width`, `height`, `durationSeconds` (videos), `sizeBytes`,
+`sha256`, `url` and `thumbnailUrl` (public, under `/media/library/`), `playlistCount`, `uploadedBy`,
+`createdAt`. `Playlist`: `name`, `items` (`assetId`, `durationSeconds`, `asset`), `totalSeconds` (one
+loop, null when a video's length is unknown), `scheduleCount`, `updatedBy`, `updatedAt`.
+
+`MediaScheduleInput`: `name`, `hotelId`, `playlistId`, `placement` (`signage`: full screen whenever
+the home screen shows, in its hours; `screensaver`: after the home screen has been idle
+`idleMinutes`, 1–120), `tags` (TVs with any of them; empty for all the hotel's TVs), `startDate` and
+`endDate` (hotel-local `YYYY-MM-DD` or null), `daysOfWeek` (0 = Sunday), `startTime` and `endTime`
+(hotel-local `HH:mm`; equal means all day, a start after the end runs past midnight and belongs to the
+day it starts), `priority` (0–100; when several are on for a TV the highest wins, then the latest
+start date) and `enabled`. `MediaSchedule` adds `hotelName`, `hotelTimezone`, `playlistName`,
+`deviceCount` (TVs it reaches), `updatedBy` and `updatedAt`.
+
+TVs receive the schedules that reach them, not yet ended, in `DeviceConfig.media` and decide on their
+own clock what plays. Every change to a schedule, to a playlist a hotel plays, or to a TV's tags pushes
+`configChanged` to the TVs concerned.
+
+Recorded actions: `media.upload`, `media.rename`, `media.delete`, `playlist.create`,
+`playlist.update`, `playlist.delete`, `media_schedule.create`, `media_schedule.update`,
+`media_schedule.delete`.
 
 ## Realtime (Socket.IO)
 
