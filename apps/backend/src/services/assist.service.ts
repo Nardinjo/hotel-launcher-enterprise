@@ -153,7 +153,7 @@ export class AssistService {
   async end(actor: Actor, id: string): Promise<AssistSession> {
     const row = await this.findVisible(actor.hotelScope, id);
     if (row.status === 'ended') throw Errors.conflict('This session has already ended');
-    await auditService.record(actor.ctx, { action: 'assist.end', entityType: 'device', entityId: row.device_id, metadata: { sessionId: id } });
+    await auditService.record(actor.ctx, { action: 'assist.end', entityType: 'device', entityId: row.device_id, metadata: { sessionId: id, keyCount: Number(row.key_count) } });
     return (await this.close(row, 'ended_by_staff')) ?? toAssistSession((await this.repo.find(id))!);
   }
 

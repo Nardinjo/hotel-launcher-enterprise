@@ -343,6 +343,33 @@ Recorded actions: `monitoring.rules_update`, `maintenance.create`, `maintenance.
 `maintenance.delete`, `notification.channel_create`, `notification.channel_update`,
 `notification.channel_rotate_secret`, `notification.channel_delete`.
 
+## Remote assistance
+
+All routes need `remote.assist`; sessions on TVs outside the user's hotels answer 404.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/assist/sessions?deviceId=&open=true&page=&pageSize=` | `Paginated<AssistSession>`, newest first |
+| POST | `/assist/sessions` | Body `{ deviceId }`. Starts a session, or returns the caller's own open one on that TV. 409 when the TV is offline, when someone else is already helping on it, or when the TV refuses or does not answer within 10 s |
+| GET | `/assist/sessions/:id` | `AssistSession` |
+| POST | `/assist/sessions/:id/end` | Ends it (`ended_by_staff`); 409 once ended |
+| POST | `/assist/sessions/:id/logs` | Asks the TV for Hotel Launcher's recent log (up to 20 s) and keeps the newest 512 KB with the session; live sessions only |
+| GET | `/assist/sessions/:id/logs` | The collected log as a `text/plain` attachment |
+
+`AssistSession`: `deviceName`, `hotelName`, `roomNumber`, `startedBy`, `status`
+(`waiting_consent`, `active`, `ended`), `consent` (`not_needed`, `pending`, `granted`, `declined`),
+`startedAt`, `endedAt`, `endReason` (`ended_by_staff`, `declined`, `consent_timeout`,
+`tv_disconnected`, `tv_unreachable`, `time_limit`, `ended_on_tv`), `keyCount`, `capabilities`
+(`screen` and `keys`: `full`, `launcher` or `none`; `foregroundApp`), `logsCollectedAt`, `logsBytes`.
+
+When the TV's room is occupied the guest must allow the session on the TV first; it ends as
+`declined`, or as `consent_timeout` when no answer arrives within about 75 s (the TV itself declines after 60 s). Live sessions end after
+60 minutes. Screen frames are relayed to the people watching and never stored. Restarting the API
+ends every open session.
+
+Recorded actions: `assist.start`, `assist.consent_granted`, `assist.consent_declined`, `assist.logs`,
+`assist.end` (staff ending it, with the number of keys pressed).
+
 ## Realtime (Socket.IO)
 
 Path `/socket.io`.
@@ -361,6 +388,11 @@ Authenticated with `auth: { token: <accessToken> }`; failed handshakes carry `er
 | server → client | `deviceUpdate` | `Device` |
 | server → client | `alerts` | `Alert` (raised, acknowledged or resolved) |
 | server → client | `commandUpdate` | `{ batchId, commandId, deviceId, hotelId, status }` whenever a TV's command changes status |
+| client → server | `assist:join` (ack) | `{ sessionId }`; requires `remote.assist` and access to the TV's hotel → `{ ok, error? }`, then the current `assist:session` |
+| client → server | `assist:leave` | `{ sessionId }` |
+| client → server | `assist:key` (ack) | `{ sessionId, key }` with a key from `ASSIST_KEYS` → the TV's answer `{ ok, error? }` (5 s) |
+| server → client | `assist:session` | `AssistSession`, to viewers whenever it changes |
+| server → client | `assist:frame` | `{ sessionId, image (JPEG bytes), width, height, at }`, about once a second |
 
 ### `/device` namespace
 
@@ -376,6 +408,15 @@ Authenticated with `auth: { deviceId, secret }` from registration. A rejected TV
 
 | client → server | `heartbeat` also carries | `managementMode`: `device_owner`, `device_admin` or `standard` |
 | server → client | `command` (ack) | `{ id, type, payload }` → the TV answers `{ status: "succeeded" \| "failed", message?, code? }` within 20 s |
+
+| server → client | `assistStart` (ack) | `{ sessionId, staffName, needsConsent, consentSeconds }` → `{ ok, error? }` within 10 s |
+| client → server | `assistConsent` | `{ sessionId, granted }` |
+| client → server | `assistState` | `{ sessionId, screen, keys, foregroundApp }` |
+| client → server | `assistFrame` | `{ sessionId, image, width, height }`: JPEG up to 600 KB, only while active |
+| server → client | `assistKey` (ack) | `{ sessionId, key }` → `{ ok, error? }` |
+| server → client | `assistLogs` (ack) | `{ sessionId }` → `{ ok, text?, error? }` |
+| server → client | `assistEnd` | `{ sessionId, reason }` |
+| client → server | `assistEnded` | `{ sessionId }`: the TV stopped the session |
 
 A TV gets its waiting commands, oldest first and one at a time, when it connects and whenever a new
 one is sent. Each command is delivered at most once: a TV that does not answer within 20 s has the

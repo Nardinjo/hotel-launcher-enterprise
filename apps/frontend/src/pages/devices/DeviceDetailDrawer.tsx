@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Alert,
   Autocomplete,
@@ -16,6 +17,7 @@ import {
   Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
+import SupportAgentOutlined from '@mui/icons-material/SupportAgentOutlined';
 import type { Device, DeviceMetrics } from '@hle/shared';
 import { ALERT_RULE_DEFAULTS } from '@hle/shared';
 import { errorMessage } from '../../api/client';
@@ -23,6 +25,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { QueryState } from '../../components/QueryState';
 import { DeviceStatusChip } from '../../components/fleet/DeviceStatusChip';
 import { useAuth } from '../../context/AuthContext';
+import { useAssistMutations } from '../../hooks/assistQueries';
 import { useDevice, useDeviceFacets, useDeviceMutations, useRoomList } from '../../hooks/fleetQueries';
 import { useDebounce } from '../../hooks/useDebounce';
 import { formatDateTime, formatRelative } from '../../utils/format';
@@ -80,6 +83,34 @@ function InfoList({ rows }: { rows: [string, string][] }) {
           <Typography component="dd" variant="body2" sx={{ m: 0, wordBreak: 'break-word' }}>{v || '—'}</Typography>
         </Box>
       ))}
+    </Box>
+  );
+}
+
+/** Starts (or rejoins) a remote assistance session and opens it. */
+function AssistButton({ device }: { device: Device }) {
+  const navigate = useNavigate();
+  const { start } = useAssistMutations();
+  const [error, setError] = useState<string | null>(null);
+  const online = device.status !== 'offline';
+  const begin = async () => {
+    setError(null);
+    try {
+      const session = await start.mutateAsync(device.id);
+      navigate(`/assist/${session.id}`);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  return (
+    <Box>
+      <Button variant="outlined" startIcon={<SupportAgentOutlined />} onClick={() => void begin()} loading={start.isPending} disabled={!online}>
+        Remote assistance
+      </Button>
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+        {online ? 'See the screen and use the remote. A checked-in guest is asked first.' : 'Available when the TV is online.'}
+      </Typography>
+      {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
     </Box>
   );
 }
@@ -206,6 +237,7 @@ export function DeviceDetailDrawer({ deviceId, onClose, onSelect }: { deviceId: 
                   {d.lastSeenAt ? `Last seen ${formatRelative(d.lastSeenAt)}` : 'Never connected'}
                 </Typography>
               </Stack>
+              {can('remote.assist') && <AssistButton device={d} />}
               <Box>
                 <Typography variant="subtitle2" sx={{ mb: 1 }}>Live health</Typography>
                 {d.metrics ? <MetricsPanel m={d.metrics} /> : <Typography variant="body2" color="text.secondary">No heartbeat received yet.</Typography>}

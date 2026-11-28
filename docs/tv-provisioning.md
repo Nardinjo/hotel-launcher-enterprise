@@ -46,3 +46,18 @@ Launcher updates install silently only on device-owner TVs; other TVs show up as
 owner" in the campaign. Android accepts an update only when it is signed with the same key as the
 installed launcher, so sign every release build with one key and keep it safe: TVs signed with a lost
 key must be reinstalled by hand.
+
+## Remote assistance
+
+Without extra setup, staff see and drive Hotel Launcher's own screens (home screen, live TV) and
+can change the volume and go home from any app. To see the whole screen (Android 11 and later) and
+move around in other apps, turn on the Hotel Launcher assistance service once per TV:
+
+```bash
+adb shell settings put secure enabled_accessibility_services com.hle.launcher/com.hle.launcher.assist.AssistAccessibilityService
+adb shell settings put secure accessibility_enabled 1
+```
+
+or enable it under **Settings → Accessibility → Hotel Launcher** on the TV. This overwrites other
+accessibility services set the same way, so include them in the list (separated by `:`) if the TV
+uses any. In a session, the web admin shows what the TV can currently share.
