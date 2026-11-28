@@ -28,8 +28,9 @@ data class ThemeStyle(
     val slideshowMillis: Long,
 ) {
     companion object {
-        private const val DEFAULT_BACKGROUND = 0xFF0B1220.toInt()
-        private const val DEFAULT_TEXT = 0xFFE2E8F0.toInt()
+        // Same as the server's DEFAULT_THEME_SETTINGS, so a malformed colour looks like the built-in theme.
+        private const val DEFAULT_BACKGROUND = 0xFF0F172A.toInt()
+        private const val DEFAULT_TEXT = 0xFFFFFFFF.toInt()
         private const val MIN_SLIDE_MS = 5_000L
 
         /** The built-in look, used before a configuration is loaded. */
