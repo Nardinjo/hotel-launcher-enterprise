@@ -81,6 +81,28 @@
             android:screenOrientation="landscape"
             android:theme="@style/Theme.HotelLauncher.GuidedStep" />
 
+        <!-- Asks the checked-in guest before staff may see the screen (remote assistance). -->
+        <activity
+            android:name=".assist.ConsentActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="landscape" />
+
+        <!-- Optional: lets remote assistance see and drive other apps. Turned on during provisioning. -->
+        <service
+            android:name=".assist.AssistAccessibilityService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/assist_accessibility_service" />
+        </service>
+
         <service
             android:name=".fleet.FleetService"
             android:exported="false"

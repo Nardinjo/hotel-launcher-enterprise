@@ -4,6 +4,7 @@ import { DeviceRepository } from '../repositories/device.repository.js';
 import { commandService } from '../services/command.service.js';
 import { deviceService } from '../services/device.service.js';
 import { monitoringService } from '../services/monitoring.service.js';
+import { assistService } from '../services/assist.service.js';
 
 export const SNAPSHOT_INTERVAL_MS = 5 * 60_000;
 const SWEEP_INTERVAL_MS = 30_000;
@@ -40,6 +41,12 @@ export function startFleetJobs(): () => void {
       if (raised.offline || raised.outages) logger.info(raised, 'Raised offline and outage alerts');
     } catch (err) {
       logger.error({ err }, 'Alert evaluation failed');
+    }
+    try {
+      const ended = await assistService.sweep();
+      if (ended) logger.info({ sessions: ended }, 'Ended remote assistance sessions past their time limit');
+    } catch (err) {
+      logger.error({ err }, 'Remote assistance sweep failed');
     }
     try {
       const expired = await commandService.expireDue();
