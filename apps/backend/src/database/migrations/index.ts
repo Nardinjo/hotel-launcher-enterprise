@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import * as m20261128000001 from './20261128000001_auth_rbac_audit.js';
 import * as m20261128000002 from './20261128000002_hotels_rooms_devices.js';
 import * as m20261128000003 from './20261128000003_hotel_guest_experience.js';
+import * as m20261128000004 from './20261128000004_room_stays.js';
 
 interface Migration {
   up: (knex: Knex) => Promise<void>;
@@ -13,6 +14,7 @@ const migrations: Record<string, Migration> = {
   '20261128000001_auth_rbac_audit': m20261128000001,
   '20261128000002_hotels_rooms_devices': m20261128000002,
   '20261128000003_hotel_guest_experience': m20261128000003,
+  '20261128000004_room_stays': m20261128000004,
 };
 
 /** Bundled migration source so migrations work identically from tsx and compiled dist. */

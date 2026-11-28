@@ -8,9 +8,12 @@ import type {
   Hotel,
   HotelInput,
   Paginated,
+  BulkRoomStatusRequest,
+  CheckInRequest,
   Room,
   RoomImportResult,
   RoomInput,
+  RoomStay,
   SystemHealth,
 } from '@hle/shared';
 import { api } from './client';
@@ -80,6 +83,7 @@ export const hotelsApi = {
 
 export const roomsApi = {
   list: (hotelId: string, p: RoomListParams) => api.get<Paginated<Room>>(`/hotels/${hotelId}/rooms`, { params: clean(p) }).then((r) => r.data),
+  get: (hotelId: string, id: string) => api.get<Room>(`/hotels/${hotelId}/rooms/${id}`).then((r) => r.data),
   create: (hotelId: string, b: RoomInput) => api.post<Room>(`/hotels/${hotelId}/rooms`, b).then((r) => r.data),
   update: (hotelId: string, id: string, b: Partial<RoomInput>) => api.patch<Room>(`/hotels/${hotelId}/rooms/${id}`, b).then((r) => r.data),
   remove: (hotelId: string, id: string) => api.delete(`/hotels/${hotelId}/rooms/${id}`).then(() => undefined),
@@ -93,6 +97,11 @@ export const roomsApi = {
       .post<RoomImportResult>(`/hotels/${hotelId}/rooms/import`, form, { validateStatus: (s) => s === 200 || s === 422 })
       .then((r) => r.data);
   },
+  checkIn: (hotelId: string, id: string, b: CheckInRequest) => api.post<Room>(`/hotels/${hotelId}/rooms/${id}/check-in`, b).then((r) => r.data),
+  checkOut: (hotelId: string, id: string) => api.post<Room>(`/hotels/${hotelId}/rooms/${id}/check-out`).then((r) => r.data),
+  stays: (hotelId: string, id: string, p: { page: number; pageSize: number }) =>
+    api.get<Paginated<RoomStay>>(`/hotels/${hotelId}/rooms/${id}/stays`, { params: p }).then((r) => r.data),
+  bulkStatus: (hotelId: string, b: BulkRoomStatusRequest) => api.post<{ updated: number }>(`/hotels/${hotelId}/rooms/bulk-status`, b).then((r) => r.data),
   exportCsv: (hotelId: string) => api.get<Blob>(`/hotels/${hotelId}/rooms/export`, { responseType: 'blob' }).then((r) => r.data),
 };
 

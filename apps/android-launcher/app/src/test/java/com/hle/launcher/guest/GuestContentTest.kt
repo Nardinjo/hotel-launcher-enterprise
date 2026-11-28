@@ -49,6 +49,36 @@ class GuestContentTest {
     }
 
     @Test
+    fun `greets a checked-in guest by name in their language`() {
+        val withGuest = config.copy(guest = DeviceConfig.Guest(name = "Anna Müller", language = "de", departureDate = "2026-12-04"))
+        val c = GuestContent.from(withGuest, "http://x", "en") { it }!!
+        assertEquals("Willkommen, Anna Müller", c.guestGreeting)
+        assertEquals("2026-12-04", c.departureDate)
+        // The hotel has no German message, so the guest's language falls through to the TV's.
+        assertEquals("Welcome", c.welcome)
+    }
+
+    @Test
+    fun `greets in the hotel's message language when the guest has no preference`() {
+        val withGuest = config.copy(guest = DeviceConfig.Guest(name = "Ben"))
+        assertEquals("Mirë se erdhët, Ben", GuestContent.from(withGuest, "http://x", "sq") { it }!!.guestGreeting)
+        assertEquals("Welcome, Ben", GuestContent.from(withGuest, "http://x", "en-GB") { it }!!.guestGreeting)
+        val italian = config.copy(guest = DeviceConfig.Guest(name = "Carla", language = "it"))
+        assertEquals("Benvenuto, Carla", GuestContent.from(italian, "http://x", "en") { it }!!.guestGreeting)
+    }
+
+    @Test
+    fun `reads the guest from the server config and has no greeting without one`() {
+        val parsed = json.decodeFromString(
+            DeviceConfig.serializer(),
+            """{"device":{"id":"d1","name":"TV"},"guest":{"name":"Dita","language":null,"departureDate":null},"generatedAt":"x"}""",
+        )
+        assertEquals(DeviceConfig.Guest("Dita", null, null), parsed.guest)
+        assertNull(content("en").guestGreeting)
+        assertEquals("Welcome, Dita", GuestGreeting.format("xx", "Dita"))
+    }
+
+    @Test
     fun `has no content before the tv belongs to a hotel`() {
         assertNull(GuestContent.from(config.copy(hotel = null), "http://x", "en") { it })
         assertNull(GuestContent.parseColor("blue"))

@@ -140,6 +140,9 @@ export class RoomImportService {
     }
 
     const existing = new Map(((await db<RoomRow>('rooms').where({ hotel_id: hotelId }).select('*')) as RoomRow[]).map((r) => [r.number, r]));
+    const withGuest = new Set(
+      ((await db('room_stays').where({ hotel_id: hotelId }).whereNull('checked_out_at').select('room_id')) as { room_id: string }[]).map((r) => r.room_id),
+    );
     const now = nowIso();
     const inserts: RoomRow[] = [];
     const updates: { id: string; patch: Partial<RoomRow> }[] = [];
@@ -169,7 +172,13 @@ export class RoomImportService {
       if (values.floor !== undefined && values.floor !== current.floor) patch.floor = values.floor;
       if (values.roomType !== undefined && values.roomType !== current.room_type) patch.room_type = values.roomType;
       if (values.status !== undefined && values.status !== current.status) patch.status = values.status;
-      if (values.occupied !== undefined && values.occupied !== Boolean(current.occupied)) patch.occupied = values.occupied;
+      if (values.occupied !== undefined && values.occupied !== Boolean(current.occupied)) {
+        if (!values.occupied && withGuest.has(current.id)) {
+          errors.push({ line, message: `Room ${values.number} has a guest checked in. Check the guest out instead of marking it vacant` });
+          continue;
+        }
+        patch.occupied = values.occupied;
+      }
       if (values.notes !== undefined && values.notes !== current.notes) patch.notes = values.notes;
       if (Object.keys(patch).length) updates.push({ id: current.id, patch: { ...patch, updated_at: now } });
       else unchanged++;

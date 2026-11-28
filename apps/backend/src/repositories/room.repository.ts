@@ -34,11 +34,19 @@ export class RoomRepository {
     return this.conn('rooms').where({ id }).delete();
   }
 
-  async deviceCounts(roomIds: string[]): Promise<Map<string, number>> {
-    const map = new Map<string, number>(roomIds.map((id) => [id, 0]));
+  async deviceCounts(roomIds: string[]): Promise<Map<string, { deviceCount: number; onlineDeviceCount: number }>> {
+    const map = new Map(roomIds.map((id) => [id, { deviceCount: 0, onlineDeviceCount: 0 }]));
     if (!roomIds.length) return map;
-    const rows = (await this.conn('devices').whereIn('room_id', roomIds).groupBy('room_id').select('room_id').count({ n: '*' })) as { room_id: string; n: number | string }[];
-    for (const r of rows) map.set(r.room_id, Number(r.n));
+    const rows = (await this.conn('devices').whereIn('room_id', roomIds).groupBy('room_id', 'status').select('room_id', 'status').count({ n: '*' })) as {
+      room_id: string;
+      status: string;
+      n: number | string;
+    }[];
+    for (const r of rows) {
+      const c = map.get(r.room_id)!;
+      c.deviceCount += Number(r.n);
+      if (r.status !== 'offline') c.onlineDeviceCount += Number(r.n);
+    }
     return map;
   }
 

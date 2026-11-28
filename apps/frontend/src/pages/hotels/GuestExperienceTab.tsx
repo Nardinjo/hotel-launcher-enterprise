@@ -17,13 +17,13 @@ import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import WifiIcon from '@mui/icons-material/Wifi';
 import { GUEST_LANGUAGES, type Hotel } from '@hle/shared';
+import { languageName } from '../../utils/languages';
 import { errorMessage } from '../../api/client';
 import { PasswordField } from '../../components/PasswordField';
 import { useHotelMutations } from '../../hooks/fleetQueries';
 
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const LOGO_MAX_BYTES = 5 * 1024 * 1024;
-const languageName = (code: string) => GUEST_LANGUAGES[code] ?? code;
 
 interface FormState {
   defaultLanguage: string;

@@ -25,6 +25,8 @@ data class DeviceConfig(
     val device: Device,
     val hotel: Hotel? = null,
     val room: Room? = null,
+    /** The guest checked in to this TV's room, if any. */
+    val guest: Guest? = null,
     val generatedAt: String,
 ) {
     @Serializable
@@ -49,6 +51,15 @@ data class DeviceConfig(
 
     @Serializable
     data class Room(val id: String, val number: String, val floor: String = "")
+
+    @Serializable
+    data class Guest(
+        val name: String,
+        /** Preferred TV language, or null for the hotel default. */
+        val language: String? = null,
+        /** Hotel-local date, YYYY-MM-DD. */
+        val departureDate: String? = null,
+    )
 }
 
 @Serializable

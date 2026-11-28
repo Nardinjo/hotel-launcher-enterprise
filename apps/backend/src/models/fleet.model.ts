@@ -1,4 +1,4 @@
-import type { Alert, AlertSeverity, AlertStatus, Device, DeviceMetrics, DeviceStatus, EnrollmentToken, Hotel, HotelStatus, Room, RoomStatus } from '@hle/shared';
+import type { Alert, AlertSeverity, AlertStatus, Device, DeviceMetrics, DeviceStatus, EnrollmentToken, Hotel, HotelStatus, Room, RoomStatus, RoomStay } from '@hle/shared';
 import { parseJson, toIso, toIsoRequired } from '../utils/time.js';
 
 type Ts = string | Date;
@@ -83,7 +83,13 @@ export interface RoomRow {
   updated_at: Ts;
 }
 
-export function toRoom(row: RoomRow, deviceCount: number): Room {
+export interface RoomExtras {
+  deviceCount: number;
+  onlineDeviceCount: number;
+  currentStay: RoomStay | null;
+}
+
+export function toRoom(row: RoomRow, extras: RoomExtras): Room {
   return {
     id: row.id,
     hotelId: row.hotel_id,
@@ -93,9 +99,47 @@ export function toRoom(row: RoomRow, deviceCount: number): Room {
     status: row.status,
     occupied: Boolean(row.occupied),
     notes: row.notes,
-    deviceCount,
+    ...extras,
     createdAt: toIsoRequired(row.created_at),
     updatedAt: toIsoRequired(row.updated_at),
+  };
+}
+
+export interface RoomStayRow {
+  id: string;
+  hotel_id: string;
+  room_id: string;
+  guest_name: string;
+  language: string | null;
+  arrival_date: string;
+  departure_date: string | null;
+  notes: string;
+  checked_in_at: Ts;
+  checked_in_by: string | null;
+  checked_out_at: Ts | null;
+  checked_out_by: string | null;
+}
+
+/** Stay row joined with the e-mails of the staff who checked the guest in and out. */
+export interface RoomStayListRow extends RoomStayRow {
+  checked_in_by_email: string | null;
+  checked_out_by_email: string | null;
+}
+
+export function toRoomStay(row: RoomStayListRow): RoomStay {
+  return {
+    id: row.id,
+    hotelId: row.hotel_id,
+    roomId: row.room_id,
+    guestName: row.guest_name,
+    language: row.language,
+    arrivalDate: row.arrival_date,
+    departureDate: row.departure_date,
+    notes: row.notes,
+    checkedInAt: toIsoRequired(row.checked_in_at),
+    checkedInBy: row.checked_in_by_email,
+    checkedOutAt: toIso(row.checked_out_at),
+    checkedOutBy: row.checked_out_by_email,
   };
 }
 

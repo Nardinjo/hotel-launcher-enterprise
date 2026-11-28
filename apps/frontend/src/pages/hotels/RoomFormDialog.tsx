@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Stack, Switch, TextField } from '@mui/material';
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormHelperText, MenuItem, Stack, Switch, TextField } from '@mui/material';
 import type { Room, RoomInput } from '@hle/shared';
 import { ROOM_STATUSES } from '@hle/shared';
 import { errorMessage } from '../../api/client';
@@ -51,7 +51,10 @@ export function RoomFormDialog({ hotelId, open, room, onClose }: { hotelId: stri
             <TextField select label="Status" value={v.status} onChange={(e) => set('status', e.target.value as Room['status'])}>
               {ROOM_STATUSES.map((s) => <MenuItem key={s} value={s}>{ROOM_STATUS_LABEL[s]}</MenuItem>)}
             </TextField>
-            <FormControlLabel control={<Switch checked={v.occupied} onChange={(e) => set('occupied', e.target.checked)} />} label="Occupied" />
+            <Box>
+              <FormControlLabel control={<Switch checked={v.occupied} disabled={!!room?.currentStay} onChange={(e) => set('occupied', e.target.checked)} />} label="Occupied" />
+              {room?.currentStay && <FormHelperText>{room.currentStay.guestName} is checked in. Check the guest out from the room panel to free the room.</FormHelperText>}
+            </Box>
             <TextField label="Notes" value={v.notes} onChange={(e) => set('notes', e.target.value)} multiline minRows={2} />
           </Stack>
         </DialogContent>

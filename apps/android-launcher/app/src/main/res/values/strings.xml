@@ -39,4 +39,5 @@
     <string name="stay_wifi">Wi-Fi %1$s · password %2$s</string>
     <string name="stay_wifi_open">Wi-Fi %1$s</string>
     <string name="stay_checkout">Check-out by %1$s</string>
+    <string name="stay_checkout_date">Check-out %1$s by %2$s</string>
 </resources>

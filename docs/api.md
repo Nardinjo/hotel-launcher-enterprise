@@ -101,11 +101,15 @@ other hotels answer 404.
 | GET/PATCH/DELETE | `/hotels/:hotelId` | `hotels.read` / `hotels.update` / `hotels.delete` | Delete is refused while the hotel has TVs. PATCH also takes the guest settings: `guestLanguages` (the default language is always included), `welcomeMessages` (`{ "<lang>": text ≤ 500 }`, only for offered languages), `checkInTime` / `checkOutTime` (HH:MM), `wifiSsid` (≤ 32 bytes), `wifiPassword` (≤ 63), `accentColor` (#RRGGBB). Saving tells the hotel's TVs to reload |
 | POST | `/hotels/:hotelId/logo` | `hotels.update` | Multipart field `logo`: PNG, JPEG or WebP up to 5 MB. Re-encoded as PNG fitting 1200 × 600; returns the hotel with `logoUrl` |
 | DELETE | `/hotels/:hotelId/logo` | `hotels.update` | |
-| GET | `/hotels/:hotelId/rooms` | `rooms.read` | Filters: `search`, `status` (`available`, `maintenance`, `out_of_order`), `occupied`, `floor`. Sort: `number`, `floor`, `roomType`, `status` |
+| GET | `/hotels/:hotelId/rooms` | `rooms.read` | Filters: `search`, `status` (`available`, `maintenance`, `out_of_order`), `occupied`, `floor`. Sort: `number`, `floor`, `roomType`, `status`. Rows include `deviceCount`, `onlineDeviceCount` and `currentStay` (the checked-in guest, or null) |
 | POST | `/hotels/:hotelId/rooms` | `rooms.create` | Body: `number` required; `floor`, `roomType`, `status`, `occupied`, `notes`. Numbers are unique per hotel |
-| POST | `/hotels/:hotelId/rooms/import` | `rooms.create` + `rooms.update` | Multipart field `file` (CSV, ≤ 2 MB, ≤ 5,000 rows; comma or semicolon). Fields `mode` (`upsert` default, or `create`) and `dryRun` (`true`/`false`). Columns: `number` (required), `floor`, `room_type`, `status`, `occupied`, `notes`; blank cells keep current values. Returns `{ dryRun, applied, rows, created, updated, unchanged, errors: [{ line, message }] }`, status 422 when there are errors, in which case nothing is written |
+| POST | `/hotels/:hotelId/rooms/import` | `rooms.create` + `rooms.update` | Multipart field `file` (CSV, ≤ 2 MB, ≤ 5,000 rows; comma or semicolon). Fields `mode` (`upsert` default, or `create`) and `dryRun` (`true`/`false`). Columns: `number` (required), `floor`, `room_type`, `status`, `occupied`, `notes`; blank cells keep current values; a room with a checked-in guest cannot be imported as vacant. Returns `{ dryRun, applied, rows, created, updated, unchanged, errors: [{ line, message }] }`, status 422 when there are errors, in which case nothing is written |
 | GET | `/hotels/:hotelId/rooms/export` | `rooms.read` | CSV in the import format |
-| PATCH/DELETE | `/hotels/:hotelId/rooms/:roomId` | `rooms.update` / `rooms.delete` | TVs in a deleted room stay enrolled, unassigned |
+| GET/PATCH/DELETE | `/hotels/:hotelId/rooms/:roomId` | `rooms.read` / `rooms.update` / `rooms.delete` | TVs in a deleted room stay enrolled, unassigned. PATCH `occupied: false` answers 409 while a guest is checked in |
+| POST | `/hotels/:hotelId/rooms/bulk-status` | `rooms.update` | Body: `roomIds` (1–500, all in this hotel, else 422), `status`. Returns `{ updated }`; audited once as `room.bulk_status` |
+| POST | `/hotels/:hotelId/rooms/:roomId/check-in` | `rooms.update` | Body: `guestName` (≤ 120) required; `language` (one the hotel offers, or null for the hotel default), `departureDate` (YYYY-MM-DD, not before today in the hotel's time zone), `notes`. Arrival is today in the hotel's time zone. Marks the room occupied and tells its TVs to reload. 409 if a guest is already checked in or the room is out of order |
+| POST | `/hotels/:hotelId/rooms/:roomId/check-out` | `rooms.update` | Closes the open stay and marks the room vacant; 409 if nobody is checked in |
+| GET | `/hotels/:hotelId/rooms/:roomId/stays` | `rooms.read` | Paginated stay history, newest first, with who checked each guest in and out |
 | GET | `/hotels/:hotelId/enrollment-codes` | `devices.update` | Codes are never returned after creation |
 | POST | `/hotels/:hotelId/enrollment-codes` | `devices.update` | Body: `label`, `maxUses` (1–10,000, default 50), `expiresInHours` (1–2,160, default 72). The response contains `code` once |
 | DELETE | `/hotels/:hotelId/enrollment-codes/:tokenId` | `devices.update` | Revokes the code |
@@ -124,7 +128,7 @@ other hotels answer 404.
 
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour) and its room |
+| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, and `guest` (`{ name, language, departureDate }` of the checked-in guest, or null) |
 
 Media files are served at `/media/...` (outside `/api/v1`), public and cached as immutable; logo names
 change with their content.

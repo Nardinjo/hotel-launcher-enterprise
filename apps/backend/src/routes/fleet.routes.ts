@@ -18,8 +18,12 @@ hotelRouter.get('/:hotelId/rooms', requirePermission('rooms.read'), hotelControl
 hotelRouter.get('/:hotelId/rooms/export', requirePermission('rooms.read'), hotelController.exportRooms);
 hotelRouter.post('/:hotelId/rooms/import', requirePermission('rooms.create', 'rooms.update'), singleFile('file', 2 * 1024 * 1024), hotelController.importRooms);
 hotelRouter.post('/:hotelId/rooms', requirePermission('rooms.create'), hotelController.createRoom);
+hotelRouter.post('/:hotelId/rooms/bulk-status', requirePermission('rooms.update'), hotelController.bulkRoomStatus);
 hotelRouter.get('/:hotelId/rooms/:roomId', requirePermission('rooms.read'), hotelController.getRoom);
 hotelRouter.patch('/:hotelId/rooms/:roomId', requirePermission('rooms.update'), hotelController.updateRoom);
+hotelRouter.post('/:hotelId/rooms/:roomId/check-in', requirePermission('rooms.update'), hotelController.checkIn);
+hotelRouter.post('/:hotelId/rooms/:roomId/check-out', requirePermission('rooms.update'), hotelController.checkOut);
+hotelRouter.get('/:hotelId/rooms/:roomId/stays', requirePermission('rooms.read'), hotelController.roomStays);
 hotelRouter.delete('/:hotelId/rooms/:roomId', requirePermission('rooms.delete'), hotelController.removeRoom);
 hotelRouter.get('/:hotelId/enrollment-codes', requirePermission('devices.update'), hotelController.listEnrollment);
 hotelRouter.post('/:hotelId/enrollment-codes', requirePermission('devices.update'), hotelController.createEnrollment);

@@ -33,7 +33,8 @@ export function useFleetRealtime(enabled = true): { connected: boolean } {
       qc.setQueryData(fleetKeys.device(device.id), device);
       schedule('devices', 'dashboard', 'hotels');
     };
-    const onStatus = () => schedule('devices', 'dashboard', 'hotels');
+    // Rooms show whether their TVs are online.
+    const onStatus = () => schedule('devices', 'dashboard', 'hotels', 'rooms');
     const onAlert = () => schedule('alerts', 'dashboard');
 
     socket.on('deviceUpdate', onUpdate);
