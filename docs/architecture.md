@@ -17,6 +17,7 @@ routes → controllers → services → repositories → database (Knex)
 - **database/** holds the Knex instance, bundled migrations and the bootstrap (migrate, sync permissions/roles, create first admin).
 - **realtime/event-bus.ts** is an in-process typed event bus. Services emit domain events (`audit.created`, `session.revoked`, `user.access_changed`); the socket layer fans them out.
 - **socket/** hosts Socket.IO namespaces. `/admin` authenticates with the access token. `/device` carries TV heartbeats, settings pushes and remote commands.
+- **Branding** (`services/theme.service.ts`): a theme row holds the draft; each publish appends a `theme_versions` row and points the theme at it, so rolling back is publishing an old row again. TVs read only published versions, resolved in `/device/config`. Wallpapers are content-addressed files under `media/themes/<id>/`; a file is deleted only when neither the draft nor any version uses it.
 - **Remote commands** (`services/command.service.ts`): a command is stored as a batch plus one row per TV. The socket layer delivers queued rows to each connected TV one at a time; a row is claimed (`queued` → `sent`) with a conditional update before it is sent, so concurrent triggers never deliver it twice, and a TV that does not acknowledge within 20 s gets it marked failed rather than resent. Delivery runs in the API process holding the TV's socket; running several API processes needs the Socket.IO Redis adapter (Phase 20). `jobs/fleet.job.ts` expires rows past their TTL every 30 s.
 - **jobs/** contains periodic work: marking silent TVs offline and fleet snapshots every 5 minutes, and an hourly purge of stale refresh tokens and device history past retention (health readings 14 days, connection events 90 days). Heartbeats are stored as health readings at most once per TV per 5-minute slot, enforced by a unique index so several API processes never store duplicates.
 
@@ -69,5 +70,8 @@ Single `app` module organised by feature package (`launcher`, `settings`, `netwo
   (`AndroidDeviceControls`: AudioManager, DevicePolicyManager, wake lock, leanback launch intents).
   The answer is sent as the event's acknowledgement; a restart runs a second after answering.
   `security/LauncherAdminReceiver` is the device admin component.
-  Feature packages for wallpaper, apps, OTA, IPTV and player are added with
+- `branding`: `ThemeStyle` turns the config's `branding` into colours, font, clock format, layout and
+  what is shown; `WallpaperLoader` caches the wallpapers through `MediaCache` (content-addressed, so
+  never stale) and `LauncherViewModel` runs the slideshow, which the home screen cross-fades.
+  Feature packages for apps, OTA, IPTV and player are added with
 the phases that implement them. Dependencies are wired in `AppContainer`.

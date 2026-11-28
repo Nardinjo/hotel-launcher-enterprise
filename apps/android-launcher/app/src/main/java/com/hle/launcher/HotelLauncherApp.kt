@@ -10,6 +10,7 @@ import com.hle.launcher.fleet.DeviceIdentity
 import com.hle.launcher.fleet.FleetConnection
 import com.hle.launcher.fleet.MetricsCollector
 import com.hle.launcher.guest.GuestConfigRepository
+import com.hle.launcher.branding.WallpaperLoader
 import com.hle.launcher.guest.LogoLoader
 import com.hle.launcher.network.ApiClientFactory
 import com.hle.launcher.network.ServerHealthWorker
@@ -45,6 +46,7 @@ class AppContainer(app: Application) {
     val enrollment = EnrollmentRepository(apiClientFactory, serverConfig::current, credentials, deviceIdentity::registration)
     val guestConfig = GuestConfigRepository(database.configDao(), credentials, apiClientFactory)
     val logoLoader = LogoLoader(apiClientFactory.http, app.cacheDir)
+    val wallpaperLoader = WallpaperLoader(apiClientFactory.http, app.cacheDir)
     val deviceControls = AndroidDeviceControls(app)
     val commandExecutor = CommandExecutor(deviceControls) { guestConfig.refresh() }
     val fleetConnection = FleetConnection(

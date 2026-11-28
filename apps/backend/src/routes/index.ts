@@ -4,6 +4,7 @@ import { auditRouter } from './audit.routes.js';
 import { authRouter } from './auth.routes.js';
 import { healthRouter } from './health.routes.js';
 import { permissionRouter, roleRouter } from './role.routes.js';
+import { themeRouter } from './theme.routes.js';
 import { userRouter } from './user.routes.js';
 import { alertRouter, commandRouter, dashboardRouter, deviceRouter, hotelRouter } from './fleet.routes.js';
 import { deviceController } from '../controllers/device.controller.js';
@@ -30,5 +31,6 @@ protectedRouter.use('/devices', deviceRouter);
 protectedRouter.use('/dashboard', dashboardRouter);
 protectedRouter.use('/alerts', alertRouter);
 protectedRouter.use('/commands', commandRouter);
+protectedRouter.use('/themes', themeRouter);
 
 apiRouter.use(protectedRouter);

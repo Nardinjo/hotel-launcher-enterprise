@@ -9,6 +9,7 @@ import ApartmentOutlined from '@mui/icons-material/ApartmentOutlined';
 import TvOutlined from '@mui/icons-material/TvOutlined';
 import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined';
 import SettingsRemoteOutlined from '@mui/icons-material/SettingsRemoteOutlined';
+import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 
 export interface NavItem {
   label: string;
@@ -32,6 +33,10 @@ export const NAVIGATION: NavSection[] = [
       { label: 'Remote commands', path: '/fleet/commands', icon: <SettingsRemoteOutlined />, permissions: ['devices.read'] },
       { label: 'Alerts', path: '/fleet/alerts', icon: <NotificationsActiveOutlined />, permissions: ['monitoring.read'] },
     ],
+  },
+  {
+    title: 'Content',
+    items: [{ label: 'Branding', path: '/branding', icon: <PaletteOutlined />, permissions: ['branding.read'] }],
   },
   {
     title: 'Administration',

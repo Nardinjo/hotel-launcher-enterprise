@@ -27,8 +27,29 @@ data class DeviceConfig(
     val room: Room? = null,
     /** The guest checked in to this TV's room, if any. */
     val guest: Guest? = null,
+    /** Look of the home screen from the hotel's published theme; absent on servers before Phase 7. */
+    val branding: Branding? = null,
     val generatedAt: String,
 ) {
+    @Serializable
+    data class Branding(
+        val themeId: String? = null,
+        val version: Int? = null,
+        val backgroundColor: String = "#0F172A",
+        val textColor: String = "#FFFFFF",
+        val accentColor: String = "#2563EB",
+        val overlayPercent: Int = 35,
+        val font: String = "sans",
+        val layout: String = "left",
+        val clockFormat: String = "24h",
+        val showClock: Boolean = true,
+        val showRoomNumber: Boolean = true,
+        val showWifi: Boolean = true,
+        val showCheckout: Boolean = true,
+        val wallpaperUrls: List<String> = emptyList(),
+        val slideshowSeconds: Int = 30,
+    )
+
     @Serializable
     data class Device(val id: String, val name: String)
 

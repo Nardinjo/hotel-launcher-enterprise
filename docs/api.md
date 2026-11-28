@@ -134,10 +134,39 @@ other hotels answer 404.
 
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, and `guest` (`{ name, language, departureDate }` of the checked-in guest, or null) |
+| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, `guest` (`{ name, language, departureDate }` of the checked-in guest, or null), and `branding`: the live theme settings with `themeId`, `version`, the resolved `accentColor` and `wallpaperUrls` (the built-in look when the hotel has no published theme) |
 
 Media files are served at `/media/...` (outside `/api/v1`), public and cached as immutable; logo names
 change with their content.
+
+## Branding
+
+Themes are shared by all hotels. Each has a draft and numbered published versions; a hotel uses the
+live version of its theme (`Hotel.themeId`, `themeName`), or the built-in look when it has none.
+
+| Method | Path | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/themes` | `branding.read` | All themes with `draft`, `published` (or null), `publishedVersion`, `hasUnpublishedChanges`, `mediaPath` and the hotels using them (only hotels the user can access) |
+| POST | `/themes` | `branding.manage` | Body: `name` (unique, case-insensitive), `description`, optional `copyFromId` to start from another theme's draft and wallpapers |
+| GET | `/themes/:id` | `branding.read` | |
+| PATCH | `/themes/:id` | `branding.manage` | Body: `name`, `description`, `draft` (any subset of the settings below). `draft.wallpapers` may only reorder or drop files; upload to add |
+| DELETE | `/themes/:id` | `branding.manage` | 409 while hotels use it. Deletes versions and wallpapers |
+| POST | `/themes/:id/wallpapers` | `branding.manage` | Multipart field `wallpaper`: PNG, JPEG or WebP up to 15 MB. Cropped to fill 1920×1080 and stored as JPEG under `mediaPath`; up to 10 per theme (409 beyond) |
+| POST | `/themes/:id/discard` | `branding.manage` | Resets the draft to the live version |
+| POST | `/themes/:id/publish` | `branding.publish` | Body: optional `note`. Stores the draft as the next version and tells the TVs of every hotel using the theme to reload. 409 when nothing changed |
+| GET | `/themes/:id/versions` | `branding.read` | Newest first: `version`, `settings`, `note`, `publishedBy`, `publishedAt`, `restoredFrom` |
+| POST | `/themes/:id/versions/:version/restore` | `branding.publish` | Publishes an earlier version again as a new version (roll back) and makes it the draft |
+| PUT | `/themes/:id/hotels` | `branding.publish` | Body: `hotelIds`. Sets which of the user's hotels use the theme; their TVs reload. The theme must be published |
+
+Settings (`ThemeSettings`): `backgroundColor`, `textColor` (`#RRGGBB`), `accentColor` (`#RRGGBB`, or
+null for each hotel's own), `overlayPercent` (0–80, darkening over the wallpaper), `font` (`sans`,
+`light`, `condensed`, `serif`), `layout` (`left`, `center`), `clockFormat` (`24h`, `12h`),
+`showClock`, `showRoomNumber`, `showWifi`, `showCheckout`, `wallpapers` (file names) and
+`slideshowSeconds` (0 for a still wallpaper, else 5–3,600).
+
+Staff limited to some hotels see only their hotels on a theme, and cannot change a theme that hotels
+outside their access use. Recorded actions: `theme.create`, `theme.update`, `theme.wallpaper_add`,
+`theme.publish`, `theme.rollback`, `theme.discard`, `theme.assign`, `theme.delete`.
 
 ## Remote commands
 

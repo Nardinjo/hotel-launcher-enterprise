@@ -25,7 +25,10 @@ export class HotelService {
 
   private async hydrate(rows: HotelRow[]): Promise<Hotel[]> {
     const counts = await this.hotels.counts(rows.map((r) => r.id));
-    return rows.map((r) => toHotel(r, counts.get(r.id)!));
+    const themeIds = [...new Set(rows.map((r) => r.theme_id).filter((id): id is string => !!id))];
+    const themes = themeIds.length ? ((await db('themes').whereIn('id', themeIds).select('id', 'name')) as { id: string; name: string }[]) : [];
+    const names = new Map(themes.map((t) => [t.id, t.name]));
+    return rows.map((r) => toHotel(r, counts.get(r.id)!, r.theme_id ? (names.get(r.theme_id) ?? null) : null));
   }
 
   list(scope: HotelScope, filter: HotelListFilter, page: { page: number; pageSize: number }, sort: keyof typeof HOTEL_SORT_COLUMNS, order: 'asc' | 'desc'): Promise<Paginated<Hotel>> {
@@ -95,6 +98,7 @@ export class HotelService {
       wifi_password: input.wifiPassword ?? '',
       logo_file: null,
       accent_color: input.accentColor ?? '#2563EB',
+      theme_id: null,
       created_at: now,
       updated_at: now,
     };

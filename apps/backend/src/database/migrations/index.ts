@@ -4,6 +4,7 @@ import * as m20261128000002 from './20261128000002_hotels_rooms_devices.js';
 import * as m20261128000003 from './20261128000003_hotel_guest_experience.js';
 import * as m20261128000006 from './20261128000006_remote_commands.js';
 import * as m20261128000005 from './20261128000005_fleet_management.js';
+import * as m20261128000007 from './20261128000007_branding.js';
 import * as m20261128000004 from './20261128000004_room_stays.js';
 
 interface Migration {
@@ -19,6 +20,7 @@ const migrations: Record<string, Migration> = {
   '20261128000004_room_stays': m20261128000004,
   '20261128000005_fleet_management': m20261128000005,
   '20261128000006_remote_commands': m20261128000006,
+  '20261128000007_branding': m20261128000007,
 };
 
 /** Bundled migration source so migrations work identically from tsx and compiled dist. */

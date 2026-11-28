@@ -1,9 +1,13 @@
 package com.hle.launcher.launcher
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.format.DateFormat
+import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -12,6 +16,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.hle.launcher.R
+import com.hle.launcher.branding.ThemeStyle
 import com.hle.launcher.databinding.ActivityLauncherBinding
 import com.hle.launcher.device.DeviceInfo
 import com.hle.launcher.enrollment.EnrollmentActivity
@@ -55,6 +60,8 @@ class LauncherActivity : AppCompatActivity() {
                 launch { viewModel.serverStatus.collect(::render) }
                 launch { viewModel.fleetState.collect(::renderFleet) }
                 launch { viewModel.guestContent.collect(::renderGuest) }
+                launch { viewModel.style.collect(::applyStyle) }
+                launch { viewModel.wallpaper.collect(::showWallpaper) }
                 launch {
                     viewModel.logo.collect { bitmap ->
                         binding.logo.setImageBitmap(bitmap)
@@ -72,7 +79,60 @@ class LauncherActivity : AppCompatActivity() {
         FleetService.start(this)
     }
 
+    private var style = ThemeStyle.DEFAULT
+    private var hasWallpaper = false
+
+    /** Applies the hotel's theme: colours, font, clock format, layout and what is shown. */
+    private fun applyStyle(next: ThemeStyle) {
+        style = next
+        binding.root.setBackgroundColor(next.backgroundColor)
+        updateOverlay()
+
+        val regular = Typeface.create(next.fontFamily, Typeface.NORMAL)
+        val emphasis = if (next.lightWeight) regular else Typeface.create(next.fontFamily, Typeface.BOLD)
+        listOf(binding.clock, binding.date, binding.guestGreeting, binding.stayInfo, binding.statusText, binding.fleetText, binding.deviceInfo).forEach { it.typeface = regular }
+        listOf(binding.hotelName, binding.roomLabel, binding.welcome).forEach { it.typeface = emphasis }
+        listOf(binding.clock, binding.hotelName, binding.guestGreeting, binding.welcome, binding.statusText, binding.fleetText).forEach { it.setTextColor(next.textColor) }
+        listOf(binding.date, binding.stayInfo, binding.deviceInfo).forEach { it.setTextColor(next.secondaryTextColor) }
+
+        val clockPattern = if (next.use24Hour) "HH:mm" else "h:mm"
+        binding.clock.format12Hour = clockPattern
+        binding.clock.format24Hour = clockPattern
+        binding.clockBlock.visibility = if (next.showClock) View.VISIBLE else View.GONE
+
+        val params = binding.welcomeBlock.layoutParams as FrameLayout.LayoutParams
+        params.gravity = if (next.centered) Gravity.CENTER else Gravity.CENTER_VERTICAL or Gravity.START
+        binding.welcomeBlock.layoutParams = params
+        binding.welcomeBlock.gravity = if (next.centered) Gravity.CENTER_HORIZONTAL else Gravity.START
+        val align = if (next.centered) View.TEXT_ALIGNMENT_CENTER else View.TEXT_ALIGNMENT_VIEW_START
+        listOf(binding.roomLabel, binding.guestGreeting, binding.welcome, binding.stayInfo).forEach { it.textAlignment = align }
+
+        renderGuest(viewModel.guestContent.value)
+    }
+
+    /** Fades the new wallpaper in over the previous one. */
+    private fun showWallpaper(bitmap: Bitmap?) {
+        hasWallpaper = bitmap != null
+        updateOverlay()
+        if (bitmap == null) {
+            binding.wallpaperFront.setImageDrawable(null)
+            binding.wallpaperBack.setImageDrawable(null)
+            return
+        }
+        binding.wallpaperBack.setImageDrawable(binding.wallpaperFront.drawable)
+        binding.wallpaperFront.animate().cancel()
+        binding.wallpaperFront.alpha = 0f
+        binding.wallpaperFront.setImageBitmap(bitmap)
+        binding.wallpaperFront.animate().alpha(1f).setDuration(WALLPAPER_FADE_MS).start()
+    }
+
+    private fun updateOverlay() {
+        binding.wallpaperOverlay.visibility = if (hasWallpaper && style.overlayAlpha > 0) View.VISIBLE else View.GONE
+        binding.wallpaperOverlay.alpha = style.overlayAlpha / 255f
+    }
+
     private fun renderGuest(content: GuestContent?) {
+        if (!::binding.isInitialized) return
         binding.clock.timeZone = content?.timezone
         binding.date.timeZone = content?.timezone
         if (content == null) {
@@ -89,22 +149,29 @@ class LauncherActivity : AppCompatActivity() {
         binding.hotelName.text = content.hotelName
         binding.hotelName.visibility = if (binding.logo.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         binding.roomLabel.text = content.roomNumber?.let { getString(R.string.room_label, it) }
-        binding.roomLabel.visibility = if (content.roomNumber != null) View.VISIBLE else View.GONE
+        binding.roomLabel.visibility = if (content.roomNumber != null && style.showRoomNumber) View.VISIBLE else View.GONE
         val wifi = when {
+            !style.showWifi -> null
             content.wifiSsid != null && content.wifiPassword != null -> getString(R.string.stay_wifi, content.wifiSsid, content.wifiPassword)
             content.wifiSsid != null -> getString(R.string.stay_wifi_open, content.wifiSsid)
             else -> null
         }
-        val checkout = formatDeparture(content.departureDate)?.let { getString(R.string.stay_checkout_date, it, content.checkOutTime) }
-            ?: getString(R.string.stay_checkout, content.checkOutTime)
+        val checkout = if (!style.showCheckout) null else {
+            formatDeparture(content.departureDate)?.let { getString(R.string.stay_checkout_date, it, content.checkOutTime) }
+                ?: getString(R.string.stay_checkout, content.checkOutTime)
+        }
         binding.stayInfo.text = listOfNotNull(wifi, checkout).joinToString("    ")
-        binding.stayInfo.visibility = View.VISIBLE
-        val accent = content.accentColor ?: ContextCompat.getColor(this, R.color.primary)
+        binding.stayInfo.visibility = if (wifi != null || checkout != null) View.VISIBLE else View.GONE
+        val accent = style.accentColor ?: content.accentColor ?: ContextCompat.getColor(this, R.color.primary)
         binding.roomLabel.setTextColor(accent)
         binding.accentBar.setBackgroundColor(accent)
     }
 
     /** "4 Dec" in the TV's locale for a YYYY-MM-DD date; null when absent or malformed. */
+    private companion object {
+        const val WALLPAPER_FADE_MS = 1_200L
+    }
+
     private fun formatDeparture(date: String?): String? {
         val parts = date?.split('-')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 3 } ?: return null
         val calendar = Calendar.getInstance().apply { clear(); set(parts[0], parts[1] - 1, parts[2]) }

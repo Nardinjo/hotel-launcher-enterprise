@@ -1,0 +1,32 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_THEME_SETTINGS, type Hotel } from '@hle/shared';
+import { TvPreview } from '../src/components/fleet/TvPreview';
+
+const hotel = {
+  id: 'h1', name: 'Harbour View', timezone: 'UTC', defaultLanguage: 'en', welcomeMessages: { en: 'Welcome to the harbour' },
+  wifiSsid: 'HV-Guest', wifiPassword: 'sea', checkOutTime: '11:00', logoUrl: null, accentColor: '#F5B301',
+} as unknown as Hotel;
+
+describe('TvPreview', () => {
+  it('shows the hotel content the theme allows', () => {
+    const { rerender, container } = render(<TvPreview settings={DEFAULT_THEME_SETTINGS} mediaPath="/media/themes/t/" hotel={hotel} roomNumber="214" />);
+    expect(screen.getByText('Welcome to the harbour')).toBeTruthy();
+    expect(screen.getByText('Room 214')).toBeTruthy();
+    expect(screen.getByText(/Wi-Fi HV-Guest · password sea/)).toBeTruthy();
+    expect(container.querySelectorAll('img')).toHaveLength(0);
+
+    rerender(
+      <TvPreview
+        settings={{ ...DEFAULT_THEME_SETTINGS, showWifi: false, showRoomNumber: false, showClock: false, wallpapers: ['wallpaper-a.jpg', 'wallpaper-b.jpg'] }}
+        mediaPath="/media/themes/t/"
+        hotel={hotel}
+        roomNumber="214"
+      />,
+    );
+    expect(screen.queryByText('Room 214')).toBeNull();
+    expect(screen.queryByText(/Wi-Fi/)).toBeNull();
+    expect(screen.getByText('Check-out by 11:00')).toBeTruthy();
+    expect([...container.querySelectorAll('img')].map((i) => i.getAttribute('src'))).toEqual(['/media/themes/t/wallpaper-a.jpg', '/media/themes/t/wallpaper-b.jpg']);
+  });
+});

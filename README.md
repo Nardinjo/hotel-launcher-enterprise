@@ -87,8 +87,9 @@ Android unit tests, lint and debug APK build.
 | 4 | Rooms: guest check-in and check-out with stay history, floor map with occupancy and TV status, bulk status changes, TVs greeting the checked-in guest by name in their language | Done |
 | 5 | TV fleet: health history charts and connection log with availability, tags with bulk tagging, inventory filters (model, launcher version, tag), CSV export, replacing a broken TV with a new one | Done |
 | 6 | Remote commands: reload settings, home, volume and mute, open app, screen off and on, restart and clear app data, sent to one TV, a selection, a tag or a whole hotel, queued for offline TVs, with per-TV results live in the web admin | Done |
-| 7 | Branding | Next |
-| 8–20 | IPTV, apps, OTA, monitoring, remote assistance, media, messaging, analytics, administration, security hardening, performance, testing, deployment | Planned |
+| 7 | Branding: shared themes with wallpapers and slideshow, colours, font, clock format and layout, a live TV preview, drafts published as versions with one-click rollback, assigned per hotel | Done |
+| 8 | IPTV | Next |
+| 9–20 | Apps, OTA, monitoring, remote assistance, media, messaging, analytics, administration, security hardening, performance, testing, deployment | Planned |
 
 ## Documentation
 
