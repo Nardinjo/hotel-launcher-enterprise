@@ -246,6 +246,7 @@ export class DeviceService {
       last_seen_at: new Date(now).toISOString(),
       updated_at: new Date(now).toISOString(),
       ...(payload.launcherVersion ? { launcher_version: payload.launcherVersion } : {}),
+      ...(payload.managementMode ? { management_mode: payload.managementMode } : {}),
       ...(payload.ipAddress || ipAddress ? { ip_address: payload.ipAddress ?? ipAddress ?? '' } : {}),
     });
     const raised = new Set(issues.map((i) => i.type));

@@ -1,4 +1,5 @@
 import type { AuditLogEntry } from './api.js';
+import type { CommandMessage, CommandResultMessage, CommandStatus, ManagementMode } from './commands.js';
 import type { Alert, Device, DeviceMetrics, DeviceStatus } from './fleet.js';
 
 /** Socket.IO namespaces. */
@@ -15,6 +16,7 @@ export interface AdminServerToClientEvents {
   deviceOffline: (payload: { deviceId: string; hotelId: string | null }) => void;
   deviceUpdate: (device: Device) => void;
   alerts: (alert: Alert) => void;
+  commandUpdate: (payload: { batchId: string; commandId: string; deviceId: string; hotelId: string | null; status: CommandStatus }) => void;
 }
 
 export interface AdminClientToServerEvents {
@@ -26,6 +28,7 @@ export interface AdminClientToServerEvents {
 export interface DeviceHeartbeat {
   launcherVersion?: string;
   ipAddress?: string;
+  managementMode?: ManagementMode;
   metrics: DeviceMetrics;
 }
 
@@ -41,4 +44,6 @@ export interface DeviceServerToClientEvents {
   registered: (payload: { deviceId: string; hotelId: string | null; roomId: string | null; heartbeatIntervalSeconds: number }) => void;
   /** The TV's hotel, room or name changed; it should fetch GET /device/config again. */
   configChanged: () => void;
+  /** A remote command. The TV runs it and answers through the acknowledgement. */
+  command: (message: CommandMessage, ack: (result: CommandResultMessage) => void) => void;
 }

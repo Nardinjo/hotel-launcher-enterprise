@@ -1,5 +1,6 @@
 import { logger } from '../config/logger.js';
 import { DEVICE_HISTORY_MAX_HOURS } from '@hle/shared';
+import { CommandRepository } from '../repositories/command.repository.js';
 import { DeviceHistoryRepository } from '../repositories/device-history.repository.js';
 import { RefreshTokenRepository } from '../repositories/refresh-token.repository.js';
 
@@ -24,7 +25,8 @@ export function startMaintenanceJobs(): () => void {
         new Date(now - DEVICE_HISTORY_MAX_HOURS * HOUR).toISOString(),
         new Date(now - DEVICE_EVENT_RETENTION_DAYS * 24 * HOUR).toISOString(),
       );
-      if (removed.samples || removed.events) logger.info(removed, 'Purged old device history');
+      const batches = await new CommandRepository().purge(new Date(now - DEVICE_EVENT_RETENTION_DAYS * 24 * HOUR).toISOString());
+      if (removed.samples || removed.events || batches) logger.info({ ...removed, commandBatches: batches }, 'Purged old device history');
     } catch (err) {
       logger.error({ err }, 'Device history purge failed');
     }

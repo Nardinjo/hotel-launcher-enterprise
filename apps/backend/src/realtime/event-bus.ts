@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type { Alert, AuditLogEntry, Device } from '@hle/shared';
+import type { Alert, AuditLogEntry, CommandStatus, Device } from '@hle/shared';
 
 export interface DomainEvents {
   'audit.created': [AuditLogEntry];
@@ -14,6 +14,9 @@ export interface DomainEvents {
   'alert.changed': [Alert];
   /** TVs of a hotel, or one TV, must reload their configuration. */
   'device.config_changed': [{ hotelId?: string; deviceId?: string }];
+  /** New commands are queued for these TVs; connected ones should get them now. */
+  'command.dispatch': [{ deviceIds: string[] }];
+  'command.updated': [{ batchId: string; commandId: string; deviceId: string; hotelId: string | null; status: CommandStatus }];
 }
 
 class TypedEventBus {

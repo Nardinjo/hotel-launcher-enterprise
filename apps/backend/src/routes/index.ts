@@ -5,7 +5,7 @@ import { authRouter } from './auth.routes.js';
 import { healthRouter } from './health.routes.js';
 import { permissionRouter, roleRouter } from './role.routes.js';
 import { userRouter } from './user.routes.js';
-import { alertRouter, dashboardRouter, deviceRouter, hotelRouter } from './fleet.routes.js';
+import { alertRouter, commandRouter, dashboardRouter, deviceRouter, hotelRouter } from './fleet.routes.js';
 import { deviceController } from '../controllers/device.controller.js';
 import { authenticateDevice } from '../middleware/device-auth.js';
 import { deviceRegistrationLimiter } from '../middleware/rate-limit.js';
@@ -29,5 +29,6 @@ protectedRouter.use('/hotels', hotelRouter);
 protectedRouter.use('/devices', deviceRouter);
 protectedRouter.use('/dashboard', dashboardRouter);
 protectedRouter.use('/alerts', alertRouter);
+protectedRouter.use('/commands', commandRouter);
 
 apiRouter.use(protectedRouter);

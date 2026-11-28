@@ -1,6 +1,7 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Namespace, type Socket } from 'socket.io';
 import {
+  COMMAND_ACK_TIMEOUT_SECONDS,
   DEVICE_HEARTBEAT_INTERVAL_SECONDS,
   SOCKET_NAMESPACES,
   type AdminClientToServerEvents,
@@ -10,6 +11,7 @@ import {
 } from '@hle/shared';
 import { z } from 'zod';
 import { realtimeStats } from '../realtime/stats.js';
+import { commandService, type CommandSender } from '../services/command.service.js';
 import { deviceService } from '../services/device.service.js';
 import { corsOrigins } from '../config/env.js';
 import { logger } from '../config/logger.js';
@@ -86,6 +88,7 @@ function setupAdminNamespace(nsp: AdminNamespace): () => void {
     eventBus.on('device.offline', (p) => fleetTargets(p.hotelId).emit('deviceOffline', p)),
     eventBus.on('device.updated', (d) => fleetTargets(d.hotelId).emit('deviceUpdate', d)),
     eventBus.on('alert.changed', (a) => fleetTargets(a.hotelId).emit('alerts', a)),
+    eventBus.on('command.updated', (c) => fleetTargets(c.hotelId).emit('commandUpdate', c)),
   ];
 
   const offRevoked = eventBus.on('session.revoked', ({ userId, familyId, reason }) => {
@@ -126,9 +129,16 @@ interface DeviceSocketData {
 }
 
 type DeviceNamespace = Namespace<DeviceClientToServerEvents, DeviceServerToClientEvents, Record<string, never>, DeviceSocketData>;
+type DeviceSocket = Socket<DeviceClientToServerEvents, DeviceServerToClientEvents, Record<string, never>, DeviceSocketData>;
+
+const commandSender =
+  (socket: DeviceSocket): CommandSender =>
+  (message) =>
+    socket.timeout(COMMAND_ACK_TIMEOUT_SECONDS * 1000).emitWithAck('command', message);
 
 const heartbeatSchema = z.object({
   launcherVersion: z.string().max(32).optional(),
+  managementMode: z.enum(['device_owner', 'device_admin', 'standard']).optional(),
   ipAddress: z.string().max(64).optional(),
   metrics: z
     .object({
@@ -148,6 +158,8 @@ const heartbeatSchema = z.object({
 
 /** TVs authenticate with the id and secret issued at enrolment and report heartbeats. */
 function setupDeviceNamespace(nsp: DeviceNamespace): () => void {
+  /** This process's sockets per TV, for delivering commands. */
+  const connected = new Map<string, DeviceSocket>();
   nsp.use(async (socket, next) => {
     const { deviceId, secret } = (socket.handshake.auth ?? {}) as { deviceId?: unknown; secret?: unknown };
     let device: Awaited<ReturnType<typeof deviceService.authenticate>> = null;
@@ -180,6 +192,8 @@ function setupDeviceNamespace(nsp: DeviceNamespace): () => void {
       .then((d) => {
         if (d.hotelId) void socket.join(deviceHotelRoom(d.hotelId));
         socket.emit('registered', { deviceId, hotelId: d.hotelId, roomId: d.roomId, heartbeatIntervalSeconds: DEVICE_HEARTBEAT_INTERVAL_SECONDS });
+        connected.set(deviceId, socket);
+        void commandService.deliverPending(deviceId, commandSender(socket));
       })
       .catch(() => socket.disconnect(true));
 
@@ -199,6 +213,7 @@ function setupDeviceNamespace(nsp: DeviceNamespace): () => void {
     });
 
     socket.on('disconnect', () => {
+      if (connected.get(deviceId) === socket) connected.delete(deviceId);
       if (realtimeStats.deviceDisconnected(deviceId) === 0) {
         deviceService.markOffline(deviceId).catch((err: unknown) => logger.error({ err, deviceId }, 'Failed to mark device offline'));
       }
@@ -212,9 +227,16 @@ function setupDeviceNamespace(nsp: DeviceNamespace): () => void {
     if (hotelId) nsp.to(deviceHotelRoom(hotelId)).emit('configChanged');
     if (deviceId) nsp.to(deviceRoom(deviceId)).emit('configChanged');
   });
+  const offDispatch = eventBus.on('command.dispatch', ({ deviceIds }) => {
+    for (const id of deviceIds) {
+      const socket = connected.get(id);
+      if (socket?.connected) void commandService.deliverPending(id, commandSender(socket));
+    }
+  });
   return () => {
     offRevoked();
     offConfig();
+    offDispatch();
   };
 }
 

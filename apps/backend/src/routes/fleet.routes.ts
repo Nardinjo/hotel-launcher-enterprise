@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { commandController } from '../controllers/command.controller.js';
 import { deviceController } from '../controllers/device.controller.js';
 import { alertController, dashboardController } from '../controllers/dashboard.controller.js';
 import { hotelController } from '../controllers/hotel.controller.js';
@@ -36,6 +37,7 @@ deviceRouter.get('/export', requirePermission('devices.read'), deviceController.
 deviceRouter.post('/bulk-tags', requirePermission('devices.update'), deviceController.bulkTags);
 deviceRouter.get('/:id', requirePermission('devices.read'), deviceController.get);
 deviceRouter.patch('/:id', requirePermission('devices.update'), deviceController.update);
+deviceRouter.get('/:id/commands', requirePermission('devices.read'), commandController.forDevice);
 deviceRouter.get('/:id/history', requirePermission('devices.read'), deviceController.history);
 deviceRouter.put('/:id/tags', requirePermission('devices.update'), deviceController.setTags);
 deviceRouter.post('/:id/replace', requirePermission('devices.update', 'devices.delete'), deviceController.replace);
@@ -51,3 +53,10 @@ export const alertRouter = Router();
 alertRouter.get('/', requirePermission('monitoring.read'), alertController.list);
 alertRouter.post('/:id/acknowledge', requirePermission('monitoring.manage'), alertController.acknowledge);
 alertRouter.post('/:id/resolve', requirePermission('monitoring.manage'), alertController.resolve);
+
+export const commandRouter = Router();
+commandRouter.get('/', requirePermission('devices.read'), commandController.list);
+commandRouter.post('/', requirePermission('devices.command'), commandController.create);
+commandRouter.get('/:id', requirePermission('devices.read'), commandController.get);
+commandRouter.get('/:id/devices', requirePermission('devices.read'), commandController.devices);
+commandRouter.post('/:id/cancel', requirePermission('devices.command'), commandController.cancel);
