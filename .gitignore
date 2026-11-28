@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+apps/backend/data/
+apps/frontend/test-results/
+apps/frontend/playwright-report/
+# Android
+apps/android-launcher/.gradle/
+apps/android-launcher/build/
+apps/android-launcher/**/build/
+apps/android-launcher/local.properties
+*.iml
+.idea/
