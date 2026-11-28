@@ -2,6 +2,7 @@ package com.hle.launcher.launcher
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -32,6 +33,11 @@ class LauncherActivity : AppCompatActivity() {
         }
         binding.settingsButton.requestFocus()
 
+        // HOME activity: Back must never leave the launcher.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = Unit
+        })
+
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.serverStatus.collect(::render)
@@ -48,10 +54,5 @@ class LauncherActivity : AppCompatActivity() {
         }
         binding.statusText.text = text
         binding.statusDot.setColorFilter(ContextCompat.getColor(this, color))
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        // HOME activity: Back must never leave the launcher.
     }
 }
