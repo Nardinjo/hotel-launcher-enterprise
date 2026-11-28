@@ -39,4 +39,6 @@ export interface DeviceClientToServerEvents {
 
 export interface DeviceServerToClientEvents {
   registered: (payload: { deviceId: string; hotelId: string | null; roomId: string | null; heartbeatIntervalSeconds: number }) => void;
+  /** The TV's hotel, room or name changed; it should fetch GET /device/config again. */
+  configChanged: () => void;
 }

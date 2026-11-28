@@ -6,6 +6,7 @@ import { HotelRepository } from '../repositories/hotel.repository.js';
 import { RoomRepository, type ROOM_SORT_COLUMNS, type RoomListFilter } from '../repositories/room.repository.js';
 import { Errors } from '../utils/errors.js';
 import { nowIso } from '../utils/time.js';
+import { eventBus } from '../realtime/event-bus.js';
 import { auditService } from './audit.service.js';
 import { assertHotelAccess, type HotelScope } from './hotel-scope.js';
 import type { Actor } from './user.service.js';
@@ -86,6 +87,7 @@ export class RoomService {
       await new RoomRepository(trx).update(roomId, { ...(patch as Partial<RoomRow>), updated_at: nowIso() });
       await auditService.record(actor.ctx, { action: 'room.update', entityType: 'room', entityId: roomId, metadata: { hotelId, number: existing.number, changes } }, trx);
     });
+    if (changes.number || changes.floor) eventBus.emit('device.config_changed', { hotelId });
     return this.get(actor.hotelScope, hotelId, roomId);
   }
 
@@ -95,6 +97,7 @@ export class RoomService {
       await new RoomRepository(trx).delete(roomId);
       await auditService.record(actor.ctx, { action: 'room.delete', entityType: 'room', entityId: roomId, metadata: { hotelId, number: existing.number } }, trx);
     });
+    eventBus.emit('device.config_changed', { hotelId });
   }
 }
 

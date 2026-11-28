@@ -7,6 +7,8 @@ import com.hle.launcher.enrollment.EnrollmentRepository
 import com.hle.launcher.fleet.DeviceIdentity
 import com.hle.launcher.fleet.FleetConnection
 import com.hle.launcher.fleet.MetricsCollector
+import com.hle.launcher.guest.GuestConfigRepository
+import com.hle.launcher.guest.LogoLoader
 import com.hle.launcher.network.ApiClientFactory
 import com.hle.launcher.network.ServerHealthWorker
 import com.hle.launcher.network.ServerProbe
@@ -39,7 +41,9 @@ class AppContainer(app: Application) {
     val credentials = CredentialStore(database.configDao(), KeystoreSecretProtector())
     val deviceIdentity = DeviceIdentity(app, database.configDao())
     val enrollment = EnrollmentRepository(apiClientFactory, serverConfig::current, credentials, deviceIdentity::registration)
-    val fleetConnection = FleetConnection(appScope, credentials, MetricsCollector(app), apiClientFactory.json)
+    val guestConfig = GuestConfigRepository(database.configDao(), credentials, apiClientFactory)
+    val logoLoader = LogoLoader(apiClientFactory.http, app.cacheDir)
+    val fleetConnection = FleetConnection(appScope, credentials, MetricsCollector(app), apiClientFactory.json) { guestConfig.refresh() }
 }
 
 val Application.container: AppContainer get() = (this as HotelLauncherApp).container

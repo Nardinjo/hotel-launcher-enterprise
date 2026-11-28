@@ -32,6 +32,9 @@ export const registrationSchema = z.object({
 });
 
 export const deviceController = {
+  async config(req: Request, res: Response) {
+    res.json(await deviceService.config(req.deviceId!));
+  },
   async register(req: Request, res: Response) {
     res.status(201).json(await deviceService.register(parse(registrationSchema, req.body), req.ctx));
   },

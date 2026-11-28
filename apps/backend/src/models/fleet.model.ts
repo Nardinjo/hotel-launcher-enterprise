@@ -16,8 +16,24 @@ export interface HotelRow {
   default_language: string;
   status: HotelStatus;
   notes: string;
+  guest_languages: unknown;
+  welcome_messages: unknown;
+  check_in_time: string;
+  check_out_time: string;
+  wifi_ssid: string;
+  wifi_password: string;
+  logo_file: string | null;
+  accent_color: string;
   created_at: Ts;
   updated_at: Ts;
+}
+
+/** Public URL path of a hotel's logo file; files are content-addressed so the path changes with the image. */
+export const hotelLogoUrl = (row: Pick<HotelRow, 'id' | 'logo_file'>): string | null => (row.logo_file ? `/media/hotels/${row.id}/${row.logo_file}` : null);
+
+export function hotelGuestLanguages(row: Pick<HotelRow, 'guest_languages' | 'default_language'>): string[] {
+  const list = parseJson<string[]>(row.guest_languages) ?? [];
+  return list.includes(row.default_language) ? list : [row.default_language, ...list];
 }
 
 export interface HotelCounts {
@@ -40,6 +56,14 @@ export function toHotel(row: HotelRow, counts: HotelCounts): Hotel {
     defaultLanguage: row.default_language,
     status: row.status,
     notes: row.notes,
+    guestLanguages: hotelGuestLanguages(row),
+    welcomeMessages: parseJson<Record<string, string>>(row.welcome_messages) ?? {},
+    checkInTime: row.check_in_time,
+    checkOutTime: row.check_out_time,
+    wifiSsid: row.wifi_ssid,
+    wifiPassword: row.wifi_password,
+    logoUrl: hotelLogoUrl(row),
+    accentColor: row.accent_color,
     ...counts,
     createdAt: toIsoRequired(row.created_at),
     updatedAt: toIsoRequired(row.updated_at),

@@ -13,6 +13,19 @@ export interface Hotel {
   defaultLanguage: string;
   status: HotelStatus;
   notes: string;
+  /** Languages offered to guests on the TV; always includes defaultLanguage. */
+  guestLanguages: string[];
+  /** Welcome text per guest language, keyed by language code. */
+  welcomeMessages: Record<string, string>;
+  /** Local times, HH:MM. */
+  checkInTime: string;
+  checkOutTime: string;
+  wifiSsid: string;
+  wifiPassword: string;
+  /** Path of the logo under the server origin (e.g. /media/hotels/…/logo-ab12.png), or null. */
+  logoUrl: string | null;
+  /** Brand colour used on TV screens, #RRGGBB. */
+  accentColor: string;
   roomCount: number;
   deviceCount: number;
   onlineCount: number;
@@ -32,6 +45,73 @@ export interface HotelInput {
   defaultLanguage?: string;
   status?: HotelStatus;
   notes?: string;
+  guestLanguages?: string[];
+  welcomeMessages?: Record<string, string>;
+  checkInTime?: string;
+  checkOutTime?: string;
+  wifiSsid?: string;
+  wifiPassword?: string;
+  accentColor?: string;
+}
+
+/** Languages the guest UI can be offered in, with their own names. */
+export const GUEST_LANGUAGES: Record<string, string> = {
+  en: 'English',
+  ar: 'العربية',
+  it: 'Italiano',
+  fr: 'Français',
+  de: 'Deutsch',
+  es: 'Español',
+  sq: 'Shqip',
+  tr: 'Türkçe',
+  ru: 'Русский',
+  zh: '中文',
+  pt: 'Português',
+  nl: 'Nederlands',
+  el: 'Ελληνικά',
+  ja: '日本語',
+  ko: '한국어',
+};
+
+export const ROOM_IMPORT_MAX_ROWS = 5000;
+
+export interface RoomImportIssue {
+  /** 1-based line number in the uploaded file. */
+  line: number;
+  message: string;
+}
+
+export interface RoomImportResult {
+  dryRun: boolean;
+  /** False when the file had errors; nothing is written in that case. */
+  applied: boolean;
+  rows: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  errors: RoomImportIssue[];
+}
+
+/** What a TV needs to render its guest home screen; served to the TV with its device credentials. */
+export interface DeviceConfig {
+  device: { id: string; name: string };
+  hotel: {
+    id: string;
+    name: string;
+    timezone: string;
+    phone: string;
+    defaultLanguage: string;
+    guestLanguages: string[];
+    welcomeMessages: Record<string, string>;
+    checkInTime: string;
+    checkOutTime: string;
+    wifiSsid: string;
+    wifiPassword: string;
+    logoUrl: string | null;
+    accentColor: string;
+  } | null;
+  room: { id: string; number: string; floor: string } | null;
+  generatedAt: string;
 }
 
 export const ROOM_STATUSES = ['available', 'maintenance', 'out_of_order'] as const;

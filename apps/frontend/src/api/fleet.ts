@@ -9,6 +9,7 @@ import type {
   HotelInput,
   Paginated,
   Room,
+  RoomImportResult,
   RoomInput,
   SystemHealth,
 } from '@hle/shared';
@@ -69,6 +70,12 @@ export const hotelsApi = {
   create: (b: HotelInput) => api.post<Hotel>('/hotels', b).then((r) => r.data),
   update: (id: string, b: Partial<HotelInput>) => api.patch<Hotel>(`/hotels/${id}`, b).then((r) => r.data),
   remove: (id: string) => api.delete(`/hotels/${id}`).then(() => undefined),
+  uploadLogo: (id: string, file: File) => {
+    const form = new FormData();
+    form.append('logo', file);
+    return api.post<Hotel>(`/hotels/${id}/logo`, form).then((r) => r.data);
+  },
+  removeLogo: (id: string) => api.delete<Hotel>(`/hotels/${id}/logo`).then((r) => r.data),
 };
 
 export const roomsApi = {
@@ -76,6 +83,17 @@ export const roomsApi = {
   create: (hotelId: string, b: RoomInput) => api.post<Room>(`/hotels/${hotelId}/rooms`, b).then((r) => r.data),
   update: (hotelId: string, id: string, b: Partial<RoomInput>) => api.patch<Room>(`/hotels/${hotelId}/rooms/${id}`, b).then((r) => r.data),
   remove: (hotelId: string, id: string) => api.delete(`/hotels/${hotelId}/rooms/${id}`).then(() => undefined),
+  /** A file with errors answers 422 with the same result shape, which is returned rather than thrown. */
+  importCsv: (hotelId: string, file: File, options: { mode: 'upsert' | 'create'; dryRun: boolean }) => {
+    const form = new FormData();
+    form.append('mode', options.mode);
+    form.append('dryRun', String(options.dryRun));
+    form.append('file', file);
+    return api
+      .post<RoomImportResult>(`/hotels/${hotelId}/rooms/import`, form, { validateStatus: (s) => s === 200 || s === 422 })
+      .then((r) => r.data);
+  },
+  exportCsv: (hotelId: string) => api.get<Blob>(`/hotels/${hotelId}/rooms/export`, { responseType: 'blob' }).then((r) => r.data),
 };
 
 export const enrollmentApi = {

@@ -98,9 +98,13 @@ other hotels answer 404.
 | --- | --- | --- | --- |
 | GET | `/hotels` | `hotels.read` | Filters: `search` (name, code, city), `status`. Sort: `name`, `code`, `city`, `createdAt`. Rows include `roomCount`, `deviceCount`, `onlineCount` |
 | POST | `/hotels` | `hotels.create` | All-hotel users only. Body: `code`, `name`, `timezone` (IANA) required; `addressLine`, `city`, `country` (ISO 3166 alpha-2), `phone`, `email`, `defaultLanguage`, `status`, `notes` |
-| GET/PATCH/DELETE | `/hotels/:hotelId` | `hotels.read` / `hotels.update` / `hotels.delete` | Delete is refused while the hotel has TVs |
+| GET/PATCH/DELETE | `/hotels/:hotelId` | `hotels.read` / `hotels.update` / `hotels.delete` | Delete is refused while the hotel has TVs. PATCH also takes the guest settings: `guestLanguages` (the default language is always included), `welcomeMessages` (`{ "<lang>": text ≤ 500 }`, only for offered languages), `checkInTime` / `checkOutTime` (HH:MM), `wifiSsid` (≤ 32 bytes), `wifiPassword` (≤ 63), `accentColor` (#RRGGBB). Saving tells the hotel's TVs to reload |
+| POST | `/hotels/:hotelId/logo` | `hotels.update` | Multipart field `logo`: PNG, JPEG or WebP up to 5 MB. Re-encoded as PNG fitting 1200 × 600; returns the hotel with `logoUrl` |
+| DELETE | `/hotels/:hotelId/logo` | `hotels.update` | |
 | GET | `/hotels/:hotelId/rooms` | `rooms.read` | Filters: `search`, `status` (`available`, `maintenance`, `out_of_order`), `occupied`, `floor`. Sort: `number`, `floor`, `roomType`, `status` |
 | POST | `/hotels/:hotelId/rooms` | `rooms.create` | Body: `number` required; `floor`, `roomType`, `status`, `occupied`, `notes`. Numbers are unique per hotel |
+| POST | `/hotels/:hotelId/rooms/import` | `rooms.create` + `rooms.update` | Multipart field `file` (CSV, ≤ 2 MB, ≤ 5,000 rows; comma or semicolon). Fields `mode` (`upsert` default, or `create`) and `dryRun` (`true`/`false`). Columns: `number` (required), `floor`, `room_type`, `status`, `occupied`, `notes`; blank cells keep current values. Returns `{ dryRun, applied, rows, created, updated, unchanged, errors: [{ line, message }] }`, status 422 when there are errors, in which case nothing is written |
+| GET | `/hotels/:hotelId/rooms/export` | `rooms.read` | CSV in the import format |
 | PATCH/DELETE | `/hotels/:hotelId/rooms/:roomId` | `rooms.update` / `rooms.delete` | TVs in a deleted room stay enrolled, unassigned |
 | GET | `/hotels/:hotelId/enrollment-codes` | `devices.update` | Codes are never returned after creation |
 | POST | `/hotels/:hotelId/enrollment-codes` | `devices.update` | Body: `label`, `maxUses` (1–10,000, default 50), `expiresInHours` (1–2,160, default 72). The response contains `code` once |
@@ -115,6 +119,15 @@ other hotels answer 404.
 | GET | `/devices/:id` | `devices.read` | Includes the latest `metrics` |
 | PATCH | `/devices/:id` | `devices.update` | Body: `name`, `roomId` (a room of the TV's hotel, or `null`) |
 | DELETE | `/devices/:id` | `devices.delete` | Disconnects the TV; it must enroll again |
+
+### For TVs
+
+| Method | Path | Auth | Notes |
+| --- | --- | --- | --- |
+| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour) and its room |
+
+Media files are served at `/media/...` (outside `/api/v1`), public and cached as immutable; logo names
+change with their content.
 
 ## Dashboard and alerts
 
@@ -132,7 +145,7 @@ Alerts are raised and cleared automatically: `device_offline` when a TV misses h
 5 % free.
 
 Recorded actions in Phase 2 add `hotel.*`, `room.*`, `enrollment_token.create`, `enrollment_token.revoke`,
-`device.register` (failures recorded with outcome `failure`), `device.update`, `device.delete`, `alert.acknowledge`,
+`device.register` (failures recorded with outcome `failure`), `hotel.logo_update`, `hotel.logo_remove`, `room.import`, `device.update`, `device.delete`, `alert.acknowledge`,
 `alert.resolve`.
 
 ## Realtime (Socket.IO)
@@ -162,6 +175,7 @@ Authenticated with `auth: { deviceId, secret }` from registration. A rejected TV
 | Direction | Event | Payload |
 | --- | --- | --- |
 | server → client | `registered` | `{ deviceId, hotelId, roomId, heartbeatIntervalSeconds }` |
+| server → client | `configChanged` | none; fetch `/device/config` again |
 | client → server | `heartbeat` (ack) | `{ launcherVersion?, ipAddress?, metrics: { cpuPercent?, memoryUsedMb?, memoryTotalMb?, storageUsedMb?, storageTotalMb?, temperatureC?, uptimeSeconds?, wifiRssi?, networkType?, foregroundApp? } }` → `{ ok, status }` |
 
 Remote commands (`command`, `commandResult`) arrive with Phase 6.

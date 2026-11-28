@@ -16,6 +16,7 @@ import com.hle.launcher.device.DeviceInfo
 import com.hle.launcher.enrollment.EnrollmentActivity
 import com.hle.launcher.fleet.FleetService
 import com.hle.launcher.fleet.FleetState
+import com.hle.launcher.guest.GuestContent
 import com.hle.launcher.network.ServerStatus
 import com.hle.launcher.settings.ServerSettingsActivity
 import kotlinx.coroutines.launch
@@ -49,6 +50,14 @@ class LauncherActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.serverStatus.collect(::render) }
                 launch { viewModel.fleetState.collect(::renderFleet) }
+                launch { viewModel.guestContent.collect(::renderGuest) }
+                launch {
+                    viewModel.logo.collect { bitmap ->
+                        binding.logo.setImageBitmap(bitmap)
+                        binding.logo.visibility = if (bitmap != null) View.VISIBLE else View.GONE
+                        binding.hotelName.visibility = if (bitmap == null && viewModel.guestContent.value != null) View.VISIBLE else View.GONE
+                    }
+                }
             }
         }
     }
@@ -57,6 +66,33 @@ class LauncherActivity : AppCompatActivity() {
         super.onStart()
         // Foreground start is always allowed; this also revives the service if the system stopped it.
         FleetService.start(this)
+    }
+
+    private fun renderGuest(content: GuestContent?) {
+        binding.clock.timeZone = content?.timezone
+        binding.date.timeZone = content?.timezone
+        if (content == null) {
+            binding.welcome.text = getString(R.string.app_name)
+            binding.roomLabel.visibility = View.GONE
+            binding.stayInfo.visibility = View.GONE
+            binding.hotelName.visibility = View.GONE
+            return
+        }
+        binding.welcome.text = content.welcome
+        binding.hotelName.text = content.hotelName
+        binding.hotelName.visibility = if (binding.logo.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        binding.roomLabel.text = content.roomNumber?.let { getString(R.string.room_label, it) }
+        binding.roomLabel.visibility = if (content.roomNumber != null) View.VISIBLE else View.GONE
+        val wifi = when {
+            content.wifiSsid != null && content.wifiPassword != null -> getString(R.string.stay_wifi, content.wifiSsid, content.wifiPassword)
+            content.wifiSsid != null -> getString(R.string.stay_wifi_open, content.wifiSsid)
+            else -> null
+        }
+        binding.stayInfo.text = listOfNotNull(wifi, getString(R.string.stay_checkout, content.checkOutTime)).joinToString("    ")
+        binding.stayInfo.visibility = View.VISIBLE
+        val accent = content.accentColor ?: ContextCompat.getColor(this, R.color.primary)
+        binding.roomLabel.setTextColor(accent)
+        binding.accentBar.setBackgroundColor(accent)
     }
 
     private fun renderFleet(state: FleetState) {

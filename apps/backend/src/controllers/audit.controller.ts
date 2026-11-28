@@ -4,6 +4,7 @@ import type { AuditLogEntry } from '@hle/shared';
 import { AUDIT_SORT_COLUMNS } from '../repositories/audit-log.repository.js';
 import { auditService } from '../services/audit.service.js';
 import { listQuerySchema } from '../utils/pagination.js';
+import { csvCell } from '../utils/csv.js';
 import { parse } from '../utils/validation.js';
 
 const sortKeys = Object.keys(AUDIT_SORT_COLUMNS) as [keyof typeof AUDIT_SORT_COLUMNS, ...(keyof typeof AUDIT_SORT_COLUMNS)[]];
@@ -29,12 +30,6 @@ const normalizeDates = <T extends { from?: string; to?: string }>(f: T): T => ({
 });
 
 /** Quotes a CSV cell and neutralises spreadsheet formula injection. */
-export function csvCell(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  let s = typeof value === 'string' ? value : JSON.stringify(value);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return `"${s.replace(/"/g, '""')}"`;
-}
 
 const CSV_COLUMNS: (keyof AuditLogEntry)[] = ['occurredAt', 'actorEmail', 'actorId', 'action', 'outcome', 'entityType', 'entityId', 'ipAddress', 'userAgent', 'requestId', 'metadata'];
 

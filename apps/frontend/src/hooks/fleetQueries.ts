@@ -62,6 +62,8 @@ export function useHotelMutations() {
     create: useMutation({ mutationFn: (b: HotelInput) => hotelsApi.create(b), onSuccess: done }),
     update: useMutation({ mutationFn: ({ id, body }: { id: string; body: Partial<HotelInput> }) => hotelsApi.update(id, body), onSuccess: done }),
     remove: useMutation({ mutationFn: (id: string) => hotelsApi.remove(id), onSuccess: done }),
+    uploadLogo: useMutation({ mutationFn: ({ id, file }: { id: string; file: File }) => hotelsApi.uploadLogo(id, file), onSuccess: done }),
+    removeLogo: useMutation({ mutationFn: (id: string) => hotelsApi.removeLogo(id), onSuccess: done }),
   };
 }
 
@@ -72,6 +74,10 @@ export function useRoomMutations(hotelId: string) {
     create: useMutation({ mutationFn: (b: RoomInput) => roomsApi.create(hotelId, b), onSuccess: done }),
     update: useMutation({ mutationFn: ({ id, body }: { id: string; body: Partial<RoomInput> }) => roomsApi.update(hotelId, id, body), onSuccess: done }),
     remove: useMutation({ mutationFn: (id: string) => roomsApi.remove(hotelId, id), onSuccess: done }),
+    importCsv: useMutation({
+      mutationFn: ({ file, mode, dryRun }: { file: File; mode: 'upsert' | 'create'; dryRun: boolean }) => roomsApi.importCsv(hotelId, file, { mode, dryRun }),
+      onSuccess: (r) => (r.applied ? done() : undefined),
+    }),
   };
 }
 

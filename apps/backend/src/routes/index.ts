@@ -7,6 +7,7 @@ import { permissionRouter, roleRouter } from './role.routes.js';
 import { userRouter } from './user.routes.js';
 import { alertRouter, dashboardRouter, deviceRouter, hotelRouter } from './fleet.routes.js';
 import { deviceController } from '../controllers/device.controller.js';
+import { authenticateDevice } from '../middleware/device-auth.js';
 import { deviceRegistrationLimiter } from '../middleware/rate-limit.js';
 
 export const apiRouter = Router();
@@ -15,6 +16,8 @@ apiRouter.use('/health', healthRouter);
 apiRouter.use('/auth', authRouter);
 // TVs enrol themselves with a code; they have no user session.
 apiRouter.post('/devices/register', deviceRegistrationLimiter, deviceController.register);
+// Endpoints for enrolled TVs, authenticated with their device credentials.
+apiRouter.get('/device/config', authenticateDevice, deviceController.config);
 
 const protectedRouter = Router();
 protectedRouter.use(authenticate, requirePasswordCurrent);

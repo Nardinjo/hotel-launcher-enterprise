@@ -40,6 +40,8 @@ class FleetConnection(
     private val store: CredentialStore,
     private val metrics: MetricsCollector,
     private val json: Json,
+    /** Called when the server confirms the connection and whenever it says the configuration changed. */
+    private val onConfigChanged: suspend () -> Unit,
 ) {
     private val _state = MutableStateFlow<FleetState>(FleetState.NotEnrolled())
     val state: StateFlow<FleetState> = _state.asStateFlow()
@@ -74,6 +76,7 @@ class FleetConnection(
         }
         socket.on(EVENT_REGISTERED) { args ->
             val interval = (args.firstOrNull() as? JSONObject)?.optInt("heartbeatIntervalSeconds", DEFAULT_INTERVAL) ?: DEFAULT_INTERVAL
+            scope.launch { onConfigChanged() }
             heartbeatJob?.cancel()
             heartbeatJob = scope.launch {
                 while (isActive) {
@@ -81,6 +84,9 @@ class FleetConnection(
                     delay(interval.coerceIn(5, 600) * 1000L)
                 }
             }
+        }
+        socket.on(EVENT_CONFIG_CHANGED) {
+            scope.launch { onConfigChanged() }
         }
         socket.on(Socket.EVENT_DISCONNECT) { args ->
             heartbeatJob?.cancel()
@@ -157,6 +163,7 @@ class FleetConnection(
         const val NAMESPACE = "/device"
         const val EVENT_REGISTERED = "registered"
         const val EVENT_HEARTBEAT = "heartbeat"
+        const val EVENT_CONFIG_CHANGED = "configChanged"
         const val CODE_UNAUTHORIZED = "DEVICE_UNAUTHORIZED"
         const val DEFAULT_INTERVAL = 30
         const val RETRY_AFTER_SERVER_ERROR_MS = 15_000L
