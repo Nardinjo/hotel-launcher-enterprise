@@ -57,6 +57,16 @@ Helmet (strict CSP for the JSON API, frame-ancestors none), CORS allow-list from
 - The accessibility service is off unless the hotel turns it on during provisioning, and does
   nothing outside a session.
 
+## Guest messages
+
+- Front desk staff can send messages (`messages.send`) but not emergency broadcasts, which need
+  `messages.emergency`; only those staff can end one. Staff limited to some hotels see and message
+  only those hotels.
+- A message sent to a guest's room stops showing when that guest checks out, so the next guest never
+  sees it, and its history keeps the name it was sent to.
+- Message text is shown as plain text on the TV and in the web admin; it is never interpreted as HTML.
+- Sending, scheduling, withdrawing and template changes are recorded in the audit log.
+
 ## Media and signage
 
 - Library files are public under `/media/library/`, like logos and wallpapers, so TVs can fetch them

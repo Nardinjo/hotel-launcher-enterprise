@@ -94,8 +94,9 @@ Android unit tests, lint and debug APK build.
 | 11 | Monitoring: alert rules with per-hotel overrides (offline TVs, hotel outages, temperature, storage, memory), maintenance windows, notifications by signed webhook and email with a delivery log, and an overview of hotel health, alert trends and time to resolve | Done |
 | 12 | Remote assistance: see a TV's screen live and use a virtual remote from the web admin, with guest consent for occupied rooms, an on-screen notice, log collection, session history and audit | Done |
 | 13 | Media: image and video library, playlists with a live preview, and per-hotel schedules by tag, dates, weekdays and hours that play as full-screen signage or as an idle screensaver, cached on the TV and checked by checksum | Done |
-| 14 | Messaging | Next |
-| 15–20 | Analytics, administration, security hardening, performance, testing, deployment | Planned |
+| 14 | Messaging: messages to all TVs, occupied rooms, floors or rooms, now or scheduled, with translations and the guest's name, expiry and withdrawal, delivery and read receipts per TV, templates, messages that leave the TV when the guest checks out, and full-screen emergency broadcasts | Done |
+| 15 | Analytics | Next |
+| 16–20 | Administration, security hardening, performance, testing, deployment | Planned |
 
 ## Documentation
 
