@@ -1,11 +1,17 @@
 import { EventEmitter } from 'node:events';
-import type { AuditLogEntry } from '@hle/shared';
+import type { Alert, AuditLogEntry, Device } from '@hle/shared';
 
 export interface DomainEvents {
   'audit.created': [AuditLogEntry];
   /** familyId undefined means every session of the user. */
   'session.revoked': [{ userId: string; familyId?: string; reason: string }];
   'user.access_changed': [{ userId: string }];
+  'device.online': [{ deviceId: string; hotelId: string | null }];
+  'device.offline': [{ deviceId: string; hotelId: string | null }];
+  'device.updated': [Device];
+  /** A device was removed or re-keyed; its socket must be dropped. */
+  'device.revoked': [{ deviceId: string }];
+  'alert.changed': [Alert];
 }
 
 class TypedEventBus {

@@ -68,6 +68,7 @@ export async function createSuperAdmin(input: AdminInput, conn: Knex = db): Prom
       password_hash: hash,
       status: 'active',
       must_change_password: false,
+      all_hotels: true,
       failed_login_attempts: 0,
       locked_until: null,
       last_login_at: null,

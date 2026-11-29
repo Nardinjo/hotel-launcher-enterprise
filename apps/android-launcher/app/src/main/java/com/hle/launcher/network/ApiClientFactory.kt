@@ -9,7 +9,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 /** Builds Retrofit clients for a given server base URL, sharing one connection pool. */
 class ApiClientFactory(userAgent: String) {
-    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+    val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
     private val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)

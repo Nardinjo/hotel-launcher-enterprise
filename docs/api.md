@@ -89,14 +89,79 @@ Rules: no self-disable, self-delete or self-role-change; you can only assign rol
 
 Recorded actions in Phase 1: `auth.login`, `auth.logout`, `auth.logout_all`, `auth.account_locked`, `auth.refresh_token_reuse`, `auth.password_change`, `auth.session_revoke`, `user.create`, `user.update`, `user.delete`, `user.password_reset`, `user.unlock`, `user.sessions_revoke`, `role.create`, `role.update`, `role.delete`, `audit.export`.
 
+## Hotels and rooms
+
+Users see only the hotels they are assigned to (`allHotels` or `hotelIds` on the user). Resources in
+other hotels answer 404.
+
+| Method | Path | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/hotels` | `hotels.read` | Filters: `search` (name, code, city), `status`. Sort: `name`, `code`, `city`, `createdAt`. Rows include `roomCount`, `deviceCount`, `onlineCount` |
+| POST | `/hotels` | `hotels.create` | All-hotel users only. Body: `code`, `name`, `timezone` (IANA) required; `addressLine`, `city`, `country` (ISO 3166 alpha-2), `phone`, `email`, `defaultLanguage`, `status`, `notes` |
+| GET/PATCH/DELETE | `/hotels/:hotelId` | `hotels.read` / `hotels.update` / `hotels.delete` | Delete is refused while the hotel has TVs |
+| GET | `/hotels/:hotelId/rooms` | `rooms.read` | Filters: `search`, `status` (`available`, `maintenance`, `out_of_order`), `occupied`, `floor`. Sort: `number`, `floor`, `roomType`, `status` |
+| POST | `/hotels/:hotelId/rooms` | `rooms.create` | Body: `number` required; `floor`, `roomType`, `status`, `occupied`, `notes`. Numbers are unique per hotel |
+| PATCH/DELETE | `/hotels/:hotelId/rooms/:roomId` | `rooms.update` / `rooms.delete` | TVs in a deleted room stay enrolled, unassigned |
+| GET | `/hotels/:hotelId/enrollment-codes` | `devices.update` | Codes are never returned after creation |
+| POST | `/hotels/:hotelId/enrollment-codes` | `devices.update` | Body: `label`, `maxUses` (1–10,000, default 50), `expiresInHours` (1–2,160, default 72). The response contains `code` once |
+| DELETE | `/hotels/:hotelId/enrollment-codes/:tokenId` | `devices.update` | Revokes the code |
+
+## TVs
+
+| Method | Path | Permission | Notes |
+| --- | --- | --- | --- |
+| POST | `/devices/register` | public, rate limited | Body: `enrollmentCode`, `hardwareId` (8–128 chars, stable per TV); optional `serial`, `macAddress`, `manufacturer`, `model`, `androidVersion`, `sdkInt`, `launcherVersion`. Returns `{ deviceId, deviceSecret, hotelId, hotelName }`. Enrolling the same `hardwareId` again keeps the TV and rotates its secret |
+| GET | `/devices` | `devices.read` | Filters: `search` (name, serial, hardware id, MAC, IP, model, room), `status` (`online`, `warning`, `offline`), `hotelId`, `roomId`, `unassigned=true`. Sort: `name`, `status`, `lastSeenAt`, `model`, `hotel`, `room`, `launcherVersion` |
+| GET | `/devices/:id` | `devices.read` | Includes the latest `metrics` |
+| PATCH | `/devices/:id` | `devices.update` | Body: `name`, `roomId` (a room of the TV's hotel, or `null`) |
+| DELETE | `/devices/:id` | `devices.delete` | Disconnects the TV; it must enroll again |
+
+## Dashboard and alerts
+
+| Method | Path | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/dashboard/summary` | `dashboard.read` | Counts for hotels, rooms, TVs by status, open alerts |
+| GET | `/dashboard/trends?hours=24` | `dashboard.read` | Online / warning / offline counts every 5 minutes (1–720 hours) |
+| GET | `/dashboard/breakdowns` | `dashboard.read` | TVs by brand, launcher version and Android version |
+| GET | `/dashboard/system` | `dashboard.read` + `monitoring.read` | API, database and realtime health |
+| GET | `/alerts` | `monitoring.read` | Filters: `status` (`open`, `acknowledged`, `resolved`, `active`), `severity`, `hotelId`, `deviceId` |
+| POST | `/alerts/:id/acknowledge`, `/alerts/:id/resolve` | `monitoring.manage` | |
+
+Alerts are raised and cleared automatically: `device_offline` when a TV misses heartbeats for 120 s,
+`device_high_temperature` at 75 °C, `device_low_storage` under 10 % free, `device_low_memory` under
+5 % free.
+
+Recorded actions in Phase 2 add `hotel.*`, `room.*`, `enrollment_token.create`, `enrollment_token.revoke`,
+`device.register` (failures recorded with outcome `failure`), `device.update`, `device.delete`, `alert.acknowledge`,
+`alert.resolve`.
+
 ## Realtime (Socket.IO)
 
-Path `/socket.io`. Namespace `/admin`, authenticated with `auth: { token: <accessToken> }`; failed handshakes carry `err.data.code`.
+Path `/socket.io`.
+
+### `/admin` namespace
+
+Authenticated with `auth: { token: <accessToken> }`; failed handshakes carry `err.data.code`.
 
 | Direction | Event | Payload |
 | --- | --- | --- |
 | client → server | `subscribe:audit` (ack) | requires `audit.read` → `{ ok, error? }` |
+| client → server | `subscribe:fleet` (ack) | requires `dashboard.read` or `devices.read`; joins the rooms of the user's hotels |
 | server → client | `audit:created` | `AuditLogEntry` |
 | server → client | `session:revoked` | `{ reason }`, then the socket is disconnected |
+| server → client | `deviceOnline` / `deviceOffline` | `{ deviceId, hotelId }` |
+| server → client | `deviceUpdate` | `Device` |
+| server → client | `alerts` | `Alert` (raised, acknowledged or resolved) |
 
-The `/device` namespace for TVs (`register`, `heartbeat`, `command`, `commandResult`, …) arrives with Phase 5.
+### `/device` namespace
+
+Authenticated with `auth: { deviceId, secret }` from registration. A rejected TV gets
+`err.data.code = "DEVICE_UNAUTHORIZED"` (removed or re-enrolled elsewhere) and should enroll again;
+`"SERVER_ERROR"` means retry later.
+
+| Direction | Event | Payload |
+| --- | --- | --- |
+| server → client | `registered` | `{ deviceId, hotelId, roomId, heartbeatIntervalSeconds }` |
+| client → server | `heartbeat` (ack) | `{ launcherVersion?, ipAddress?, metrics: { cpuPercent?, memoryUsedMb?, memoryTotalMb?, storageUsedMb?, storageTotalMb?, temperatureC?, uptimeSeconds?, wifiRssi?, networkType?, foregroundApp? } }` → `{ ok, status }` |
+
+Remote commands (`command`, `commandResult`) arrive with Phase 6.

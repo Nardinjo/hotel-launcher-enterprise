@@ -21,7 +21,7 @@ describe('format helpers', () => {
 
 describe('navigation', () => {
   it('lands on the first permitted page', () => {
-    expect(defaultPath(() => true)).toBe('/admin/users');
+    expect(defaultPath(() => true)).toBe('/dashboard');
     expect(defaultPath((...p) => p.every((x) => x === 'audit.read'))).toBe('/admin/audit');
     expect(defaultPath((...p) => p.length === 0)).toBe('/account');
   });

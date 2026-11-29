@@ -69,12 +69,32 @@
                 android:textSize="16sp" />
 
             <TextView
+                android:id="@+id/fleetText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp" />
+
+            <TextView
                 android:id="@+id/deviceInfo"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
         </LinearLayout>
+
+        <Button
+            android:id="@+id/enrollButton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginEnd="16dp"
+            android:background="@drawable/focus_button"
+            android:focusable="true"
+            android:paddingHorizontal="24dp"
+            android:text="@string/action_enroll"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
+            android:visibility="gone" />
 
         <Button
             android:id="@+id/settingsButton"

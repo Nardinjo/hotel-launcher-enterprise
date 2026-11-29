@@ -12,6 +12,7 @@
     "migrate:rollback": "tsx src/database/cli.ts rollback",
     "seed": "tsx src/database/cli.ts seed",
     "create-admin": "tsx src/database/cli.ts create-admin",
+    "simulate-tvs": "tsx scripts/simulate-tvs.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit"

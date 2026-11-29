@@ -1,4 +1,5 @@
 import type { AuditLogEntry } from './api.js';
+import type { Alert, Device, DeviceMetrics, DeviceStatus } from './fleet.js';
 
 /** Socket.IO namespaces. */
 export const SOCKET_NAMESPACES = {
@@ -10,8 +11,32 @@ export const SOCKET_NAMESPACES = {
 export interface AdminServerToClientEvents {
   'audit:created': (entry: AuditLogEntry) => void;
   'session:revoked': (payload: { reason: string }) => void;
+  deviceOnline: (payload: { deviceId: string; hotelId: string | null }) => void;
+  deviceOffline: (payload: { deviceId: string; hotelId: string | null }) => void;
+  deviceUpdate: (device: Device) => void;
+  alerts: (alert: Alert) => void;
 }
 
 export interface AdminClientToServerEvents {
   'subscribe:audit': (ack: (result: { ok: boolean; error?: string }) => void) => void;
+  'subscribe:fleet': (ack: (result: { ok: boolean; error?: string }) => void) => void;
+}
+
+/** Heartbeat payload a TV emits every DEVICE_HEARTBEAT_INTERVAL_SECONDS. */
+export interface DeviceHeartbeat {
+  launcherVersion?: string;
+  ipAddress?: string;
+  metrics: DeviceMetrics;
+}
+
+export const DEVICE_HEARTBEAT_INTERVAL_SECONDS = 30;
+/** A TV that misses heartbeats for this long is considered offline even if its socket lingers. */
+export const DEVICE_OFFLINE_AFTER_SECONDS = 120;
+
+export interface DeviceClientToServerEvents {
+  heartbeat: (payload: DeviceHeartbeat, ack?: (result: { ok: boolean; status?: DeviceStatus; error?: string }) => void) => void;
+}
+
+export interface DeviceServerToClientEvents {
+  registered: (payload: { deviceId: string; hotelId: string | null; roomId: string | null; heartbeatIntervalSeconds: number }) => void;
 }

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hle.launcher.container
+import com.hle.launcher.fleet.FleetState
 import com.hle.launcher.network.ServerStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -33,6 +34,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ServerStatus.NotConfigured)
+
+    /** Live state of the management connection kept by the fleet service. */
+    val fleetState: StateFlow<FleetState> = container.fleetConnection.state
+
+    init {
+        // Idempotent; covers the case where the system refused to start the foreground service.
+        container.fleetConnection.start()
+    }
 
     private companion object {
         const val PROBE_INTERVAL_MS = 60_000L

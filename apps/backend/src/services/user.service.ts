@@ -12,10 +12,12 @@ import { accessGuard } from './access-guard.js';
 import { auditService, type AuditService } from './audit.service.js';
 import { passwordService } from './password.service.js';
 import type { RequestContext } from './request-context.js';
+import { ALL_HOTELS, scopeWithin, type HotelScope } from './hotel-scope.js';
 
 export interface Actor {
   ctx: RequestContext & { actorId: string };
   permissions: ReadonlySet<PermissionKey>;
+  hotelScope: HotelScope;
 }
 
 export class UserService {
@@ -27,8 +29,31 @@ export class UserService {
   ) {}
 
   private async hydrate(rows: UserRow[]): Promise<User[]> {
-    const roles = await this.users.rolesForUsers(rows.map((r) => r.id));
-    return rows.map((r) => toUser(r, roles.get(r.id) ?? []));
+    const ids = rows.map((r) => r.id);
+    const [roles, hotels] = await Promise.all([this.users.rolesForUsers(ids), this.users.hotelsForUsers(ids)]);
+    return rows.map((r) => toUser(r, roles.get(r.id) ?? [], hotels.get(r.id) ?? []));
+  }
+
+  private async scopeOf(row: UserRow): Promise<HotelScope> {
+    if (row.all_hotels) return ALL_HOTELS;
+    return { all: false, hotelIds: new Set((await this.users.hotelsForUsers([row.id])).get(row.id) ?? []) };
+  }
+
+  /** Actors limited to some hotels may only manage users confined to those hotels. */
+  private async assertCanManage(actor: Actor, target: UserRow): Promise<void> {
+    if (!scopeWithin(await this.scopeOf(target), actor.hotelScope)) {
+      throw Errors.forbidden('This user has access to hotels outside your scope');
+    }
+  }
+
+  private async resolveHotelScope(actor: Actor, allHotels: boolean, hotelIds: string[]): Promise<HotelScope> {
+    const scope: HotelScope = allHotels ? ALL_HOTELS : { all: false, hotelIds: new Set(hotelIds) };
+    if (!scope.all && scope.hotelIds.size) {
+      const found = (await db('hotels').whereIn('id', [...scope.hotelIds]).select('id')) as { id: string }[];
+      if (found.length !== scope.hotelIds.size) throw Errors.validation([{ path: 'hotelIds', message: 'One or more hotels do not exist' }]);
+    }
+    if (!scopeWithin(scope, actor.hotelScope)) throw Errors.forbidden('You cannot grant access to hotels outside your scope');
+    return scope;
   }
 
   list(filter: UserListFilter, page: { page: number; pageSize: number }, sort: keyof typeof USER_SORT_COLUMNS, order: 'asc' | 'desc'): Promise<Paginated<User>> {
@@ -57,6 +82,7 @@ export class UserService {
     passwordService.assertPolicy(input.password);
     const roles = await this.resolveRoles(input.roleIds);
     await accessGuard.assertCanAssignRoles(actor.permissions, roles);
+    const scope = await this.resolveHotelScope(actor, input.allHotels ?? actor.hotelScope.all, input.hotelIds ?? (actor.hotelScope.all ? [] : [...actor.hotelScope.hotelIds]));
 
     const now = nowIso();
     const row: UserRow = {
@@ -66,6 +92,7 @@ export class UserService {
       password_hash: await passwordService.hash(input.password),
       status: 'active',
       must_change_password: input.mustChangePassword ?? true,
+      all_hotels: scope.all,
       failed_login_attempts: 0,
       locked_until: null,
       last_login_at: null,
@@ -77,11 +104,12 @@ export class UserService {
       const repo = this.users.withTransaction(trx);
       await repo.insert(row);
       await repo.setRoles(row.id, roles.map((r) => r.id));
+      if (!scope.all) await repo.setHotels(row.id, [...scope.hotelIds]);
       await this.audit.record(actor.ctx, {
         action: 'user.create',
         entityType: 'user',
         entityId: row.id,
-        metadata: { email, fullName: row.full_name, roles: roles.map((r) => r.key) },
+        metadata: { email, fullName: row.full_name, roles: roles.map((r) => r.key), allHotels: scope.all, hotelIds: scope.all ? [] : [...scope.hotelIds] },
       }, trx);
     });
     return this.get(row.id);
@@ -90,6 +118,7 @@ export class UserService {
   async update(actor: Actor, id: string, input: UpdateUserRequest): Promise<User> {
     const existing = await this.users.findById(id);
     if (!existing) throw Errors.notFound('User');
+    await this.assertCanManage(actor, existing);
     const isSelf = id === actor.ctx.actorId;
     const patch: Partial<UserRow> = {};
     const changes: Record<string, { from: unknown; to: unknown }> = {};
@@ -130,9 +159,25 @@ export class UserService {
       }
     }
 
+    let newScope: HotelScope | undefined;
+    if (input.allHotels !== undefined || input.hotelIds !== undefined) {
+      const current = await this.scopeOf(existing);
+      const allHotels = input.allHotels ?? current.all;
+      const hotelIds = input.hotelIds ?? (current.all ? [] : [...current.hotelIds]);
+      const next = await this.resolveHotelScope(actor, allHotels, hotelIds);
+      const same = next.all === current.all && (next.all || (!current.all && next.hotelIds.size === current.hotelIds.size && [...next.hotelIds].every((h) => current.hotelIds.has(h))));
+      if (!same) {
+        if (isSelf) throw Errors.badRequest('You cannot change your own hotel access');
+        newScope = next;
+        patch.all_hotels = next.all;
+        changes.hotels = { from: current.all ? 'all' : [...current.hotelIds], to: next.all ? 'all' : [...next.hotelIds] };
+      }
+    }
+
     if (!Object.keys(changes).length) return this.get(id);
 
     await db.transaction(async (trx) => {
+      if (newScope) await this.users.withTransaction(trx).setHotels(id, newScope.all ? [] : [...newScope.hotelIds]);
       const losingAccess = patch.status === 'disabled' || newRoleIds !== undefined;
       const repo = this.users.withTransaction(trx);
       if (newRoleIds !== undefined) await repo.setRoles(id, newRoleIds);
@@ -150,6 +195,7 @@ export class UserService {
     const existing = await this.users.findById(id);
     if (!existing) throw Errors.notFound('User');
     if (id === actor.ctx.actorId) throw Errors.badRequest('You cannot delete your own account');
+    await this.assertCanManage(actor, existing);
     const roles = await this.roles.findByIds(((await this.users.rolesForUsers([id])).get(id) ?? []).map((r) => r.id));
     await accessGuard.assertCanAssignRoles(actor.permissions, roles);
     await db.transaction(async (trx) => {
@@ -163,6 +209,7 @@ export class UserService {
   async resetPassword(actor: Actor, id: string, newPassword: string, mustChange = true): Promise<void> {
     const existing = await this.users.findById(id);
     if (!existing) throw Errors.notFound('User');
+    await this.assertCanManage(actor, existing);
     const roles = await this.roles.findByIds(((await this.users.rolesForUsers([id])).get(id) ?? []).map((r) => r.id));
     await accessGuard.assertCanAssignRoles(actor.permissions, roles);
     passwordService.assertPolicy(newPassword);
@@ -186,13 +233,16 @@ export class UserService {
   async unlock(actor: Actor, id: string): Promise<User> {
     const existing = await this.users.findById(id);
     if (!existing) throw Errors.notFound('User');
+    await this.assertCanManage(actor, existing);
     await this.users.update(id, { failed_login_attempts: 0, locked_until: null, updated_at: nowIso() });
     await this.audit.record(actor.ctx, { action: 'user.unlock', entityType: 'user', entityId: id });
     return this.get(id);
   }
 
   async revokeAllSessions(actor: Actor, id: string): Promise<number> {
-    if (!(await this.users.findById(id))) throw Errors.notFound('User');
+    const existing = await this.users.findById(id);
+    if (!existing) throw Errors.notFound('User');
+    await this.assertCanManage(actor, existing);
     const count = await this.tokens.revokeAllForUser(id, 'revoked_by_admin');
     eventBus.emit('session.revoked', { userId: id, reason: 'revoked_by_admin' });
     await this.audit.record(actor.ctx, { action: 'user.sessions_revoke', entityType: 'user', entityId: id, metadata: { revokedTokens: count } });

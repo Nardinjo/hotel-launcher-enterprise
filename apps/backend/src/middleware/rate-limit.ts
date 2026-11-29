@@ -12,3 +12,7 @@ export const apiLimiter = rateLimit({ windowMs: 60_000, limit: 600, standardHead
 export const loginLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, handler, skip });
 
 export const refreshLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false, handler, skip });
+
+/** Enrolment attempts per IP: makes guessing enrolment codes impractical. */
+/** TVs in a hotel usually enroll from one NAT address, so this is generous; codes are 50 bits so guessing is not practical. */
+export const deviceRegistrationLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 300, standardHeaders: 'draft-8', legacyHeaders: false, handler, skip });

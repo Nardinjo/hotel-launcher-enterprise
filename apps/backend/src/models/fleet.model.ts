@@ -1,0 +1,192 @@
+import type { Alert, AlertSeverity, AlertStatus, Device, DeviceMetrics, DeviceStatus, EnrollmentToken, Hotel, HotelStatus, Room, RoomStatus } from '@hle/shared';
+import { parseJson, toIso, toIsoRequired } from '../utils/time.js';
+
+type Ts = string | Date;
+
+export interface HotelRow {
+  id: string;
+  code: string;
+  name: string;
+  timezone: string;
+  address_line: string;
+  city: string;
+  country: string | null;
+  phone: string;
+  email: string;
+  default_language: string;
+  status: HotelStatus;
+  notes: string;
+  created_at: Ts;
+  updated_at: Ts;
+}
+
+export interface HotelCounts {
+  roomCount: number;
+  deviceCount: number;
+  onlineCount: number;
+}
+
+export function toHotel(row: HotelRow, counts: HotelCounts): Hotel {
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    timezone: row.timezone,
+    addressLine: row.address_line,
+    city: row.city,
+    country: row.country,
+    phone: row.phone,
+    email: row.email,
+    defaultLanguage: row.default_language,
+    status: row.status,
+    notes: row.notes,
+    ...counts,
+    createdAt: toIsoRequired(row.created_at),
+    updatedAt: toIsoRequired(row.updated_at),
+  };
+}
+
+export interface RoomRow {
+  id: string;
+  hotel_id: string;
+  number: string;
+  floor: string;
+  room_type: string;
+  status: RoomStatus;
+  occupied: boolean | number;
+  notes: string;
+  created_at: Ts;
+  updated_at: Ts;
+}
+
+export function toRoom(row: RoomRow, deviceCount: number): Room {
+  return {
+    id: row.id,
+    hotelId: row.hotel_id,
+    number: row.number,
+    floor: row.floor,
+    roomType: row.room_type,
+    status: row.status,
+    occupied: Boolean(row.occupied),
+    notes: row.notes,
+    deviceCount,
+    createdAt: toIsoRequired(row.created_at),
+    updatedAt: toIsoRequired(row.updated_at),
+  };
+}
+
+export interface EnrollmentTokenRow {
+  id: string;
+  hotel_id: string;
+  token_hash: string;
+  label: string;
+  max_uses: number;
+  use_count: number;
+  expires_at: Ts;
+  revoked_at: Ts | null;
+  created_by: string | null;
+  created_at: Ts;
+}
+
+export function toEnrollmentToken(row: EnrollmentTokenRow): EnrollmentToken {
+  return {
+    id: row.id,
+    hotelId: row.hotel_id,
+    label: row.label,
+    maxUses: row.max_uses,
+    useCount: row.use_count,
+    expiresAt: toIsoRequired(row.expires_at),
+    revokedAt: toIso(row.revoked_at),
+    createdAt: toIsoRequired(row.created_at),
+  };
+}
+
+export interface DeviceRow {
+  id: string;
+  hotel_id: string | null;
+  room_id: string | null;
+  name: string;
+  hardware_id: string;
+  secret_hash: string;
+  serial: string;
+  mac_address: string;
+  manufacturer: string;
+  model: string;
+  android_version: string;
+  sdk_int: number;
+  launcher_version: string;
+  ip_address: string;
+  status: DeviceStatus;
+  metrics: unknown;
+  last_seen_at: Ts | null;
+  registered_at: Ts;
+  updated_at: Ts;
+}
+
+/** A device row joined with its hotel and room names. */
+export interface DeviceListRow extends DeviceRow {
+  hotel_name: string | null;
+  room_number: string | null;
+}
+
+export function toDevice(row: DeviceListRow): Device {
+  return {
+    id: row.id,
+    hotelId: row.hotel_id,
+    hotelName: row.hotel_name,
+    roomId: row.room_id,
+    roomNumber: row.room_number,
+    name: row.name,
+    hardwareId: row.hardware_id,
+    serial: row.serial,
+    macAddress: row.mac_address,
+    manufacturer: row.manufacturer,
+    model: row.model,
+    androidVersion: row.android_version,
+    sdkInt: Number(row.sdk_int),
+    launcherVersion: row.launcher_version,
+    ipAddress: row.ip_address,
+    status: row.status,
+    metrics: parseJson<DeviceMetrics>(row.metrics),
+    lastSeenAt: toIso(row.last_seen_at),
+    registeredAt: toIsoRequired(row.registered_at),
+  };
+}
+
+export interface AlertRow {
+  id: string;
+  hotel_id: string | null;
+  device_id: string | null;
+  type: string;
+  severity: AlertSeverity;
+  message: string;
+  status: AlertStatus;
+  details: unknown;
+  raised_at: Ts;
+  acknowledged_at: Ts | null;
+  acknowledged_by: string | null;
+  resolved_at: Ts | null;
+}
+
+export interface AlertListRow extends AlertRow {
+  hotel_name: string | null;
+  device_name: string | null;
+}
+
+export function toAlert(row: AlertListRow): Alert {
+  return {
+    id: row.id,
+    hotelId: row.hotel_id,
+    hotelName: row.hotel_name,
+    deviceId: row.device_id,
+    deviceName: row.device_name,
+    type: row.type,
+    severity: row.severity,
+    message: row.message,
+    status: row.status,
+    details: parseJson<Record<string, unknown>>(row.details),
+    raisedAt: toIsoRequired(row.raised_at),
+    acknowledgedAt: toIso(row.acknowledged_at),
+    resolvedAt: toIso(row.resolved_at),
+  };
+}

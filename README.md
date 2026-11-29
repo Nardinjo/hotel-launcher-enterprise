@@ -47,7 +47,21 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Pass `-Phle.serverUrl=https://tv.hotel.example` to bake a default server address into the build.
 On the TV, choose **Server settings** on the home screen to enter or change it; the launcher tests
-the address against `/api/v1/health` before saving.
+the address against `/api/v1/health` before saving. Then choose **Enroll this TV** and type an
+enrollment code created in the web admin (Hotels → hotel → Enrollment codes). The TV keeps a
+Socket.IO connection to the server and sends a heartbeat with health metrics every 30 seconds.
+
+### Simulated TVs
+
+To see the fleet pages and dashboard with live data without real TVs, create an enrollment code in
+the web admin and run:
+
+```bash
+npm run simulate-tvs -w @hle/backend -- --code ABCDE-FGHJK --count 25
+```
+
+The simulator enrolls virtual TVs through the real API and sends heartbeats over the device socket.
+`--hot 1` makes one TV run hot (temperature alerts) and `--flaky 1` makes one drop off periodically.
 
 ## Tests
 
@@ -66,8 +80,9 @@ Android unit tests, lint and debug APK build.
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Authentication, JWT, refresh tokens, roles, permissions, audit log | Done |
-| 2 | Dashboard | Next |
-| 3–20 | Hotels, rooms, fleet, commands, branding, IPTV, apps, OTA, monitoring, remote assistance, media, messaging, analytics, administration, security hardening, performance, testing, deployment | Planned |
+| 2 | Dashboard with live fleet status, plus the data behind it: hotels, rooms, TV enrollment, heartbeats and health alerts (parts of phases 3, 4, 5 and 11) | Done |
+| 3 | Hotels: branding defaults, guest languages, import | Next |
+| 4–20 | Rooms, fleet, commands, branding, IPTV, apps, OTA, monitoring, remote assistance, media, messaging, analytics, administration, security hardening, performance, testing, deployment | Planned |
 
 ## Documentation
 

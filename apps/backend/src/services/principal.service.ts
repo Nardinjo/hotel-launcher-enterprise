@@ -4,11 +4,13 @@ import { RefreshTokenRepository } from '../repositories/refresh-token.repository
 import { UserRepository } from '../repositories/user.repository.js';
 import { eventBus } from '../realtime/event-bus.js';
 import { Errors } from '../utils/errors.js';
+import { ALL_HOTELS, type HotelScope } from './hotel-scope.js';
 
 export interface Principal {
   user: UserRow;
   permissions: Set<PermissionKey>;
   sessionId: string;
+  hotelScope: HotelScope;
 }
 
 interface CacheEntry {
@@ -52,7 +54,10 @@ export class PrincipalService {
     if (!live.some((t) => t.family_id === sessionId)) throw Errors.unauthorized('Session has ended', 'SESSION_REVOKED');
 
     const permissions = new Set((await this.users.permissionsForUser(userId)) as PermissionKey[]);
-    const principal: Principal = { user, permissions, sessionId };
+    const hotelScope: HotelScope = user.all_hotels
+      ? ALL_HOTELS
+      : { all: false, hotelIds: new Set((await this.users.hotelsForUsers([userId])).get(userId) ?? []) };
+    const principal: Principal = { user, permissions, sessionId, hotelScope };
     this.cache.set(key, { principal, expiresAt: Date.now() + PrincipalService.CACHE_TTL_MS });
     if (this.cache.size > 10_000) this.cache.delete(this.cache.keys().next().value!);
     return principal;

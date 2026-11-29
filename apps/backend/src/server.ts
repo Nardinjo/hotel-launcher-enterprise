@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { prepareDatabase } from './database/bootstrap.js';
 import { db } from './database/knex.js';
+import { startFleetJobs } from './jobs/fleet.job.js';
 import { startMaintenanceJobs } from './jobs/maintenance.job.js';
 import { createSocketServer } from './socket/index.js';
 
@@ -12,7 +13,12 @@ async function main(): Promise<void> {
   const app = createApp();
   const httpServer = createServer(app);
   const sockets = createSocketServer(httpServer);
-  const stopJobs = startMaintenanceJobs();
+  const stopMaintenance = startMaintenanceJobs();
+  const stopFleet = startFleetJobs();
+  const stopJobs = () => {
+    stopMaintenance();
+    stopFleet();
+  };
 
   httpServer.listen(env.PORT, () => logger.info({ port: env.PORT, env: env.NODE_ENV, db: env.DB_CLIENT }, 'Hotel Launcher Enterprise API listening'));
 

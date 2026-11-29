@@ -1,6 +1,16 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Namespace, type Socket } from 'socket.io';
-import { SOCKET_NAMESPACES, type AdminClientToServerEvents, type AdminServerToClientEvents } from '@hle/shared';
+import {
+  DEVICE_HEARTBEAT_INTERVAL_SECONDS,
+  SOCKET_NAMESPACES,
+  type AdminClientToServerEvents,
+  type AdminServerToClientEvents,
+  type DeviceClientToServerEvents,
+  type DeviceServerToClientEvents,
+} from '@hle/shared';
+import { z } from 'zod';
+import { realtimeStats } from '../realtime/stats.js';
+import { deviceService } from '../services/device.service.js';
 import { corsOrigins } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { eventBus } from '../realtime/event-bus.js';
@@ -18,6 +28,9 @@ type AdminNamespace = Namespace<AdminClientToServerEvents, AdminServerToClientEv
 type AdminSocket = Socket<AdminClientToServerEvents, AdminServerToClientEvents, Record<string, never>, AdminSocketData>;
 
 const AUDIT_ROOM = 'audit';
+const FLEET_ALL_ROOM = 'fleet:all';
+const fleetHotelRoom = (id: string) => `fleet:hotel:${id}`;
+const deviceRoom = (id: string) => `device:${id}`;
 const userRoom = (id: string) => `user:${id}`;
 const sessionRoom = (id: string) => `session:${id}`;
 
@@ -39,7 +52,19 @@ function setupAdminNamespace(nsp: AdminNamespace): () => void {
   });
 
   nsp.on('connection', (socket: AdminSocket) => {
+    realtimeStats.adminClients++;
+    socket.on('disconnect', () => {
+      realtimeStats.adminClients--;
+    });
     void socket.join([userRoom(socket.data.userId), sessionRoom(socket.data.sessionId)]);
+
+    socket.on('subscribe:fleet', (ack) => {
+      if (typeof ack !== 'function') return;
+      const { permissions, hotelScope } = socket.data.principal;
+      if (!permissions.has('dashboard.read') && !permissions.has('devices.read')) return ack({ ok: false, error: 'Missing permission: devices.read' });
+      void socket.join(hotelScope.all ? [FLEET_ALL_ROOM] : [...hotelScope.hotelIds].map(fleetHotelRoom));
+      ack({ ok: true });
+    });
 
     socket.on('subscribe:audit', (ack) => {
       if (typeof ack !== 'function') return;
@@ -52,6 +77,15 @@ function setupAdminNamespace(nsp: AdminNamespace): () => void {
   const offAudit = eventBus.on('audit.created', (entry) => {
     nsp.to(AUDIT_ROOM).emit('audit:created', entry);
   });
+
+  /** Fleet events go to all-hotel subscribers and to subscribers of the device's hotel. */
+  const fleetTargets = (hotelId: string | null) => (hotelId ? nsp.to(FLEET_ALL_ROOM).to(fleetHotelRoom(hotelId)) : nsp.to(FLEET_ALL_ROOM));
+  const offFleet = [
+    eventBus.on('device.online', (p) => fleetTargets(p.hotelId).emit('deviceOnline', p)),
+    eventBus.on('device.offline', (p) => fleetTargets(p.hotelId).emit('deviceOffline', p)),
+    eventBus.on('device.updated', (d) => fleetTargets(d.hotelId).emit('deviceUpdate', d)),
+    eventBus.on('alert.changed', (a) => fleetTargets(a.hotelId).emit('alerts', a)),
+  ];
 
   const offRevoked = eventBus.on('session.revoked', ({ userId, familyId, reason }) => {
     const room = familyId ? sessionRoom(familyId) : userRoom(userId);
@@ -66,6 +100,11 @@ function setupAdminNamespace(nsp: AdminNamespace): () => void {
           const principal = await principalService.resolve(userId, socket.data.sessionId);
           socket.data.principal = principal;
           if (!principal.permissions.has('audit.read')) socket.leave(AUDIT_ROOM);
+          // Hotel scope may have changed: drop fleet rooms; the client re-subscribes on reconnect.
+          for (const room of socket.rooms) if (room.startsWith('fleet:')) socket.leave(room);
+          if (principal.permissions.has('dashboard.read') || principal.permissions.has('devices.read')) {
+            socket.join(principal.hotelScope.all ? [FLEET_ALL_ROOM] : [...principal.hotelScope.hotelIds].map(fleetHotelRoom));
+          }
         } catch {
           socket.disconnect(true);
         }
@@ -77,7 +116,95 @@ function setupAdminNamespace(nsp: AdminNamespace): () => void {
     offAudit();
     offRevoked();
     offAccess();
+    offFleet.forEach((off) => off());
   };
+}
+
+interface DeviceSocketData {
+  deviceId: string;
+}
+
+type DeviceNamespace = Namespace<DeviceClientToServerEvents, DeviceServerToClientEvents, Record<string, never>, DeviceSocketData>;
+
+const heartbeatSchema = z.object({
+  launcherVersion: z.string().max(32).optional(),
+  ipAddress: z.string().max(64).optional(),
+  metrics: z
+    .object({
+      cpuPercent: z.number().min(0).max(100).optional(),
+      memoryUsedMb: z.number().min(0).optional(),
+      memoryTotalMb: z.number().min(0).optional(),
+      storageUsedMb: z.number().min(0).optional(),
+      storageTotalMb: z.number().min(0).optional(),
+      temperatureC: z.number().min(-50).max(200).optional(),
+      uptimeSeconds: z.number().min(0).optional(),
+      wifiRssi: z.number().min(-150).max(0).optional(),
+      networkType: z.enum(['ethernet', 'wifi', 'other']).optional(),
+      foregroundApp: z.string().max(255).optional(),
+    })
+    .strip(),
+});
+
+/** TVs authenticate with the id and secret issued at enrolment and report heartbeats. */
+function setupDeviceNamespace(nsp: DeviceNamespace): () => void {
+  nsp.use(async (socket, next) => {
+    const { deviceId, secret } = (socket.handshake.auth ?? {}) as { deviceId?: unknown; secret?: unknown };
+    let device: Awaited<ReturnType<typeof deviceService.authenticate>> = null;
+    try {
+      device = typeof deviceId === 'string' && typeof secret === 'string' ? await deviceService.authenticate(deviceId, secret) : null;
+    } catch (err) {
+      // A server fault must not look like a revoked TV, or TVs would drop their credentials.
+      logger.error({ err }, 'Device authentication error');
+      const error = new Error('Server error, try again') as Error & { data?: unknown };
+      error.data = { code: 'SERVER_ERROR' };
+      return next(error);
+    }
+    if (!device) {
+      const error = new Error('Device authentication failed') as Error & { data?: unknown };
+      error.data = { code: 'DEVICE_UNAUTHORIZED' };
+      return next(error);
+    }
+    socket.data = { deviceId: device.id };
+    next();
+  });
+
+  nsp.on('connection', (socket) => {
+    const { deviceId } = socket.data;
+    realtimeStats.deviceConnected(deviceId);
+    void socket.join(deviceRoom(deviceId));
+    const ip = socket.handshake.address ?? null;
+
+    void deviceService
+      .get({ all: true }, deviceId)
+      .then((d) => socket.emit('registered', { deviceId, hotelId: d.hotelId, roomId: d.roomId, heartbeatIntervalSeconds: DEVICE_HEARTBEAT_INTERVAL_SECONDS }))
+      .catch(() => socket.disconnect(true));
+
+    socket.on('heartbeat', (payload, ack) => {
+      const parsed = heartbeatSchema.safeParse(payload);
+      if (!parsed.success) {
+        ack?.({ ok: false, error: 'Invalid heartbeat payload' });
+        return;
+      }
+      deviceService
+        .heartbeat(deviceId, parsed.data, ip)
+        .then((status) => ack?.({ ok: true, status }))
+        .catch((err: unknown) => {
+          logger.warn({ err, deviceId }, 'Heartbeat failed');
+          ack?.({ ok: false, error: 'Heartbeat failed' });
+        });
+    });
+
+    socket.on('disconnect', () => {
+      if (realtimeStats.deviceDisconnected(deviceId) === 0) {
+        deviceService.markOffline(deviceId).catch((err: unknown) => logger.error({ err, deviceId }, 'Failed to mark device offline'));
+      }
+    });
+  });
+
+  const offRevoked = eventBus.on('device.revoked', ({ deviceId }) => {
+    nsp.in(deviceRoom(deviceId)).disconnectSockets(true);
+  });
+  return offRevoked;
 }
 
 export function createSocketServer(httpServer: HttpServer): { io: Server; close: () => Promise<void> } {
@@ -89,11 +216,13 @@ export function createSocketServer(httpServer: HttpServer): { io: Server; close:
     pingTimeout: 20_000,
     maxHttpBufferSize: 1e6,
   });
-  const detach = setupAdminNamespace(io.of(SOCKET_NAMESPACES.admin) as AdminNamespace);
+  const detachAdmin = setupAdminNamespace(io.of(SOCKET_NAMESPACES.admin) as AdminNamespace);
+  const detachDevice = setupDeviceNamespace(io.of(SOCKET_NAMESPACES.device) as DeviceNamespace);
   return {
     io,
     close: async () => {
-      detach();
+      detachAdmin();
+      detachDevice();
       await io.close();
     },
   };

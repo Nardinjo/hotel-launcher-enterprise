@@ -1,0 +1,24 @@
+package com.hle.launcher.fleet
+
+import kotlinx.serialization.Serializable
+
+/** Wire format of the `heartbeat` event on the server's /device namespace. */
+@Serializable
+data class HeartbeatPayload(
+    val launcherVersion: String,
+    val ipAddress: String? = null,
+    val metrics: HeartbeatMetrics,
+)
+
+@Serializable
+data class HeartbeatMetrics(
+    val cpuPercent: Double? = null,
+    val memoryUsedMb: Long? = null,
+    val memoryTotalMb: Long? = null,
+    val storageUsedMb: Long? = null,
+    val storageTotalMb: Long? = null,
+    val temperatureC: Double? = null,
+    val uptimeSeconds: Long? = null,
+    val wifiRssi: Int? = null,
+    val networkType: String? = null,
+)

@@ -22,8 +22,8 @@ export const useUserList = (p: UserListParams) =>
 export const useRoles = (enabled = true) => useQuery({ queryKey: queryKeys.roles, queryFn: rolesApi.list, enabled });
 export const usePermissionCatalog = () => useQuery({ queryKey: queryKeys.permissions, queryFn: rolesApi.permissions, staleTime: Infinity });
 
-export const useAuditList = (p: AuditListParams) =>
-  useQuery({ queryKey: queryKeys.auditList(p), queryFn: () => auditApi.list(p), placeholderData: keepPreviousData });
+export const useAuditList = (p: AuditListParams, enabled = true) =>
+  useQuery({ queryKey: queryKeys.auditList(p), queryFn: () => auditApi.list(p), placeholderData: keepPreviousData, enabled });
 export const useAuditActions = () => useQuery({ queryKey: queryKeys.auditActions, queryFn: auditApi.actions, staleTime: 60_000 });
 
 export const useSessions = () => useQuery({ queryKey: queryKeys.sessions, queryFn: authApi.sessions });

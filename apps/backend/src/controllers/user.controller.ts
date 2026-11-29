@@ -21,6 +21,8 @@ const createSchema = z.object({
   password: z.string().min(1).max(256),
   roleIds: z.array(z.uuid()).max(50).default([]),
   mustChangePassword: z.boolean().optional(),
+  allHotels: z.boolean().optional(),
+  hotelIds: z.array(z.uuid()).max(1000).optional(),
 });
 
 const updateSchema = z
@@ -29,6 +31,8 @@ const updateSchema = z
     fullName: z.string().trim().min(1).max(120).optional(),
     status: z.enum(['active', 'disabled']).optional(),
     roleIds: z.array(z.uuid()).max(50).optional(),
+    allHotels: z.boolean().optional(),
+    hotelIds: z.array(z.uuid()).max(1000).optional(),
   })
   .strict();
 
@@ -39,7 +43,7 @@ const resetPasswordSchema = z.object({
 
 export function actorOf(req: Request): Actor {
   const auth = requireAuthenticated(req);
-  return { ctx: { ...req.ctx, actorId: auth.user.id }, permissions: auth.permissions };
+  return { ctx: { ...req.ctx, actorId: auth.user.id }, permissions: auth.permissions, hotelScope: auth.hotelScope };
 }
 
 export const userController = {

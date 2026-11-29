@@ -2,6 +2,7 @@ package com.hle.launcher.launcher
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -12,6 +13,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.hle.launcher.R
 import com.hle.launcher.databinding.ActivityLauncherBinding
 import com.hle.launcher.device.DeviceInfo
+import com.hle.launcher.enrollment.EnrollmentActivity
+import com.hle.launcher.fleet.FleetService
+import com.hle.launcher.fleet.FleetState
 import com.hle.launcher.network.ServerStatus
 import com.hle.launcher.settings.ServerSettingsActivity
 import kotlinx.coroutines.launch
@@ -31,6 +35,9 @@ class LauncherActivity : AppCompatActivity() {
         binding.settingsButton.setOnClickListener {
             startActivity(Intent(this, ServerSettingsActivity::class.java))
         }
+        binding.enrollButton.setOnClickListener {
+            startActivity(Intent(this, EnrollmentActivity::class.java))
+        }
         binding.settingsButton.requestFocus()
 
         // HOME activity: Back must never leave the launcher.
@@ -40,9 +47,31 @@ class LauncherActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.serverStatus.collect(::render)
+                launch { viewModel.serverStatus.collect(::render) }
+                launch { viewModel.fleetState.collect(::renderFleet) }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Foreground start is always allowed; this also revives the service if the system stopped it.
+        FleetService.start(this)
+    }
+
+    private fun renderFleet(state: FleetState) {
+        binding.fleetText.text = when (state) {
+            is FleetState.NotEnrolled -> getString(if (state.revoked) R.string.fleet_revoked else R.string.fleet_not_enrolled)
+            is FleetState.Connecting -> getString(R.string.fleet_connecting, state.hotelName)
+            is FleetState.Connected ->
+                if (state.status != null) getString(R.string.fleet_connected_status, state.hotelName, state.status)
+                else getString(R.string.fleet_connected, state.hotelName)
+            is FleetState.Disconnected -> getString(R.string.fleet_disconnected, state.hotelName, state.reason)
+        }
+        val needsEnrollment = state is FleetState.NotEnrolled
+        val wasVisible = binding.enrollButton.visibility == View.VISIBLE
+        binding.enrollButton.visibility = if (needsEnrollment) View.VISIBLE else View.GONE
+        if (needsEnrollment && !wasVisible) binding.enrollButton.requestFocus()
     }
 
     private fun render(status: ServerStatus) {
