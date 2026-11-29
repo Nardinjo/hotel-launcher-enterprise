@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate, requirePasswordCurrent } from '../middleware/auth.js';
+import { authenticateUserOrApiKey, requirePasswordCurrent } from '../middleware/auth.js';
 import { auditRouter } from './audit.routes.js';
 import { authRouter } from './auth.routes.js';
 import { healthRouter } from './health.routes.js';
@@ -12,6 +12,10 @@ import { assistRouter } from './assist.routes.js';
 import { mediaRouter } from './media.routes.js';
 import { messageRouter } from './message.routes.js';
 import { analyticsRouter } from './analytics.routes.js';
+import { settingsRouter, systemRouter } from './settings.routes.js';
+import { apiKeyRouter } from './api-key.routes.js';
+import { backupRouter } from './backup.routes.js';
+import { settingsController } from '../controllers/settings.controller.js';
 import { analyticsController } from '../controllers/analytics.controller.js';
 import { messageController } from '../controllers/message.controller.js';
 import { otaController } from '../controllers/ota.controller.js';
@@ -28,6 +32,8 @@ export const apiRouter = Router();
 
 apiRouter.use('/health', healthRouter);
 apiRouter.use('/auth', authRouter);
+// The platform name and password rules, for the sign-in page.
+apiRouter.get('/settings/public', settingsController.publicSettings);
 // TVs enrol themselves with a code; they have no user session.
 apiRouter.post('/devices/register', deviceRegistrationLimiter, deviceController.register);
 // Endpoints for enrolled TVs, authenticated with their device credentials.
@@ -42,7 +48,7 @@ apiRouter.post('/device/messages/:id/read', authenticateDevice, messageControlle
 apiRouter.post('/device/usage', authenticateDevice, analyticsController.deviceUpload);
 
 const protectedRouter = Router();
-protectedRouter.use(authenticate, requirePasswordCurrent);
+protectedRouter.use(authenticateUserOrApiKey, requirePasswordCurrent);
 protectedRouter.use('/users', userRouter);
 protectedRouter.use('/roles', roleRouter);
 protectedRouter.use('/permissions', permissionRouter);
@@ -61,5 +67,9 @@ protectedRouter.use('/assist', assistRouter);
 protectedRouter.use('/media', mediaRouter);
 protectedRouter.use('/messages', messageRouter);
 protectedRouter.use('/analytics', analyticsRouter);
+protectedRouter.use('/settings', settingsRouter);
+protectedRouter.use('/system', systemRouter);
+protectedRouter.use('/api-keys', apiKeyRouter);
+protectedRouter.use('/backups', backupRouter);
 
 apiRouter.use(protectedRouter);

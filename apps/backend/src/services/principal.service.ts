@@ -11,6 +11,8 @@ export interface Principal {
   permissions: Set<PermissionKey>;
   sessionId: string;
   hotelScope: HotelScope;
+  /** Set when an API key, not a signed-in session, authenticated the request. */
+  apiKeyId?: string;
 }
 
 interface CacheEntry {
@@ -38,6 +40,17 @@ export class PrincipalService {
 
   invalidateUser(userId: string): void {
     for (const key of this.cache.keys()) if (key.startsWith(`${userId}:`)) this.cache.delete(key);
+  }
+
+  /** The user's live access, without a session check; API keys act through it. */
+  async forUser(userId: string): Promise<Omit<Principal, 'sessionId'> | null> {
+    const user = await this.users.findById(userId);
+    if (!user || effectiveStatus(user) !== 'active') return null;
+    const permissions = new Set((await this.users.permissionsForUser(userId)) as PermissionKey[]);
+    const hotelScope: HotelScope = user.all_hotels
+      ? ALL_HOTELS
+      : { all: false, hotelIds: new Set((await this.users.hotelsForUsers([userId])).get(userId) ?? []) };
+    return { user, permissions, hotelScope };
   }
 
   async resolve(userId: string, sessionId: string): Promise<Principal> {

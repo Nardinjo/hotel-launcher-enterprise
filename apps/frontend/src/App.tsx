@@ -6,6 +6,10 @@ import { AppLayout } from './layouts/AppLayout';
 import { AccountPage } from './pages/account/AccountPage';
 import { AlertsPage } from './pages/alerts/AlertsPage';
 import { AuditLogPage } from './pages/audit/AuditLogPage';
+import { ApiKeysPage } from './pages/admin/ApiKeysPage';
+import { BackupsPage } from './pages/admin/BackupsPage';
+import { SettingsPage } from './pages/admin/SettingsPage';
+import { SystemPage } from './pages/admin/SystemPage';
 import { BrandingPage } from './pages/branding/BrandingPage';
 import { ThemeEditorPage } from './pages/branding/ThemeEditorPage';
 import { AppPage } from './pages/apps/AppPage';
@@ -94,6 +98,10 @@ export function App() {
           <Route path="/admin/users" element={<RequirePermission permissions={['users.read']}><UsersPage /></RequirePermission>} />
           <Route path="/admin/roles" element={<RequirePermission permissions={['roles.read']}><RolesPage /></RequirePermission>} />
           <Route path="/admin/audit" element={<RequirePermission permissions={['audit.read']}><AuditLogPage /></RequirePermission>} />
+          <Route path="/admin/system" element={<RequirePermission permissions={['settings.read']}><SystemPage /></RequirePermission>} />
+          <Route path="/admin/settings" element={<RequirePermission permissions={['settings.read']}><SettingsPage /></RequirePermission>} />
+          <Route path="/admin/api-keys" element={<RequirePermission permissions={['apikeys.manage']}><ApiKeysPage /></RequirePermission>} />
+          <Route path="/admin/backups" element={<RequirePermission permissions={['backups.manage']}><BackupsPage /></RequirePermission>} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

@@ -2,7 +2,6 @@ import {
   ANALYTICS_RANGE_MAX_DAYS,
   ANALYTICS_TOP_LIMIT,
   USAGE_MAX_AGE_DAYS,
-  USAGE_RETENTION_DAYS,
   addDays,
   dateRange,
   daysBetween,
@@ -24,6 +23,7 @@ import { HotelRepository } from '../repositories/hotel.repository.js';
 import { Errors } from '../utils/errors.js';
 import { localDate, nowIso, toIsoRequired, zonedStartOfDay } from '../utils/time.js';
 import { assertHotelAccess, type HotelScope } from './hotel-scope.js';
+import { settingsService } from './settings.service.js';
 
 const DAY_MS = 86_400_000;
 /** TV clocks may run a little ahead of the server's. */
@@ -251,8 +251,9 @@ export class AnalyticsService {
   }
 
   /** Drops usage past its retention; run by the hourly maintenance job. */
-  purge(now = new Date()): Promise<number> {
-    return this.repo.purge(new Date(now.getTime() - USAGE_RETENTION_DAYS * DAY_MS).toISOString());
+  async purge(now = new Date()): Promise<number> {
+    const days = (await settingsService.current()).usageRetentionDays;
+    return this.repo.purge(new Date(now.getTime() - days * DAY_MS).toISOString());
   }
 }
 

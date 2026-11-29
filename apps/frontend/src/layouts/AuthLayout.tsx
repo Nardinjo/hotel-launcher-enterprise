@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { Box, Card, CardContent, Stack, Typography } from '@mui/material';
 import TvOutlined from '@mui/icons-material/TvOutlined';
+import { usePublicSettings } from '../hooks/adminQueries';
 
 export function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+  const settings = usePublicSettings();
   return (
     <Box
       sx={(t) => ({
@@ -23,13 +25,18 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
               <TvOutlined />
             </Box>
             <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>Hotel Launcher Enterprise</Typography>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>{settings.data?.platformName ?? 'Hotel Launcher'}</Typography>
               <Typography variant="caption" color="text.secondary">TV management platform</Typography>
             </Box>
           </Stack>
           <Typography variant="h5" component="h1">{title}</Typography>
           {subtitle && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 3 }}>{subtitle}</Typography>}
           {children}
+          {(settings.data?.supportEmail || settings.data?.supportPhone) && (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 3 }}>
+              Need help? Contact {[settings.data.supportEmail, settings.data.supportPhone].filter(Boolean).join(' · ')}
+            </Typography>
+          )}
         </CardContent>
       </Card>
     </Box>

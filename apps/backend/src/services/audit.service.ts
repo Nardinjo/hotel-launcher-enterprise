@@ -39,7 +39,8 @@ export class AuditService {
       ip_address: ctx.ipAddress,
       user_agent: ctx.userAgent?.slice(0, 512) ?? null,
       request_id: ctx.requestId,
-      metadata: input.metadata ?? null,
+      // Work done through an API key names the key, so it can be told apart from the user's own.
+      metadata: ctx.apiKey ? { ...(input.metadata ?? {}), apiKey: ctx.apiKey } : (input.metadata ?? null),
     };
     const repo = trx ? new AuditLogRepository(trx) : this.repo;
     await repo.insert(row);

@@ -145,9 +145,10 @@ export const PASSWORD_POLICY = {
   description: 'At least 12 characters, with an uppercase letter, a lowercase letter and a digit',
 } as const;
 
-export function passwordPolicyErrors(password: string): string[] {
+/** `minLength` is the platform's setting (System settings); 12 unless an administrator changed it. */
+export function passwordPolicyErrors(password: string, minLength: number = PASSWORD_POLICY.minLength): string[] {
   const errors: string[] = [];
-  if (password.length < PASSWORD_POLICY.minLength) errors.push(`Must be at least ${PASSWORD_POLICY.minLength} characters`);
+  if (password.length < minLength) errors.push(`Must be at least ${minLength} characters`);
   if (password.length > PASSWORD_POLICY.maxLength) errors.push(`Must be at most ${PASSWORD_POLICY.maxLength} characters`);
   if (!/[a-z]/.test(password)) errors.push('Must contain a lowercase letter');
   if (!/[A-Z]/.test(password)) errors.push('Must contain an uppercase letter');

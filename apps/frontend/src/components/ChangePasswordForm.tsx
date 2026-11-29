@@ -1,29 +1,32 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { passwordPolicyErrors } from '@hle/shared';
 import { Alert, Button, Stack } from '@mui/material';
-import { PASSWORD_POLICY, passwordPolicyErrors } from '@hle/shared';
 import { authApi } from '../api/auth';
 import { errorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { usePasswordRule } from '../hooks/adminQueries';
 import { PasswordField } from './PasswordField';
 
-const schema = z
+const makeSchema = (minLength: number) => z
   .object({
     currentPassword: z.string().min(1, 'Enter your current password'),
     newPassword: z.string().superRefine((v, ctx) => {
-      const errors = passwordPolicyErrors(v);
+      const errors = passwordPolicyErrors(v, minLength);
       if (errors.length) ctx.addIssue({ code: 'custom', message: errors.join('. ') });
     }),
     confirm: z.string(),
   })
   .refine((v) => v.newPassword === v.confirm, { path: ['confirm'], message: 'Passwords do not match' })
   .refine((v) => v.newPassword !== v.currentPassword, { path: ['newPassword'], message: 'Choose a password different from the current one' });
-type FormValues = z.infer<typeof schema>;
+type FormValues = z.infer<ReturnType<typeof makeSchema>>;
 
 export function ChangePasswordForm({ onDone, submitLabel = 'Change password' }: { onDone?: () => void; submitLabel?: string }) {
   const { setUser } = useAuth();
+  const rule = usePasswordRule();
+  const schema = useMemo(() => makeSchema(rule.minLength), [rule.minLength]);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const { register, handleSubmit, formState, reset } = useForm<FormValues>({
@@ -57,7 +60,7 @@ export function ChangePasswordForm({ onDone, submitLabel = 'Change password' }: 
           fullWidth
           {...register('newPassword')}
           error={!!formState.errors.newPassword}
-          helperText={formState.errors.newPassword?.message ?? PASSWORD_POLICY.description}
+          helperText={formState.errors.newPassword?.message ?? rule.text}
         />
         <PasswordField label="Confirm new password" autoComplete="new-password" fullWidth {...register('confirm')} error={!!formState.errors.confirm} helperText={formState.errors.confirm?.message} />
         <Button type="submit" variant="contained" loading={formState.isSubmitting} sx={{ alignSelf: 'flex-start' }}>

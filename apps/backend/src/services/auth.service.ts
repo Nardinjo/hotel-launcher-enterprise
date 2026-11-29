@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import type { CurrentUser, LoginResponse, PermissionKey, Session } from '@hle/shared';
-import { env } from '../config/env.js';
 import { db } from '../database/knex.js';
 import type { RefreshTokenRow } from '../models/refresh-token.model.js';
 import { toUser, type UserRow } from '../models/user.model.js';
@@ -11,6 +10,7 @@ import { AppError, Errors } from '../utils/errors.js';
 import { nowIso, toIsoRequired } from '../utils/time.js';
 import { auditService, type AuditService } from './audit.service.js';
 import { passwordService } from './password.service.js';
+import { settingsService } from './settings.service.js';
 import type { RequestContext } from './request-context.js';
 import { tokenService } from './token.service.js';
 
@@ -68,8 +68,9 @@ export class AuthService {
     const valid = await passwordService.verify(user.password_hash, password);
     if (!valid) {
       const attempts = user.failed_login_attempts + 1;
-      if (attempts >= env.LOGIN_MAX_FAILED_ATTEMPTS) {
-        const lockedUntil = new Date(Date.now() + env.LOGIN_LOCKOUT_MINUTES * 60_000).toISOString();
+      const rules = await settingsService.current();
+      if (attempts >= rules.maxFailedLogins) {
+        const lockedUntil = new Date(Date.now() + rules.lockoutMinutes * 60_000).toISOString();
         await this.users.update(user.id, { failed_login_attempts: 0, locked_until: lockedUntil, updated_at: nowIso() });
         await this.audit.recordSafe(ctx, {
           action: 'auth.account_locked',
@@ -103,7 +104,7 @@ export class AuthService {
   private async issueSession(userId: string, familyId: string, ctx: RequestContext, previous?: RefreshTokenRow): Promise<IssuedSession> {
     const refresh = tokenService.generateRefreshToken();
     const now = new Date();
-    const refreshTokenExpiresAt = new Date(now.getTime() + env.REFRESH_TOKEN_TTL_DAYS * 86_400_000);
+    const refreshTokenExpiresAt = new Date(now.getTime() + (await settingsService.current()).sessionDays * 86_400_000);
     const row: RefreshTokenRow = {
       id: randomUUID(),
       user_id: userId,
@@ -203,7 +204,7 @@ export class AuthService {
       await this.audit.recordSafe(ctx, { action: 'auth.password_change', outcome: 'failure', entityType: 'user', entityId: user.id, metadata: { reason: 'bad_current_password' } });
       throw Errors.badRequest('Current password is incorrect');
     }
-    passwordService.assertPolicy(newPassword);
+    await passwordService.assertPolicy(newPassword);
     if (await passwordService.verify(user.password_hash, newPassword)) throw Errors.badRequest('New password must differ from the current password');
 
     const hash = await passwordService.hash(newPassword);
