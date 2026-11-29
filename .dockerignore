@@ -1,0 +1,18 @@
+# Only sources and lockfiles go into the build; everything made locally stays out.
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+apps/backend/data
+apps/android-launcher
+test-results
+playwright-report
+**/test-results
+**/playwright-report
+deploy/.env
+deploy/backups
+.git
+.github
+*.log

@@ -1,3 +1,4 @@
+import { appVersion } from '../config/version.js';
 import { jobQueue } from './job-queue.service.js';
 import { realtimeStats } from '../realtime/stats.js';
 import { readdir, stat } from 'node:fs/promises';
@@ -74,7 +75,7 @@ export const systemService = {
       { label: 'Backups', path: backupService.dir() },
     ];
     return {
-      version: process.env.npm_package_version ?? '0.1.0',
+      version: appVersion,
       nodeVersion: process.version,
       platform: `${os.type()} ${os.release()} (${os.arch()})`,
       startedAt: startedAt.toISOString(),

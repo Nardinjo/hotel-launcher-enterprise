@@ -13,6 +13,7 @@ mocked except where a test checks what happens when a part fails.
 | UI | `apps/frontend/tests/ui` | The whole web admin rendered in jsdom against the real API on a throwaway database: sign-in and two-step sign-in, hotels, users and hotel access, every page in the navigation, themes and channel lineups reaching a TV, guest messages, remote commands answered by a connected TV, API keys, settings, backups, the audit log | `npm run test:ui -w @hle/frontend` |
 | End to end | `e2e/` | Playwright in Chromium against the built web admin: live dashboard and TV list over the socket, CSV download, wallpaper upload with WebP copies, dark theme, session refresh and sign-out, the content security policy, and the phone layout | `npm run build && npm run test:e2e` |
 | Stress | `apps/backend/scripts/load-test.ts` | 100 TVs (any number) sending heartbeats, all fetching settings at once and revalidating, while a web admin watches and reads, with pass/fail limits | see below |
+| Deployment | `apps/backend/scripts/smoke-test.ts`, CI job `docker` | The production images and the whole Docker Compose stack (PostgreSQL, API, Caddy on HTTPS, backups, Prometheus): HTTPS and the redirect to it, security headers, the web admin and deep links, a TV enrolling over a secure socket, metrics scraped by Prometheus, an off-server backup restored, and a broken release rolled back by `update.sh` | see below |
 | Android | `apps/android-launcher/app/src/test` | The launcher's plans and parsers (commands, apps, guide, usage, enrolment, HTTP cache) | `./gradlew testDebugUnitTest` |
 
 ## The throwaway API server
@@ -51,3 +52,13 @@ only go up. CI keeps the reports as an artifact.
 `.github/workflows/ci.yml` runs, on every pull request: type checks; backend and web admin tests with
 coverage; the backend suite again on PostgreSQL 16; the Playwright tests (report and traces kept on
 failure); the stress test (results kept); and the Android unit tests, lint and APK build.
+
+## Deployment
+
+The CI job `docker` builds both production images, starts the stack from `deploy/` with a `.env` from
+`init-env.sh` and `SITE_ADDRESS=localhost` (Caddy's own certificate authority, which the test then
+trusts), and runs the smoke test through the front door. It checks that Prometheus scrapes the API,
+takes an off-server backup and restores it, and then asks `update.sh` to move to a release that cannot
+start: the script must roll back by itself and leave the stack healthy. To run the smoke test against
+any deployment, see [deployment](deployment.md#checking-a-deployment). The Android job also builds the
+minified release APK, so R8 rules are checked on every pull request.

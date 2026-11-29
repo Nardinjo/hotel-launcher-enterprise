@@ -1,0 +1,125 @@
+# Hotel Launcher Enterprise, production stack. Run from this folder:
+#   ./init-env.sh tv.yourhotel.com you@yourhotel.com     once: writes .env with fresh secrets
+#   docker compose up -d                                 start (or ./update.sh <version> later)
+#   docker compose --profile monitoring up -d            also start Prometheus on 127.0.0.1:9090
+# See docs/deployment.md.
+name: hle
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hle
+      POSTGRES_DB: hle
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (./init-env.sh does)}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hle -d hle"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    shm_size: 256mb
+    logging: *logging
+
+  api:
+    image: ${HLE_REGISTRY:-ghcr.io/nardinjo/hotel-launcher-enterprise}/api:${HLE_VERSION:-latest}
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DB_CLIENT: postgres
+      DATABASE_URL: postgres://hle:${POSTGRES_PASSWORD}@db:5432/hle
+      # Caddy is the one proxy in front.
+      TRUST_PROXY: "1"
+      COOKIE_SECURE: "true"
+      CORS_ORIGINS: https://${SITE_ADDRESS:?Set SITE_ADDRESS in .env}
+      ADMIN_URL: ${ADMIN_URL:-https://${SITE_ADDRESS}}
+    volumes:
+      - app-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    stop_grace_period: 20s
+    logging: *logging
+
+  web:
+    image: ${HLE_REGISTRY:-ghcr.io/nardinjo/hotel-launcher-enterprise}/web:${HLE_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env (Let's Encrypt sends certificate notices there)}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      # Certificates and their keys: keep this volume, or Let's Encrypt is asked again on every start.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    logging: *logging
+
+  # Every night: a PostgreSQL dump and an archive of uploaded files, copied to BACKUP_TARGET.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/opt/hle/backup.sh"]
+    command: ["schedule"]
+    environment:
+      PGHOST: db
+      PGUSER: hle
+      PGDATABASE: hle
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_TIME: ${BACKUP_TIME:-03:30}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backup.sh:/opt/hle/backup.sh:ro
+      - app-data:/data:ro
+      - ${BACKUP_TARGET:-./backups}:/target
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    secrets:
+      - metrics_token
+    # Not public: open it through an SSH tunnel (ssh -L 9090:localhost:9090 server).
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      - api
+    logging: *logging
+
+secrets:
+  metrics_token:
+    environment: METRICS_TOKEN
+
+volumes:
+  db-data:
+  app-data:
+  caddy-data:
+  caddy-config:
+  prometheus-data:

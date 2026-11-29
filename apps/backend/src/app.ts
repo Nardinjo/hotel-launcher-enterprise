@@ -14,6 +14,7 @@ import { requireHttps, requireJsonBodies } from './middleware/transport.js';
 import { apiRouter } from './routes/index.js';
 import { imageVariants } from './middleware/image-variants.js';
 import { MEDIA_ROOT } from './services/media.service.js';
+import { httpMetrics } from './monitoring/metrics.js';
 
 export function createApp(): Express {
   const app = express();
@@ -21,6 +22,7 @@ export function createApp(): Express {
   app.set('trust proxy', env.TRUST_PROXY);
 
   app.use(requestContext);
+  app.use(httpMetrics);
   app.use(
     pinoHttp({
       logger,

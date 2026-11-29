@@ -1,3 +1,4 @@
+import { appVersion } from '../config/version.js';
 import os from 'node:os';
 import type { BreakdownItem, DashboardSummary, FleetTrendPoint, SystemHealth } from '@hle/shared';
 import { env } from '../config/env.js';
@@ -90,7 +91,7 @@ export class DashboardService {
     return {
       status: dbStatus === 'up' ? 'ok' : 'degraded',
       uptimeSeconds: Math.round(process.uptime()),
-      version: process.env.npm_package_version ?? '0.1.0',
+      version: appVersion,
       nodeVersion: process.version,
       memory: { rssMb: Math.round(mem.rss / 1048576), heapUsedMb: Math.round(mem.heapUsed / 1048576) },
       loadAverage: os.loadavg().map((v) => Math.round(v * 100) / 100),

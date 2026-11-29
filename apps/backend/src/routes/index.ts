@@ -4,6 +4,7 @@ import { securityController } from '../controllers/security.controller.js';
 import { auditRouter } from './audit.routes.js';
 import { authRouter } from './auth.routes.js';
 import { healthRouter } from './health.routes.js';
+import { metricsEndpoint } from '../monitoring/metrics.js';
 import { permissionRouter, roleRouter } from './role.routes.js';
 import { lineupRouter } from './iptv.routes.js';
 import { appRouter } from './app.routes.js';
@@ -32,6 +33,8 @@ import { deviceLimiter, deviceRegistrationLimiter, publicLimiter, userLimiter } 
 export const apiRouter = Router();
 
 apiRouter.use('/health', healthRouter);
+// For Prometheus, with its own token (METRICS_TOKEN).
+apiRouter.get('/metrics', metricsEndpoint);
 apiRouter.use('/auth', publicLimiter, authRouter);
 // The platform name and password rules, for the sign-in page.
 apiRouter.get('/settings/public', publicLimiter, settingsController.publicSettings);

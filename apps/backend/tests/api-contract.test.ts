@@ -3,7 +3,7 @@ import request from 'supertest';
 import type { Express } from 'express';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ADMIN, auth, login, setupApp } from './helpers.js';
-import { listRoutes, type RouteInfo } from './routes.js';
+import { listRoutes, type RouteInfo } from '../src/monitoring/routes.js';
 
 let app: Express;
 let routes: RouteInfo[];
@@ -20,6 +20,8 @@ const call = (r: RouteInfo, headers: Record<string, string> = {}) => {
 
 /** Routes anyone may call: health checks, signing in, and TV enrolment. */
 const PUBLIC = ['GET /health', 'GET /health/ready', 'POST /auth/login', 'POST /auth/login/two-factor', 'POST /auth/refresh', 'POST /auth/logout', 'GET /settings/public', 'POST /devices/register'];
+/** Routes with their own token instead of a user or a TV: Prometheus scraping with METRICS_TOKEN. */
+const OWN_TOKEN = ['GET /metrics'];
 /** Routes for any signed-in user, about their own account, whatever their permissions. */
 const SELF_SERVICE = /^(GET|POST|DELETE) \/auth\//;
 
@@ -75,9 +77,15 @@ describe('API contract', () => {
       const k = key(r);
       if (PUBLIC.includes(k) || SELF_SERVICE.test(k) || r.path.startsWith('/device/')) continue;
       const res = await call(r, auth(nobody.accessToken));
-      if (res.status !== 403) unguarded.push(`${k} → ${res.status}`);
+      // A staff token is no use on a route with its own token, however many permissions it has.
+      const expected = OWN_TOKEN.includes(k) ? 401 : 403;
+      if (res.status !== expected) unguarded.push(`${k} → ${res.status}`);
     }
     expect(unguarded).toEqual([]);
+    for (const k of OWN_TOKEN) {
+      const [method, path] = k.split(' ') as [string, string];
+      expect((await call({ method, path }, auth(admin.accessToken))).status, k).toBe(401);
+    }
   });
 
   it('answers unknown routes in JSON, never an HTML page, and only says they do not exist to signed-in users', async () => {

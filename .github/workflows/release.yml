@@ -1,0 +1,169 @@
+name: Release
+
+# Push a tag to release:  git tag v1.4.0 && git push origin v1.4.0   (v1.4.0-rc.1 for a pre-release)
+# Builds the API and web images for amd64 and arm64 and pushes them to GitHub's container registry,
+# builds the signed launcher APK, and publishes a GitHub release with notes and both attached.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Release number
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      version_code: ${{ steps.v.outputs.version_code }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      registry: ${{ steps.r.outputs.registry }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: .github/scripts/release-version.sh "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+      - id: r
+        # Image names must be lower case.
+        run: echo "registry=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+  images:
+    name: Image (${{ matrix.target }})
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        target: [api, web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ needs.version.outputs.registry }}/${{ matrix.target }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=${{ needs.version.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ needs.version.outputs.prerelease == 'false' }}
+            type=raw,value=latest,enable=${{ needs.version.outputs.prerelease == 'false' }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ needs.version.outputs.version }}
+            APP_REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=release-${{ matrix.target }}
+          cache-to: type=gha,scope=release-${{ matrix.target }},mode=max
+
+  launcher:
+    name: Launcher APK
+    needs: version
+    runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+    defaults:
+      run:
+        working-directory: apps/android-launcher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - id: key
+        name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HLE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No HLE_KEYSTORE_BASE64 secret: the release gets no launcher APK. See docs/deployment.md#launcher-signing-key."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "HLE_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - name: Unit tests and signed release APK
+        if: steps.key.outputs.signed == 'true'
+        env:
+          HLE_KEYSTORE_PASSWORD: ${{ secrets.HLE_KEYSTORE_PASSWORD }}
+          HLE_KEY_ALIAS: ${{ secrets.HLE_KEY_ALIAS }}
+          HLE_KEY_PASSWORD: ${{ secrets.HLE_KEY_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon testReleaseUnitTest assembleRelease \
+            -Phle.versionName=${{ needs.version.outputs.version }} -Phle.versionCode=${{ needs.version.outputs.version_code }}
+          apk=app/build/outputs/apk/release/app-release.apk
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$apksigner" verify --print-certs "$apk" | head -3
+          mkdir -p "$RUNNER_TEMP/out" && cp "$apk" "$RUNNER_TEMP/out/hotel-launcher-${{ needs.version.outputs.version }}.apk"
+      - uses: actions/upload-artifact@v4
+        if: steps.key.outputs.signed == 'true'
+        with:
+          name: launcher-apk
+          path: ${{ runner.temp }}/out/*.apk
+          if-no-files-found: error
+
+  publish:
+    name: GitHub release
+    needs: [version, images, launcher]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      REGISTRY: ${{ needs.version.outputs.registry }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: needs.launcher.outputs.signed == 'true'
+        with:
+          name: launcher-apk
+          path: out
+      - name: Server files
+        run: |
+          mkdir -p out
+          tar -czf "out/hle-deploy-$VERSION.tar.gz" -C deploy docker-compose.yml docker-compose.build.yml .env.example init-env.sh update.sh backup.sh restore.sh prometheus.yml alerts.yml
+          (cd out && sha256sum * > SHA256SUMS)
+      - name: Notes
+        run: |
+          {
+            echo "## Install or update"
+            echo
+            echo "On the server, in the folder with \`docker-compose.yml\` (from \`hle-deploy-$VERSION.tar.gz\`):"
+            echo
+            echo '```sh'
+            echo "./update.sh $VERSION"
+            echo '```'
+            echo
+            echo "Images: \`$REGISTRY/api:$VERSION\` and \`$REGISTRY/web:$VERSION\` (linux/amd64 and linux/arm64)."
+            if [ -n "$(ls out/*.apk 2>/dev/null)" ]; then
+              echo
+              echo "Launcher: \`hotel-launcher-$VERSION.apk\` (version code ${{ needs.version.outputs.version_code }}). Upload it in the web admin under OTA to update TVs."
+            fi
+            echo
+          } > notes.md
+      - name: Publish
+        run: |
+          flags="--verify-tag --generate-notes --notes-file notes.md --title v$VERSION"
+          [ "${{ needs.version.outputs.prerelease }}" = true ] && flags="$flags --prerelease"
+          gh release create "$GITHUB_REF_NAME" $flags out/*

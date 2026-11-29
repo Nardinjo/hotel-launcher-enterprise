@@ -1,0 +1,83 @@
+name: Deploy
+
+# Moves the production server to a release: after each release (not pre-releases), or by hand
+# (Actions > Deploy > Run workflow) with any version. Does nothing until the repository has
+# the variables DEPLOY_HOST and DEPLOY_URL; see docs/deployment.md#automatic-deployment.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release to deploy (for example 1.4.0)
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Production
+    if: >-
+      vars.DEPLOY_HOST != '' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && !contains(github.event.workflow_run.head_branch, '-')))
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.DEPLOY_URL }}
+    env:
+      HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER || 'deploy' }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/hle' }}
+    steps:
+      - name: Release
+        id: v
+        env:
+          INPUT: ${{ inputs.version }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          version="${INPUT:-${TAG#v}}"
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' || { echo "Not a version: $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ steps.v.outputs.version }}
+      - name: SSH key
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          [ -n "$KEY" ] && [ -n "$KNOWN_HOSTS" ] || { echo "Set the DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS secrets"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host target\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  StrictHostKeyChecking yes\n' "$HOST" "$DEPLOY_USER" > ~/.ssh/config
+      - name: Copy this release's server files (.env stays as it is)
+        run: |
+          ssh target "mkdir -p '$DEPLOY_PATH'"
+          scp deploy/docker-compose.yml deploy/docker-compose.build.yml deploy/.env.example deploy/init-env.sh deploy/update.sh \
+            deploy/backup.sh deploy/restore.sh deploy/prometheus.yml deploy/alerts.yml "target:$DEPLOY_PATH/"
+      - name: Update, with rollback if the new release is not healthy
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # This job's token lets the server pull the images; it expires when the job ends.
+          printf '%s' "$TOKEN" | ssh target "docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
+          ssh target "cd '$DEPLOY_PATH' && ./update.sh '${{ steps.v.outputs.version }}'"
+      - name: Check the public address
+        env:
+          URL: ${{ vars.DEPLOY_URL }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          for i in $(seq 1 20); do
+            got=$(curl -sf "$URL/api/v1/health" | jq -r .version || true)
+            [ "$got" = "$VERSION" ] && curl -sf "$URL/api/v1/health/ready" && echo && echo "$URL runs $VERSION" && exit 0
+            sleep 3
+          done
+          echo "$URL answers version '$got', expected $VERSION"; exit 1

@@ -13,14 +13,30 @@ android {
         applicationId = "com.hle.launcher"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Release builds get both from the git tag (see .github/workflows/release.yml); OTA needs the code to grow.
+        versionCode = (project.findProperty("hle.versionCode") as String?)?.toInt() ?: 1
+        versionName = (project.findProperty("hle.versionName") as String?) ?: "0.1.0"
         // Optional factory default; installers can preset it so TVs connect on first boot.
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"${project.findProperty("hle.serverUrl") ?: ""}\"")
     }
 
+    // Release signing from the environment (CI secrets). Every release must use the same key:
+    // Android installs an update only when it is signed like the installed app.
+    val releaseKeystore = System.getenv("HLE_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("HLE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("HLE_KEY_ALIAS")
+                keyPassword = System.getenv("HLE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

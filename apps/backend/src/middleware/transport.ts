@@ -18,11 +18,20 @@ export function isSecureRequest(req: IncomingMessage): boolean {
 }
 
 /**
+ * Prometheus scraping the API straight on the private network, where there is no TLS: no proxy
+ * in between (a request through the public front door always carries X-Forwarded-For).
+ */
+function directScrape(req: IncomingMessage & { path: string }): boolean {
+  return req.path === `${API_PREFIX}/metrics` && req.headers['x-forwarded-for'] === undefined && req.headers['x-forwarded-proto'] === undefined;
+}
+
+/**
  * With FORCE_HTTPS, page loads over HTTP are redirected and API calls refused, so passwords,
- * tokens and device secrets never travel in clear. Health checks stay open for load balancers.
+ * tokens and device secrets never travel in clear. Health checks stay open for load balancers,
+ * and metrics for a Prometheus next to the API.
  */
 export const requireHttps: RequestHandler = (req, res, next) => {
-  if (!httpsEnforced() || isSecureRequest(req) || req.path.startsWith(`${API_PREFIX}/health`)) return next();
+  if (!httpsEnforced() || isSecureRequest(req) || req.path.startsWith(`${API_PREFIX}/health`) || directScrape(req)) return next();
   if ((req.method === 'GET' || req.method === 'HEAD') && !req.path.startsWith(API_PREFIX)) {
     res.redirect(308, `https://${req.headers.host ?? ''}${req.originalUrl}`);
     return;

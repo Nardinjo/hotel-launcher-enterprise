@@ -1,0 +1,53 @@
+# Problems with the server itself. Alerts about TVs and hotels are in the web admin (Monitoring).
+# Shown under Alerts in Prometheus; add an Alertmanager to have them sent.
+groups:
+  - name: hle-server
+    rules:
+      - alert: ApiDown
+        expr: up{job="hle-api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: The API has not answered Prometheus for 2 minutes.
+      - alert: DatabaseDown
+        expr: hle_database_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: The API cannot reach PostgreSQL.
+      - alert: ServerErrors
+        expr: sum(rate(hle_http_requests_total{status=~"5.."}[5m])) / sum(rate(hle_http_requests_total[5m])) > 0.05
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: More than 5% of API requests fail with a server error.
+      - alert: SlowResponses
+        expr: histogram_quantile(0.95, sum by (le) (rate(hle_http_request_duration_seconds_bucket{route!="/api/v1/metrics"}[5m]))) > 1
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "95% of API requests take longer than a second."
+      - alert: BackgroundJobsFailing
+        expr: hle_jobs{status="failed"} > 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: Background jobs gave up; see Administration > System in the web admin.
+      - alert: BackgroundJobsBehind
+        expr: hle_jobs_oldest_waiting_seconds > 600
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: The background job queue is more than 10 minutes behind.
+      - alert: BackupMissing
+        expr: hle_backups > 0 and time() - hle_backup_last_timestamp_seconds > 26 * 3600
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: No database backup in the platform for more than a day (Administration > Backups).
+      - alert: MemoryHigh
+        expr: hle_process_resident_memory_bytes > 1.5e9
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: The API uses more than 1.5 GB of memory.

@@ -17,3 +17,4 @@ apps/android-launcher/**/build/
 apps/android-launcher/local.properties
 *.iml
 .idea/
+deploy/backups/
