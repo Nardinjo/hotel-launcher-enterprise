@@ -73,4 +73,8 @@
     <string name="emergency_acknowledge">I understand</string>
     <string name="emergency_acknowledged">Thank you. This message stays on screen until the hotel ends it.</string>
     <string name="emergency_note">This message stays on screen until the hotel ends it.</string>
+    <!-- Welcome screen. Its guest-facing words come from the server in the guest's language. -->
+    <string name="action_hotel_guide">Hotel guide</string>
+    <string name="welcome_wifi_qr">QR code to join the guest Wi-Fi</string>
+    <string name="welcome_call_failed">Reception could not be reached from the TV. Please call instead.</string>
 </resources>

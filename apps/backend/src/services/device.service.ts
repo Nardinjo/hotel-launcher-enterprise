@@ -47,6 +47,7 @@ import { assertHotelAccess, type HotelScope } from './hotel-scope.js';
 import type { RequestContext } from './request-context.js';
 import type { Actor } from './user.service.js';
 import { secretBox } from '../security/secret-box.js';
+import { welcomeService } from './welcome.service.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -148,6 +149,7 @@ interface HotelConfig {
   branding: DeviceConfig['branding'];
   apps: DeviceConfig['apps'];
   iptv: DeviceConfig['iptv'];
+  welcome: DeviceConfig['welcome'];
 }
 
 /**
@@ -164,7 +166,12 @@ eventBus.on('device.config_changed', ({ hotelId, deviceId }) => {
 async function loadHotelConfig(hotelId: string): Promise<HotelConfig | null> {
   const row = await new HotelRepository().findById(hotelId);
   if (!row) return null;
-  const [theme, apps, lineup] = await Promise.all([new ThemeRepository().publishedForHotel(row.id), appService.forHotel(row.id), new IptvRepository().lineupForHotel(row.id)]);
+  const [theme, apps, lineup, welcome] = await Promise.all([
+    new ThemeRepository().publishedForHotel(row.id),
+    appService.forHotel(row.id),
+    new IptvRepository().lineupForHotel(row.id),
+    welcomeService.forDevice(row),
+  ]);
   return {
     row,
     hotel: {
@@ -185,6 +192,7 @@ async function loadHotelConfig(hotelId: string): Promise<HotelConfig | null> {
     branding: resolveBranding(row, theme),
     apps,
     iptv: lineup ? { lineupId: lineup.id, version: lineup.version, channelCount: Number(lineup.channel_count), guideUpdatedAt: toIso(lineup.guide_imported_at) } : null,
+    welcome,
   };
 }
 
@@ -514,8 +522,9 @@ export class DeviceService {
       device: { id: device.id, name: device.name },
       hotel: shared?.hotel ?? null,
       room: room ? { id: room.id, number: room.number, floor: room.floor } : null,
-      guest: stay ? { name: stay.guest_name, language: stay.language, departureDate: stay.departure_date } : null,
+      guest: stay ? { name: stay.guest_name, language: stay.language, departureDate: stay.departure_date, stayId: stay.id } : null,
       branding: shared?.branding ?? resolveBranding(null, undefined),
+      welcome: shared?.welcome ?? null,
       apps: shared?.apps ?? [],
       ota: await otaService.forDevice(device.id, { device, tags }),
       messages: await messageService.forDevice(device.id, {

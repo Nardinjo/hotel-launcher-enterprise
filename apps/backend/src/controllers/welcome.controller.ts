@@ -1,0 +1,146 @@
+import type { Request, Response } from 'express';
+import { z } from 'zod';
+import {
+  GUEST_LANGUAGES,
+  INTRO_MODES,
+  TEMPERATURE_UNITS,
+  WELCOME_LIMITS as LIMITS,
+  WELCOME_SHOW_ON,
+  WELCOME_TILE_KINDS,
+  WIFI_SECURITY,
+  type WelcomeScreenSettings,
+} from '@hle/shared';
+import { welcomeService } from '../services/welcome.service.js';
+import { weatherService } from '../services/weather.service.js';
+import { parse } from '../utils/validation.js';
+import { actorOf } from './user.controller.js';
+
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 07:30');
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-31');
+const language = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/, 'Unknown language');
+const translations = (max: number) => z.record(language, z.string().trim().max(max)).default({});
+const localId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, 'Invalid id');
+const assetId = z.uuid().nullable();
+
+const tileSchema = z
+  .object({
+    id: localId,
+    kind: z.enum(WELCOME_TILE_KINDS),
+    enabled: z.boolean(),
+    title: translations(LIMITS.title),
+    body: translations(LIMITS.text),
+    imageAssetId: assetId,
+    items: z
+      .array(z.object({ name: translations(LIMITS.itemName), description: translations(LIMITS.itemDescription), price: z.string().trim().max(LIMITS.price) }).strict())
+      .max(LIMITS.tileItems),
+  })
+  .strict();
+
+const promotionSchema = z
+  .object({
+    id: localId,
+    enabled: z.boolean(),
+    title: translations(LIMITS.title),
+    body: translations(LIMITS.text),
+    imageAssetId: assetId,
+    startDate: date.nullable(),
+    endDate: date.nullable(),
+    daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1, 'Choose at least one day').max(7).transform((d) => [...new Set(d)].sort()),
+    startTime: time,
+    endTime: time,
+  })
+  .strict()
+  .refine((p) => !p.startDate || !p.endDate || p.endDate >= p.startDate, { message: 'The end date is before the start date', path: ['endDate'] })
+  .refine((p) => Object.values(p.title).some((t) => t.trim()), { message: 'Give the promotion a title', path: ['title'] });
+
+export const settingsSchema = z
+  .object({
+    enabled: z.boolean(),
+    showOn: z.enum(WELCOME_SHOW_ON),
+    photoAssetId: assetId,
+    showGuestName: z.boolean(),
+    showRoomNumber: z.boolean(),
+    wifi: z.object({ enabled: z.boolean(), showQr: z.boolean(), security: z.enum(WIFI_SECURITY) }).strict(),
+    clock: z.object({ enabled: z.boolean() }).strict(),
+    weather: z
+      .object({
+        enabled: z.boolean(),
+        latitude: z.number().min(-90).max(90).nullable(),
+        longitude: z.number().min(-180).max(180).nullable(),
+        locationName: z.string().trim().max(LIMITS.location),
+        unit: z.enum(TEMPERATURE_UNITS),
+      })
+      .strict()
+      .refine((w) => (w.latitude === null) === (w.longitude === null), { message: 'Set both latitude and longitude', path: ['latitude'] })
+      .refine((w) => !w.enabled || w.latitude !== null, { message: 'Choose a location for the weather', path: ['latitude'] }),
+    checkOut: z.object({ enabled: z.boolean() }).strict(),
+    breakfast: z.object({ enabled: z.boolean(), startTime: time, endTime: time, note: translations(LIMITS.itemDescription) }).strict(),
+    reception: z
+      .object({
+        enabled: z.boolean(),
+        phone: z.string().trim().max(LIMITS.phone).regex(/^[0-9+()\-. /]*$/, 'Use digits, spaces and + ( ) - . / only'),
+        extension: z.string().trim().max(LIMITS.extension),
+        callButton: z.boolean(),
+      })
+      .strict(),
+    tiles: z
+      .array(tileSchema)
+      .max(LIMITS.tiles)
+      .refine((t) => new Set(t.map((x) => x.id)).size === t.length, 'Tiles need different ids')
+      .refine((t) => t.every((x) => x.kind !== 'custom' || Object.values(x.title).some((v) => v.trim())), 'Give every custom tile a title'),
+    promotions: z.array(promotionSchema).max(LIMITS.promotions).refine((p) => new Set(p.map((x) => x.id)).size === p.length, 'Promotions need different ids'),
+    intro: z
+      .object({
+        mode: z.enum(INTRO_MODES),
+        videoAssetId: assetId,
+        musicAssetId: assetId,
+        volumePercent: z.number().int().min(0).max(100),
+        maxSeconds: z.number().int().min(LIMITS.introSeconds.min).max(LIMITS.introSeconds.max),
+      })
+      .strict()
+      .refine((i) => i.mode !== 'video' || i.videoAssetId, { message: 'Choose a video', path: ['videoAssetId'] })
+      .refine((i) => i.mode !== 'music' || i.musicAssetId, { message: 'Choose a music file', path: ['musicAssetId'] }),
+    languageSwitcher: z.object({ enabled: z.boolean() }).strict(),
+  })
+  .strict() satisfies z.ZodType<WelcomeScreenSettings, unknown>;
+
+const hotelParam = z.object({ hotelId: z.uuid() });
+const weatherQuery = z.object({
+  latitude: z.coerce.number().min(-90).max(90),
+  longitude: z.coerce.number().min(-180).max(180),
+  unit: z.enum(TEMPERATURE_UNITS).default('celsius'),
+});
+const geocodeQuery = z.object({
+  q: z.string().trim().min(2, 'Type at least 2 letters').max(100),
+  language: z.string().refine((l) => l in GUEST_LANGUAGES).default('en'),
+});
+
+export const welcomeController = {
+  async get(req: Request, res: Response) {
+    res.json(await welcomeService.get(actorOf(req).hotelScope, parse(hotelParam, req.params).hotelId));
+  },
+  async update(req: Request, res: Response) {
+    res.json(await welcomeService.update(actorOf(req), parse(hotelParam, req.params).hotelId, parse(settingsSchema, req.body)));
+  },
+  /** Weather for a place, for the web admin preview before the location is saved. */
+  async weather(req: Request, res: Response) {
+    const q = parse(weatherQuery, req.query);
+    res.json(await weatherService.current(q.latitude, q.longitude, q.unit));
+  },
+  async geocode(req: Request, res: Response) {
+    const q = parse(geocodeQuery, req.query);
+    res.json(await weatherService.geocode(q.q, q.language));
+  },
+
+  // ---- TVs ----
+
+  /** 204 when the hotel shows no weather. */
+  async deviceWeather(req: Request, res: Response) {
+    const report = await welcomeService.weatherForHotel(req.device?.hotel_id ?? null);
+    if (!report) res.status(204).end();
+    else res.json(report);
+  },
+  async deviceReceptionCall(req: Request, res: Response) {
+    res.json(await welcomeService.receptionCall(req.deviceId!));
+  },
+};

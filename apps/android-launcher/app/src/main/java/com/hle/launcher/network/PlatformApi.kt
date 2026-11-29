@@ -42,10 +42,37 @@ interface PlatformApi {
     @POST("api/v1/device/apps/report")
     suspend fun reportApps(@Header("Authorization") authorization: String, @Body body: AppReport): Response<Unit>
 
+    /** Current weather for the hotel's welcome screen; 204 when the hotel shows none. */
+    @GET("api/v1/device/weather")
+    suspend fun deviceWeather(@Header("Authorization") authorization: String): Response<WeatherReport>
+
+    /** The guest asked reception to call the room. */
+    @POST("api/v1/device/reception-call")
+    suspend fun receptionCall(@Header("Authorization") authorization: String): ReceptionCallResult
+
     /** Viewing sessions and app launches recorded on this TV; repeats are recognised by id. */
     @POST("api/v1/device/usage")
     suspend fun uploadUsage(@Header("Authorization") authorization: String, @Body body: UsageUpload): Response<Unit>
 }
+
+@Serializable
+data class WeatherReport(
+    val temperature: Int,
+    val high: Int? = null,
+    val low: Int? = null,
+    /** celsius or fahrenheit. */
+    val unit: String = "celsius",
+    /** clear, partly_cloudy, cloudy, fog, drizzle, rain, snow, showers or thunderstorm. */
+    val condition: String,
+    val isDay: Boolean = true,
+    val observedAt: String = "",
+)
+
+@Serializable
+data class ReceptionCallResult(
+    /** requested, or pending while an earlier request is still open. */
+    val status: String,
+)
 
 @Serializable
 data class UsageUpload(val events: List<Event>) {
@@ -139,8 +166,83 @@ data class DeviceConfig(
     val media: List<MediaSchedule> = emptyList(),
     /** Messages from the hotel showing now, newest first; empty on servers before Phase 14. */
     val messages: List<Message> = emptyList(),
+    /** The hotel's welcome screen; null while it is off (or on servers before the welcome screen). */
+    val welcome: Welcome? = null,
     val generatedAt: String,
 ) {
+    /** The power-on welcome screen, resolved by the server. Texts are maps of language code to text. */
+    @Serializable
+    data class Welcome(
+        /** every_power_on or new_guest. */
+        val showOn: String = "every_power_on",
+        val photoUrl: String? = null,
+        val showGuestName: Boolean = true,
+        val showRoomNumber: Boolean = true,
+        val wifi: Wifi? = null,
+        val showClock: Boolean = true,
+        val weather: Weather? = null,
+        val checkOutTime: String? = null,
+        val breakfast: Breakfast? = null,
+        val reception: Reception? = null,
+        val tiles: List<Tile> = emptyList(),
+        /** Not yet ended; the TV shows today's (WelcomePlan.promotionsForDay). */
+        val promotions: List<Promotion> = emptyList(),
+        val intro: Intro? = null,
+        /** The first is the hotel's default language. */
+        val languages: List<String> = emptyList(),
+        val languageSwitcher: Boolean = false,
+        /** The screen's own words per language: welcome, room, wifi, checkOut, callReception, weather_clear… */
+        val labels: Map<String, Map<String, String>> = emptyMap(),
+    ) {
+        @Serializable
+        data class Wifi(val ssid: String, val password: String = "", val security: String = "WPA", val showQr: Boolean = true, val qrPayload: String)
+
+        @Serializable
+        data class Weather(val unit: String = "celsius", val locationName: String = "")
+
+        @Serializable
+        data class Breakfast(val startTime: String, val endTime: String, val note: Map<String, String> = emptyMap())
+
+        @Serializable
+        data class Reception(val phone: String = "", val extension: String = "", val callButton: Boolean = false)
+
+        @Serializable
+        data class Tile(
+            val id: String,
+            /** hotel_info, dining, spa, nearby or custom. */
+            val kind: String,
+            val title: Map<String, String> = emptyMap(),
+            val body: Map<String, String> = emptyMap(),
+            val imageUrl: String? = null,
+            val items: List<Item> = emptyList(),
+        )
+
+        @Serializable
+        data class Item(val name: Map<String, String> = emptyMap(), val description: Map<String, String> = emptyMap(), val price: String = "")
+
+        @Serializable
+        data class Promotion(
+            val id: String,
+            val title: Map<String, String> = emptyMap(),
+            val body: Map<String, String> = emptyMap(),
+            val imageUrl: String? = null,
+            val startDate: String? = null,
+            val endDate: String? = null,
+            val daysOfWeek: List<Int> = emptyList(),
+            val startTime: String = "00:00",
+            val endTime: String = "00:00",
+        )
+
+        @Serializable
+        data class Intro(
+            /** video or music. */
+            val mode: String,
+            val url: String,
+            val volumePercent: Int = 30,
+            val maxSeconds: Int = 60,
+        )
+    }
+
     @Serializable
     data class Message(
         val id: String,
@@ -277,6 +379,8 @@ data class DeviceConfig(
         val language: String? = null,
         /** Hotel-local date, YYYY-MM-DD. */
         val departureDate: String? = null,
+        /** Changes with each check-in; null on servers before the welcome screen. */
+        val stayId: String? = null,
     )
 }
 

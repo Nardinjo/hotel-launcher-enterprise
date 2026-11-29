@@ -27,6 +27,8 @@ import { themeRouter } from './theme.routes.js';
 import { userRouter } from './user.routes.js';
 import { alertRouter, commandRouter, dashboardRouter, deviceRouter, hotelRouter } from './fleet.routes.js';
 import { deviceController } from '../controllers/device.controller.js';
+import { welcomeController } from '../controllers/welcome.controller.js';
+import { welcomeRouter } from './welcome.routes.js';
 import { authenticateDevice } from '../middleware/device-auth.js';
 import { deviceLimiter, deviceRegistrationLimiter, publicLimiter, userLimiter } from '../middleware/rate-limit.js';
 
@@ -53,6 +55,8 @@ tvRouter.get('/ota/builds/:buildId/apk', otaController.deviceDownload);
 tvRouter.post('/ota/report', otaController.deviceReport);
 tvRouter.post('/messages/:id/read', messageController.deviceRead);
 tvRouter.post('/usage', analyticsController.deviceUpload);
+tvRouter.get('/weather', welcomeController.deviceWeather);
+tvRouter.post('/reception-call', welcomeController.deviceReceptionCall);
 apiRouter.use('/device', tvRouter);
 
 const protectedRouter = Router();
@@ -74,6 +78,7 @@ protectedRouter.use('/ota', otaRouter);
 protectedRouter.use('/monitoring', monitoringRouter);
 protectedRouter.use('/assist', assistRouter);
 protectedRouter.use('/media', mediaRouter);
+protectedRouter.use('/welcome', welcomeRouter);
 protectedRouter.use('/messages', messageRouter);
 protectedRouter.use('/analytics', analyticsRouter);
 protectedRouter.use('/settings', settingsRouter);

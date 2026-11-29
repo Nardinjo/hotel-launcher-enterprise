@@ -4,6 +4,33 @@ import type { DeviceConfig } from '@hle/shared';
 import { hotelWithTv, signIn, tvGet, unique } from './harness';
 
 describe('content that reaches the TVs', () => {
+  it('sets up a hotel’s welcome screen with a promotion and a call button, and the hotel’s TV gets it', async () => {
+    const { hotel, tv } = await hotelWithTv();
+    const { user } = await signIn(`/fleet/hotels/${hotel.id}?tab=welcome`);
+
+    await user.click(await screen.findByRole('switch', { name: /Show the welcome screen/ }));
+    await user.type(screen.getByLabelText(/^Guest Wi-Fi name/), 'Harbour-Guest');
+    await user.type(screen.getByLabelText(/^Extension/), '9');
+    await user.click(screen.getByRole('button', { name: 'Add promotion' }));
+    await user.type(screen.getByLabelText(/^Title · English/), 'Happy hour');
+    await user.click(screen.getByRole('switch', { name: 'Show Spa' }));
+
+    // The preview follows the edits before they are saved.
+    const preview = screen.getByRole('img', { name: 'Preview of the TV welcome screen' });
+    expect(within(preview).getByText('Harbour-Guest')).toBeInTheDocument();
+    expect(within(preview).getByText('Happy hour')).toBeInTheDocument();
+    expect(within(preview).queryByText('Spa')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Saved. TVs update within seconds.');
+
+    const config = await tvGet<DeviceConfig>(tv, '/device/config');
+    expect(config.welcome?.wifi?.ssid).toBe('Harbour-Guest');
+    expect(config.welcome?.reception).toMatchObject({ extension: '9', callButton: true });
+    expect(config.welcome?.promotions.map((p) => p.title.en)).toEqual(['Happy hour']);
+    expect(config.welcome?.tiles.map((t) => t.kind)).toEqual(['hotel_info', 'dining', 'nearby']);
+  });
+
   it('builds a theme, publishes it, gives it to a hotel, and the hotel’s TV gets its colours', async () => {
     const { hotel, tv } = await hotelWithTv();
     const name = unique('Sunset theme');

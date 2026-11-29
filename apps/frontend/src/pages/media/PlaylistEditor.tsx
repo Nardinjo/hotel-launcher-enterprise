@@ -22,7 +22,8 @@ function Picker({ open, onClose, onAdd }: { open: boolean; onClose: () => void; 
     if (open) setPicked([]);
   }, [open]);
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
-  const rows = assets.data ?? [];
+  // Music is for welcome screens; playlists play images and videos.
+  const rows = (assets.data ?? []).filter((a) => a.kind !== 'audio');
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
       <DialogTitle>Add media</DialogTitle>

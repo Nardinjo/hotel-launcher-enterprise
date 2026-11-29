@@ -156,7 +156,7 @@ describe('guest on the TV', () => {
     let changed = new Promise((resolve) => tv.once('configChanged', resolve));
     await request(app).post(roomUrl(room, '/check-in')).set(auth(token)).send({ guestName: 'Dita Hoxha', language: 'de' }).expect(200);
     await changed;
-    expect(((await request(app).get('/api/v1/device/config').set(tvAuth)).body as DeviceConfig).guest).toEqual({ name: 'Dita Hoxha', language: 'de', departureDate: null });
+    expect(((await request(app).get('/api/v1/device/config').set(tvAuth)).body as DeviceConfig).guest).toEqual({ name: 'Dita Hoxha', language: 'de', departureDate: null, stayId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
 
     await tv.emitWithAck('heartbeat', { metrics: { cpuPercent: 5 } });
     const roomView = (await request(app).get(roomUrl(room)).set(auth(token))).body as Room;

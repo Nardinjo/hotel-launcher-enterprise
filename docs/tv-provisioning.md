@@ -78,3 +78,11 @@ the screensaver; otherwise the guest finds it under **Messages** on the home scr
 broadcasts appear at once over any app on device-owner TVs (Android only lets the device owner open a
 screen over other apps); on other TVs they appear as soon as the home screen shows, and keep coming
 back until the hotel ends them.
+
+## Welcome screen
+
+The welcome screen needs no setup on the TV. Switch it on and fill it in under **Hotels > Welcome
+screen**; TVs pick up changes within a minute. It opens when a TV is switched on (or, if you choose,
+only for each new guest) and is always reachable from **Hotel guide** on the home screen. Power-on
+videos and music stream from the server, so keep them short. The weather needs the server to reach
+`api.open-meteo.com` (no account or key).

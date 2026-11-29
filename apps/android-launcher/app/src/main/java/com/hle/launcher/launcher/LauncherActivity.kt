@@ -31,9 +31,12 @@ import com.hle.launcher.messages.Inbox
 import com.hle.launcher.messages.MessageActivity
 import com.hle.launcher.network.ServerStatus
 import com.hle.launcher.settings.ServerSettingsActivity
+import com.hle.launcher.welcome.WelcomeActivity
+import com.hle.launcher.welcome.WelcomePlan
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Home screen. Registered as HOME so it replaces the stock TV launcher. */
@@ -61,6 +64,9 @@ class LauncherActivity : AppCompatActivity() {
         binding.messagesButton.setOnClickListener {
             startActivity(Intent(this, MessageActivity::class.java))
         }
+        binding.guideButton.setOnClickListener {
+            startActivity(WelcomeActivity.intent(this, powerOn = false))
+        }
         binding.watchTvButton.setOnClickListener {
             startActivity(Intent(this, PlayerActivity::class.java))
         }
@@ -81,6 +87,7 @@ class LauncherActivity : AppCompatActivity() {
                 launch { viewModel.style.collect(::applyStyle) }
                 launch { viewModel.wallpaper.collect(::showWallpaper) }
                 launch { viewModel.hasLiveTv.collect(::renderLiveTv) }
+                launch { viewModel.hasWelcome.collect(::renderGuide) }
                 launch { viewModel.homeApps.collect(::renderApps) }
                 launch { application.container.messages.inbox.collect(::renderMessages) }
                 launch {
@@ -98,6 +105,27 @@ class LauncherActivity : AppCompatActivity() {
         super.onResume()
         application.container.signage.homeInteraction()
         application.container.homeVisible.value = true
+        showWelcomeAfterPowerOn()
+    }
+
+    /** Opens the hotel's welcome screen when the home screen comes up after the TV was switched on. */
+    private fun showWelcomeAfterPowerOn() {
+        val trigger = application.container.welcomeTrigger
+        if (!trigger.consumePowerOn()) return
+        lifecycleScope.launch {
+            val config = application.container.guestConfig.config.first()
+            val stayKey = WelcomePlan.stayKey(config?.guest)
+            if (WelcomePlan.shouldShow(config?.welcome, poweredOn = true, stayKey = stayKey, lastShownStay = trigger.lastShownStay)) {
+                trigger.shown(stayKey)
+                startActivity(WelcomeActivity.intent(this@LauncherActivity, powerOn = true))
+            }
+        }
+    }
+
+    private fun renderGuide(available: Boolean) {
+        val wasVisible = binding.guideButton.visibility == View.VISIBLE
+        binding.guideButton.visibility = if (available) View.VISIBLE else View.GONE
+        if (!available && wasVisible && binding.guideButton.hasFocus()) binding.settingsButton.requestFocus()
     }
 
     /** Any remote key on the home screen restarts the screensaver's idle time. */

@@ -31,6 +31,7 @@ import com.hle.launcher.security.KeystoreSecretProtector
 import com.hle.launcher.settings.ServerConfigRepository
 import com.hle.launcher.signage.SignageController
 import com.hle.launcher.signage.SignageLibrary
+import com.hle.launcher.welcome.WelcomeTrigger
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -114,6 +115,10 @@ class AppContainer(app: Application) {
 
     /** Messages and emergency broadcasts from the hotel. */
     val messages = MessageCenter(app, appScope, credentials, apiClientFactory, guestConfig.config, unattended)
+
+    /** Opens the welcome screen when the TV is switched on; remembers the guest's language. */
+    val welcomeTrigger = WelcomeTrigger(app)
+    val welcomeImages = MediaCache(apiClientFactory.http, app.cacheDir, "welcome")
 
     /** What guests watch and open, uploaded for the hotel's analytics. */
     val usage = UsageRecorder(appScope, database.usageDao(), credentials, apiClientFactory)

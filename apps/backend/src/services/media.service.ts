@@ -107,8 +107,8 @@ export class MediaService {
     return { file, thumbnail, width: main.info.width, height: main.info.height, sizeBytes: main.data.length, sha256 };
   }
 
-  /** Moves an uploaded video into the library under a name derived from its content. */
-  async keepLibraryVideo(tmpFile: string, sha256: string, ext: 'mp4' | 'webm'): Promise<string> {
+  /** Moves an uploaded video or music file into the library under a name derived from its content. */
+  async keepLibraryFile(tmpFile: string, sha256: string, ext: 'mp4' | 'webm' | 'mp3' | 'm4a' | 'aac' | 'ogg'): Promise<string> {
     const dir = path.join(this.root, LIBRARY_DIR);
     await mkdir(dir, { recursive: true });
     const file = `${sha256.slice(0, 32)}.${ext}`;
