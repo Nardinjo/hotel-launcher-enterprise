@@ -3,7 +3,9 @@
  *
  * Enrolls virtual TVs through the real registration API with an enrollment code
  * created in the web admin, then keeps each one connected on the /device socket
- * and sends heartbeats with plausible, drifting health metrics.
+ * and sends heartbeats with plausible, drifting health metrics. TVs answer remote
+ * commands the way the launcher does: every third TV is not provisioned as device
+ * owner, so restart and clear-app-data fail there with NOT_DEVICE_OWNER.
  *
  *   npm run simulate-tvs -w @hle/backend -- --code ABCDE-FGHJK --count 25
  *
@@ -18,7 +20,7 @@
  */
 import { parseArgs } from 'node:util';
 import { io, type Socket } from 'socket.io-client';
-import type { DeviceMetrics, DeviceRegistrationResponse } from '@hle/shared';
+import type { CommandMessage, CommandResultMessage, DeviceMetrics, DeviceRegistrationResponse, ManagementMode } from '@hle/shared';
 import { API_PREFIX, SOCKET_NAMESPACES } from '@hle/shared';
 
 const { values } = parseArgs({
@@ -58,6 +60,63 @@ interface SimTv {
   socket: Socket;
   metrics: Required<Pick<DeviceMetrics, 'cpuPercent' | 'memoryUsedMb' | 'memoryTotalMb' | 'storageUsedMb' | 'storageTotalMb' | 'temperatureC' | 'uptimeSeconds'>> & DeviceMetrics;
   timer?: NodeJS.Timeout;
+  mode: ManagementMode;
+  volume: number;
+  muted: boolean;
+  screenOn: boolean;
+}
+
+const INSTALLED_APPS = ['com.hle.launcher', 'com.netflix.ninja', 'com.google.android.youtube.tv', 'com.amazon.amazonvideo.livingroom', 'com.spotify.tv.android'];
+const LAUNCHER = 'com.hle.launcher';
+const REBOOT_SECONDS = 20;
+
+/** Runs a command against the simulated TV state, mirroring the launcher's CommandExecutor. */
+function runCommand(tv: SimTv, cmd: CommandMessage): CommandResultMessage {
+  const fail = (code: string, message: string): CommandResultMessage => ({ status: 'failed', code, message });
+  const ok = (message: string): CommandResultMessage => ({ status: 'succeeded', message });
+  const pkg = typeof cmd.payload.packageName === 'string' ? cmd.payload.packageName : '';
+  switch (cmd.type) {
+    case 'reload_config':
+      return ok('Settings reloaded');
+    case 'go_home':
+      tv.metrics.foregroundApp = LAUNCHER;
+      return ok('Home screen shown');
+    case 'set_volume':
+      tv.volume = Number(cmd.payload.level);
+      tv.muted = false;
+      return ok(`Volume set to ${tv.volume}%`);
+    case 'mute':
+      tv.muted = true;
+      return ok('Muted');
+    case 'unmute':
+      tv.muted = false;
+      return ok(`Unmuted, volume ${tv.volume}%`);
+    case 'launch_app':
+      if (!INSTALLED_APPS.includes(pkg)) return fail('APP_NOT_INSTALLED', `${pkg} is not installed`);
+      tv.metrics.foregroundApp = pkg;
+      return ok(`Opened ${pkg}`);
+    case 'screen_off':
+      if (tv.mode === 'standard') return fail('NOT_DEVICE_ADMIN', 'The launcher is not a device admin on this TV');
+      tv.screenOn = false;
+      return ok('Screen off');
+    case 'screen_on':
+      tv.screenOn = true;
+      return ok('Screen on');
+    case 'reboot':
+      if (tv.mode !== 'device_owner') return fail('NOT_DEVICE_OWNER', 'Restarting needs the launcher to be the device owner');
+      setTimeout(() => {
+        tv.socket.disconnect();
+        tv.metrics.uptimeSeconds = 0;
+        setTimeout(() => tv.socket.connect(), REBOOT_SECONDS * 1000);
+      }, 500);
+      return ok('Restarting');
+    case 'clear_app_data':
+      if (tv.mode !== 'device_owner') return fail('NOT_DEVICE_OWNER', 'Clearing app data needs the launcher to be the device owner');
+      if (!INSTALLED_APPS.includes(pkg) || pkg === LAUNCHER) return fail('APP_NOT_INSTALLED', `${pkg} is not installed`);
+      return ok(`Cleared data of ${pkg}`);
+    default:
+      return fail('UNSUPPORTED', `Unknown command ${String(cmd.type)}`);
+  }
 }
 
 const drift = (v: number, step: number, min: number, max: number) => Math.min(max, Math.max(min, v + (Math.random() * 2 - 1) * step));
@@ -97,10 +156,15 @@ function connect(tv: SimTv) {
       m.storageUsedMb = Math.min(m.storageTotalMb * 0.97, m.storageUsedMb + Math.random() * 2);
       m.temperatureC = isHot ? drift(Math.max(m.temperatureC, 70), 3, 72, 88) : drift(m.temperatureC, 1.5, 38, 62);
       m.uptimeSeconds += seconds;
-      tv.socket.emit('heartbeat', { metrics: { ...m, cpuPercent: Math.round(m.cpuPercent), temperatureC: Math.round(m.temperatureC * 10) / 10 } });
+      tv.socket.emit('heartbeat', { managementMode: tv.mode, metrics: { ...m, cpuPercent: Math.round(m.cpuPercent), temperatureC: Math.round(m.temperatureC * 10) / 10 } });
     };
     beat();
     tv.timer = setInterval(beat, seconds * 1000);
+  });
+  tv.socket.on('command', (cmd: CommandMessage, ack: (r: CommandResultMessage) => void) => {
+    const result = runCommand(tv, cmd);
+    console.log(`TV ${tv.index + 1}: ${cmd.type} ${JSON.stringify(cmd.payload)} -> ${result.status}${result.message ? ` (${result.message})` : ''}`);
+    ack(result);
   });
   tv.socket.on('disconnect', () => clearInterval(tv.timer));
   tv.socket.on('connect_error', (err) => console.error(`TV ${tv.index + 1}: ${err.message}`));
@@ -128,8 +192,12 @@ async function main() {
         uptimeSeconds: Math.floor(Math.random() * 86400 * 3),
         networkType: i % 4 === 0 ? 'wifi' : 'ethernet',
         wifiRssi: i % 4 === 0 ? -55 - Math.floor(Math.random() * 20) : undefined,
-        foregroundApp: 'com.hle.launcher',
+        foregroundApp: LAUNCHER,
       },
+      mode: i % 3 === 2 ? 'standard' : 'device_owner',
+      volume: 25,
+      muted: false,
+      screenOn: true,
     };
     connect(tv);
     tvs.push(tv);

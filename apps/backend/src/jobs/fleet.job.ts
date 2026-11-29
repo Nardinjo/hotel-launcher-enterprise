@@ -1,6 +1,7 @@
 import { db } from '../database/knex.js';
 import { logger } from '../config/logger.js';
 import { DeviceRepository } from '../repositories/device.repository.js';
+import { commandService } from '../services/command.service.js';
 import { deviceService } from '../services/device.service.js';
 
 export const SNAPSHOT_INTERVAL_MS = 5 * 60_000;
@@ -32,6 +33,12 @@ export function startFleetJobs(): () => void {
       if (n) logger.info({ devices: n }, 'Marked silent devices offline');
     } catch (err) {
       logger.error({ err }, 'Device offline sweep failed');
+    }
+    try {
+      const expired = await commandService.expireDue();
+      if (expired) logger.info({ commands: expired }, 'Expired undelivered commands');
+    } catch (err) {
+      logger.error({ err }, 'Command expiry failed');
     }
   };
   const snapshot = async () => {

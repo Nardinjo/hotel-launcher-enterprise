@@ -1,6 +1,9 @@
 package com.hle.launcher.fleet
 
 import android.util.Log
+import com.hle.launcher.commands.CommandExecutor
+import com.hle.launcher.commands.CommandResult
+import com.hle.launcher.commands.CommandWire
 import com.hle.launcher.enrollment.CredentialStore
 import com.hle.launcher.enrollment.DeviceCredentials
 import io.socket.client.Ack
@@ -42,6 +45,9 @@ class FleetConnection(
     private val json: Json,
     /** Called when the server confirms the connection and whenever it says the configuration changed. */
     private val onConfigChanged: suspend () -> Unit,
+    private val commands: CommandExecutor,
+    /** Reported in heartbeats; see ManagementMode. */
+    private val managementMode: () -> String?,
 ) {
     private val _state = MutableStateFlow<FleetState>(FleetState.NotEnrolled())
     val state: StateFlow<FleetState> = _state.asStateFlow()
@@ -88,6 +94,25 @@ class FleetConnection(
         socket.on(EVENT_CONFIG_CHANGED) {
             scope.launch { onConfigChanged() }
         }
+        socket.on(EVENT_COMMAND) { args ->
+            val ack = args.lastOrNull() as? Ack
+            val request = (args.firstOrNull() as? JSONObject)?.let(CommandWire::parse)
+            if (ack == null) return@on
+            if (request == null) {
+                ack.call(CommandWire.answer(CommandResult.fail("INVALID_COMMAND", "Malformed command")))
+                return@on
+            }
+            scope.launch {
+                val result = commands.execute(request)
+                Log.i(TAG, "Command ${request.type} ${if (result.succeeded) "succeeded" else "failed: ${result.code}"}")
+                ack.call(CommandWire.answer(result))
+                result.afterAnswer?.let { action ->
+                    // Give the answer time to leave the socket before, e.g., restarting.
+                    delay(AFTER_ANSWER_DELAY_MS)
+                    runCatching(action).onFailure { Log.e(TAG, "Post-command action failed", it) }
+                }
+            }
+        }
         socket.on(Socket.EVENT_DISCONNECT) { args ->
             heartbeatJob?.cancel()
             _state.value = FleetState.Disconnected(c.hotelName, args.firstOrNull()?.toString() ?: "disconnected")
@@ -127,7 +152,7 @@ class FleetConnection(
     }
 
     private fun sendHeartbeat(socket: Socket, c: DeviceCredentials) {
-        val payload = runCatching { metrics.collect() }.getOrElse {
+        val payload = runCatching { metrics.collect().copy(managementMode = managementMode()) }.getOrElse {
             Log.w(TAG, "Collecting metrics failed", it)
             return
         }
@@ -164,6 +189,8 @@ class FleetConnection(
         const val EVENT_REGISTERED = "registered"
         const val EVENT_HEARTBEAT = "heartbeat"
         const val EVENT_CONFIG_CHANGED = "configChanged"
+        const val EVENT_COMMAND = "command"
+        const val AFTER_ANSWER_DELAY_MS = 1_000L
         const val CODE_UNAUTHORIZED = "DEVICE_UNAUTHORIZED"
         const val DEFAULT_INTERVAL = 30
         const val RETRY_AFTER_SERVER_ERROR_MS = 15_000L

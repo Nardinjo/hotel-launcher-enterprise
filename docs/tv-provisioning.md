@@ -1,0 +1,40 @@
+# Provisioning TVs for remote control
+
+The launcher runs in one of three modes. It reports its mode in every heartbeat, and the web admin
+shows it on the TV's **Commands** tab. The mode decides which remote commands work.
+
+| Mode | How it gets there | Commands that work |
+| --- | --- | --- |
+| Standard app | Installed normally | Reload settings, go to home screen, volume, mute, open app, screen on |
+| Device admin | The person installing the TV accepts the admin prompt in Android settings | The above plus screen off |
+| Device owner | Provisioned on a factory-reset TV (below) | Everything, including restart and clearing app data |
+
+A command a TV cannot carry out is answered as failed with a reason, such as
+`NOT_DEVICE_OWNER`, and shows up that way in **Remote commands**. Nothing is retried silently.
+
+## Device owner with adb
+
+Android only accepts a device owner on a TV that has no accounts on it, usually straight after a
+factory reset and before signing in to Google.
+
+```bash
+adb install -r app-release.apk
+adb shell dpm set-device-owner com.hle.launcher/.security.LauncherAdminReceiver
+```
+
+`adb shell dumpsys device_policy` confirms it. The next heartbeat reports `device_owner` and restart
+and clear-app-data start working. Clearing app data needs Android 9 (API 28); older TVs answer
+`NOT_SUPPORTED`.
+
+To remove the device owner, factory-reset the TV.
+
+## Device admin only
+
+Open **Settings → Security → Device admin apps** on the TV and enable Hotel Launcher. This is
+enough to turn the screen off remotely, but not to restart.
+
+## Larger rollouts
+
+For more than a handful of TVs, use the TV vendor's provisioning tools (QR or NFC provisioning,
+or the hospitality mode most hotel TV vendors offer) with the component name
+`com.hle.launcher/.security.LauncherAdminReceiver`.

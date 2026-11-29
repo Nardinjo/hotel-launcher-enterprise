@@ -57,7 +57,7 @@ export const PERMISSION_GROUPS = {
       'devices.update': 'Edit, group and assign devices',
       'devices.delete': 'Remove devices',
       'devices.command': 'Send standard remote commands',
-      'devices.command.privileged': 'Factory reset, remote shell and ADB commands',
+      'devices.command.privileged': 'Destructive commands such as clearing app data',
     },
   },
   branding: {

@@ -1,6 +1,8 @@
 package com.hle.launcher
 
 import android.app.Application
+import com.hle.launcher.commands.AndroidDeviceControls
+import com.hle.launcher.commands.CommandExecutor
 import com.hle.launcher.database.AppDatabase
 import com.hle.launcher.enrollment.CredentialStore
 import com.hle.launcher.enrollment.EnrollmentRepository
@@ -43,7 +45,17 @@ class AppContainer(app: Application) {
     val enrollment = EnrollmentRepository(apiClientFactory, serverConfig::current, credentials, deviceIdentity::registration)
     val guestConfig = GuestConfigRepository(database.configDao(), credentials, apiClientFactory)
     val logoLoader = LogoLoader(apiClientFactory.http, app.cacheDir)
-    val fleetConnection = FleetConnection(appScope, credentials, MetricsCollector(app), apiClientFactory.json) { guestConfig.refresh() }
+    val deviceControls = AndroidDeviceControls(app)
+    val commandExecutor = CommandExecutor(deviceControls) { guestConfig.refresh() }
+    val fleetConnection = FleetConnection(
+        scope = appScope,
+        store = credentials,
+        metrics = MetricsCollector(app),
+        json = apiClientFactory.json,
+        onConfigChanged = { guestConfig.refresh() },
+        commands = commandExecutor,
+        managementMode = { runCatching { deviceControls.managementMode().wire }.getOrNull() },
+    )
 }
 
 val Application.container: AppContainer get() = (this as HotelLauncherApp).container

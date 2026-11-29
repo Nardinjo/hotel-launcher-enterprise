@@ -1,3 +1,4 @@
+import type { ManagementMode } from './commands.js';
 export type HotelStatus = 'active' | 'inactive';
 
 export interface Hotel {
@@ -213,6 +214,8 @@ export interface Device {
   registeredAt: string;
   /** Free-form labels such as "lobby" or "suites", used to filter and target TVs. */
   tags: string[];
+  /** How the launcher is provisioned, as last reported; null before the first report. */
+  managementMode: ManagementMode | null;
 }
 
 /** Lower-case letters, digits and dashes, 1-40 characters. */

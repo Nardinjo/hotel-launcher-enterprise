@@ -139,6 +139,24 @@ other hotels answer 404.
 Media files are served at `/media/...` (outside `/api/v1`), public and cached as immutable; logo names
 change with their content.
 
+## Remote commands
+
+| Method | Path | Permission | Notes |
+| --- | --- | --- | --- |
+| POST | `/commands` | `devices.command` (+ `devices.command.privileged` for `clear_app_data`) | Body: `type`, `payload`, `target`, optional `ttlMinutes` (1–1,440, default 15). `target` is `{ deviceIds }` or `{ hotelId, tag?, onlineOnly? }`; up to 5,000 TVs, 422 when none match. Returns the `CommandBatch`; audited as `device.command` |
+| GET | `/commands` | `devices.read` | Batches newest first, optional `hotelId`. Each has `type`, `payload`, `targetLabel`, `total` and `counts` per status |
+| GET | `/commands/:id` | `devices.read` | One batch |
+| GET | `/commands/:id/devices` | `devices.read` | Per-TV commands, optional `status`. Each has the TV's `status`, its answer `message` and times |
+| POST | `/commands/:id/cancel` | `devices.command` | Cancels the TVs that have not received it yet; audited as `device.command_cancel` |
+| GET | `/devices/:id/commands` | `devices.read` | Commands sent to one TV, newest first |
+
+Command types and payloads: `reload_config`, `go_home`, `set_volume` (`{ level: 0–100 }`), `mute`,
+`unmute`, `launch_app` (`{ packageName }`), `screen_off`, `screen_on`, `reboot`, `clear_app_data`
+(`{ packageName }`). Statuses: `queued` (waiting for the TV to connect), `sent`, `succeeded`,
+`failed`, `expired` (the TV did not connect within `ttlMinutes`), `cancelled`. Batches are kept 90
+days. Which commands a TV can carry out depends on how it is provisioned, see
+[TV provisioning](tv-provisioning.md).
+
 ## Dashboard and alerts
 
 | Method | Path | Permission | Notes |
@@ -175,6 +193,7 @@ Authenticated with `auth: { token: <accessToken> }`; failed handshakes carry `er
 | server → client | `deviceOnline` / `deviceOffline` | `{ deviceId, hotelId }` |
 | server → client | `deviceUpdate` | `Device` |
 | server → client | `alerts` | `Alert` (raised, acknowledged or resolved) |
+| server → client | `commandUpdate` | `{ batchId, commandId, deviceId, hotelId, status }` whenever a TV's command changes status |
 
 ### `/device` namespace
 
@@ -188,4 +207,11 @@ Authenticated with `auth: { deviceId, secret }` from registration. A rejected TV
 | server → client | `configChanged` | none; fetch `/device/config` again |
 | client → server | `heartbeat` (ack) | `{ launcherVersion?, ipAddress?, metrics: { cpuPercent?, memoryUsedMb?, memoryTotalMb?, storageUsedMb?, storageTotalMb?, temperatureC?, uptimeSeconds?, wifiRssi?, networkType?, foregroundApp? } }` → `{ ok, status }` |
 
-Remote commands (`command`, `commandResult`) arrive with Phase 6.
+| client → server | `heartbeat` also carries | `managementMode`: `device_owner`, `device_admin` or `standard` |
+| server → client | `command` (ack) | `{ id, type, payload }` → the TV answers `{ status: "succeeded" \| "failed", message?, code? }` within 20 s |
+
+A TV gets its waiting commands, oldest first and one at a time, when it connects and whenever a new
+one is sent. Each command is delivered at most once: a TV that does not answer within 20 s has the
+command marked failed (it is not sent again). Failure codes used by the launcher: `NOT_DEVICE_OWNER`,
+`NOT_DEVICE_ADMIN`, `APP_NOT_INSTALLED`, `NOT_LAUNCHABLE`, `VOLUME_FIXED`, `NOT_SUPPORTED`,
+`INVALID_PAYLOAD`, `UNSUPPORTED`.

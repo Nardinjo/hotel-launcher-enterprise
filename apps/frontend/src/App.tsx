@@ -6,6 +6,7 @@ import { AppLayout } from './layouts/AppLayout';
 import { AccountPage } from './pages/account/AccountPage';
 import { AlertsPage } from './pages/alerts/AlertsPage';
 import { AuditLogPage } from './pages/audit/AuditLogPage';
+import { CommandsPage } from './pages/commands/CommandsPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { DevicesPage } from './pages/devices/DevicesPage';
 import { HotelDetailPage } from './pages/hotels/HotelDetailPage';
@@ -60,6 +61,7 @@ export function App() {
           <Route path="/fleet/hotels" element={<RequirePermission permissions={['hotels.read']}><HotelsPage /></RequirePermission>} />
           <Route path="/fleet/hotels/:hotelId" element={<RequirePermission permissions={['hotels.read']}><HotelDetailPage /></RequirePermission>} />
           <Route path="/fleet/devices" element={<RequirePermission permissions={['devices.read']}><DevicesPage /></RequirePermission>} />
+          <Route path="/fleet/commands" element={<RequirePermission permissions={['devices.read']}><CommandsPage /></RequirePermission>} />
           <Route path="/fleet/alerts" element={<RequirePermission permissions={['monitoring.read']}><AlertsPage /></RequirePermission>} />
           <Route path="/admin/users" element={<RequirePermission permissions={['users.read']}><UsersPage /></RequirePermission>} />
           <Route path="/admin/roles" element={<RequirePermission permissions={['roles.read']}><RolesPage /></RequirePermission>} />

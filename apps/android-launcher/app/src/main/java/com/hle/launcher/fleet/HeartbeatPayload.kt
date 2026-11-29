@@ -7,6 +7,8 @@ import kotlinx.serialization.Serializable
 data class HeartbeatPayload(
     val launcherVersion: String,
     val ipAddress: String? = null,
+    /** device_owner, device_admin or standard: tells the server which commands can work. */
+    val managementMode: String? = null,
     val metrics: HeartbeatMetrics,
 )
 

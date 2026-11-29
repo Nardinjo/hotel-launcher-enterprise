@@ -1,4 +1,4 @@
-import type { Alert, AlertSeverity, AlertStatus, Device, DeviceMetrics, DeviceStatus, EnrollmentToken, Hotel, HotelStatus, Room, RoomStatus, RoomStay } from '@hle/shared';
+import type { Alert, AlertSeverity, AlertStatus, Device, DeviceMetrics, DeviceStatus, EnrollmentToken, Hotel, HotelStatus, ManagementMode, Room, RoomStatus, RoomStay } from '@hle/shared';
 import { parseJson, toIso, toIsoRequired } from '../utils/time.js';
 
 type Ts = string | Date;
@@ -186,6 +186,7 @@ export interface DeviceRow {
   ip_address: string;
   status: DeviceStatus;
   metrics: unknown;
+  management_mode?: ManagementMode | null;
   last_seen_at: Ts | null;
   registered_at: Ts;
   updated_at: Ts;
@@ -219,6 +220,7 @@ export function toDevice(row: DeviceListRow, tags: string[] = []): Device {
     lastSeenAt: toIso(row.last_seen_at),
     registeredAt: toIsoRequired(row.registered_at),
     tags,
+    managementMode: row.management_mode ?? null,
   };
 }
 
