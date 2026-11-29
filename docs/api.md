@@ -289,13 +289,59 @@ days. Which commands a TV can carry out depends on how it is provisioned, see
 | GET | `/alerts` | `monitoring.read` | Filters: `status` (`open`, `acknowledged`, `resolved`, `active`), `severity`, `hotelId`, `deviceId` |
 | POST | `/alerts/:id/acknowledge`, `/alerts/:id/resolve` | `monitoring.manage` | |
 
-Alerts are raised and cleared automatically: `device_offline` when a TV misses heartbeats for 120 s,
-`device_high_temperature` at 75 °C, `device_low_storage` under 10 % free, `device_low_memory` under
-5 % free.
+Alerts are raised and cleared automatically by the rules under [Monitoring](#monitoring). An alert
+has a TV (`deviceId`) or, for a hotel outage, only a hotel.
 
 Recorded actions in Phase 2 add `hotel.*`, `room.*`, `enrollment_token.create`, `enrollment_token.revoke`,
 `device.register` (failures recorded with outcome `failure`), `hotel.logo_update`, `hotel.logo_remove`, `room.import`, `device.update`, `device.delete`, `alert.acknowledge`,
 `alert.resolve`.
+
+## Monitoring
+
+| Method | Path | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/monitoring/overview?days=14&hotelId=` | `monitoring.read` | `MonitoringOverview`: per hotel `total`, `online`, `warning`, `offline` TVs, `activeAlerts`, `criticalAlerts` and `maintenanceUntil`; `trend` of alerts raised per UTC day by severity (`days` 1–90); `byType` with `active`, `raised` and `medianMinutesToResolve`; the five `noisiestDevices` |
+| GET | `/monitoring/rules` | `monitoring.read` | `{ defaults, hotels }`: the rule set, and the hotels (within the user's access) that override some rules |
+| PUT | `/monitoring/rules/defaults` | `monitoring.manage`, every hotel | Body: every rule type, each `{ enabled, severity, threshold }`. 403 for staff limited to some hotels |
+| PUT | `/monitoring/rules/hotels/:hotelId` | `monitoring.manage` | Body: the rules this hotel sets differently; `{}` returns it to the defaults |
+| GET | `/monitoring/maintenance?hotelId=` | `monitoring.read` | Windows that end in the future or ended in the last 7 days, with `active` |
+| POST | `/monitoring/maintenance` | `monitoring.manage` | Body: `hotelId`, `startsAt`, `endsAt` (ISO 8601 with offset; at most 14 days, ending in the future), `reason` |
+| DELETE | `/monitoring/maintenance/:id` | `monitoring.manage` | Deletes a planned window or ends a running one now; 409 once it has ended |
+| GET | `/monitoring/notifications/settings` | `monitoring.read` | `{ emailConfigured }` (the server has `SMTP_URL`) |
+| GET | `/monitoring/notifications/channels` | `monitoring.read` | Channels: `name`, `kind` (`webhook`, `email`), `url`, `secret`, `emails`, `minSeverity`, `hotels` (empty for every hotel), `notifyResolved`, `enabled`, `lastDelivery` |
+| POST | `/monitoring/notifications/channels` | `monitoring.manage` | Body: `name`, `kind`, `url` (webhook, http or https), `emails` (email, 1–20), `minSeverity`, `hotelIds`, `notifyResolved`, `enabled`. A webhook gets a new signing `secret`. 422 for email when SMTP is not set up, and for an empty `hotelIds` from staff limited to some hotels |
+| PUT | `/monitoring/notifications/channels/:id` | `monitoring.manage` | Same body; the kind cannot change |
+| DELETE | `/monitoring/notifications/channels/:id` | `monitoring.manage` | |
+| POST | `/monitoring/notifications/channels/:id/test` | `monitoring.manage` | Sends a test message once and returns the delivery |
+| POST | `/monitoring/notifications/channels/:id/rotate-secret` | `monitoring.manage` | New webhook signing key |
+| GET | `/monitoring/notifications/deliveries?channelId=&limit=100` | `monitoring.read` | Newest first (up to 500): `event` (`raised`, `resolved`, `test`), `status` (`sent`, `failed`), `attempts`, `error`, the alert's message. Kept 30 days |
+
+Rules (`ALERT_RULE_TYPES`, defaults in `ALERT_RULE_DEFAULTS`):
+
+| Type | Threshold | Default | Checked |
+| --- | --- | --- | --- |
+| `device_offline` | minutes without a heartbeat | 10, warning | every 30 s; cleared by the next heartbeat |
+| `device_high_temperature` | °C | 75, warning | on each heartbeat |
+| `device_low_storage` | % free | 10, warning | on each heartbeat |
+| `device_low_memory` | % free | 5, warning | on each heartbeat |
+| `hotel_outage` | % of the hotel's TVs offline (hotels with 3 or more TVs) | 30, critical | every 30 s; one alert per hotel |
+
+A TV or hotel has at most one unresolved alert per type. Turning a rule off resolves its unresolved
+alerts. During a hotel's maintenance window no new alerts are raised for it; alerts that were open
+stay open and still resolve. Rule and maintenance changes apply within 15 seconds.
+
+Each raised alert (and each resolved one, for channels that want it) is sent to the enabled
+channels whose severity and hotels match; alerts without a hotel go only to channels for every
+hotel. A webhook receives a `POST` with `{ event, text, alert, sentAt }`, the headers
+`X-HLE-Event` and `X-HLE-Signature: sha256=<hex HMAC-SHA256 of the body with the channel secret>`;
+`text` is one readable line, which chat tools with incoming webhooks display. Any 2xx answer counts
+as delivered; redirects are not followed. A delivery is tried 3 times (at once, after 10 s and after
+60 s). Email goes through `SMTP_URL` from `SMTP_FROM`, with a link to the alerts page when
+`ADMIN_URL` is set.
+
+Recorded actions: `monitoring.rules_update`, `maintenance.create`, `maintenance.end`,
+`maintenance.delete`, `notification.channel_create`, `notification.channel_update`,
+`notification.channel_rotate_secret`, `notification.channel_delete`.
 
 ## Realtime (Socket.IO)
 

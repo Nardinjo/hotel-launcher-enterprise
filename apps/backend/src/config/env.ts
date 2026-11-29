@@ -37,6 +37,12 @@ const schema = z
     /** Package name of the launcher; OTA only accepts builds of this package. */
     LAUNCHER_PACKAGE: z.string().regex(PACKAGE_NAME_PATTERN).default(LAUNCHER_PACKAGE_DEFAULT),
 
+    /** SMTP server for email alerts, e.g. smtp://user:pass@mail.example.com:587 or smtps://…:465. Email channels need it. */
+    SMTP_URL: z.string().regex(/^smtps?:\/\//, 'SMTP_URL must start with smtp:// or smtps://').optional(),
+    SMTP_FROM: z.string().default('Hotel Launcher <alerts@localhost>'),
+    /** Address of the web admin, used for links in alert notifications. */
+    ADMIN_URL: z.url().optional(),
+
     BOOTSTRAP_ADMIN_EMAIL: z.string().optional(),
     BOOTSTRAP_ADMIN_PASSWORD: z.string().optional(),
     BOOTSTRAP_ADMIN_NAME: z.string().default('Platform Administrator'),

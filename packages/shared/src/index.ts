@@ -7,3 +7,4 @@ export * from './branding.js';
 export * from './iptv.js';
 export * from './apps.js';
 export * from './ota.js';
+export * from './monitoring.js';

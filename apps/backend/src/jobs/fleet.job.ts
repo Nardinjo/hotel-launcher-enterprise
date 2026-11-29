@@ -3,6 +3,7 @@ import { logger } from '../config/logger.js';
 import { DeviceRepository } from '../repositories/device.repository.js';
 import { commandService } from '../services/command.service.js';
 import { deviceService } from '../services/device.service.js';
+import { monitoringService } from '../services/monitoring.service.js';
 
 export const SNAPSHOT_INTERVAL_MS = 5 * 60_000;
 const SWEEP_INTERVAL_MS = 30_000;
@@ -33,6 +34,12 @@ export function startFleetJobs(): () => void {
       if (n) logger.info({ devices: n }, 'Marked silent devices offline');
     } catch (err) {
       logger.error({ err }, 'Device offline sweep failed');
+    }
+    try {
+      const raised = await monitoringService.evaluate();
+      if (raised.offline || raised.outages) logger.info(raised, 'Raised offline and outage alerts');
+    } catch (err) {
+      logger.error({ err }, 'Alert evaluation failed');
     }
     try {
       const expired = await commandService.expireDue();

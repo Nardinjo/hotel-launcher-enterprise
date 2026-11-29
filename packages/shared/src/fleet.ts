@@ -380,9 +380,3 @@ export interface SystemHealth {
   realtime: { adminClients: number; deviceClients: number };
 }
 
-/** Thresholds after which a heartbeat marks a TV as "warning". */
-export const DEVICE_WARNING_THRESHOLDS = {
-  temperatureC: 75,
-  storageFreePercent: 10,
-  memoryFreePercent: 5,
-} as const;

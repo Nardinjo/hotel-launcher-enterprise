@@ -17,7 +17,7 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import type { Device, DeviceMetrics } from '@hle/shared';
-import { DEVICE_WARNING_THRESHOLDS } from '@hle/shared';
+import { ALERT_RULE_DEFAULTS } from '@hle/shared';
 import { errorMessage } from '../../api/client';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { QueryState } from '../../components/QueryState';
@@ -58,14 +58,14 @@ function Meter({ label, used, total, unit, warnAt }: { label: string; used?: num
 function MetricsPanel({ m }: { m: DeviceMetrics }) {
   const rows: [string, string][] = [];
   if (m.cpuPercent !== undefined) rows.push(['CPU', `${Math.round(m.cpuPercent)}%`]);
-  if (m.temperatureC !== undefined) rows.push(['Temperature', `${m.temperatureC.toFixed(1)} °C${m.temperatureC >= DEVICE_WARNING_THRESHOLDS.temperatureC ? ' (high)' : ''}`]);
+  if (m.temperatureC !== undefined) rows.push(['Temperature', `${m.temperatureC.toFixed(1)} °C${m.temperatureC >= ALERT_RULE_DEFAULTS.device_high_temperature.threshold ? ' (high)' : ''}`]);
   if (m.uptimeSeconds !== undefined) rows.push(['Uptime', formatUptime(m.uptimeSeconds)]);
   if (m.networkType) rows.push(['Network', m.networkType === 'wifi' && m.wifiRssi !== undefined ? `Wi-Fi (${m.wifiRssi} dBm)` : m.networkType === 'ethernet' ? 'Ethernet' : m.networkType === 'wifi' ? 'Wi-Fi' : 'Other']);
   if (m.foregroundApp) rows.push(['Foreground app', m.foregroundApp]);
   return (
     <Stack spacing={2}>
-      <Meter label="Memory" used={m.memoryUsedMb} total={m.memoryTotalMb} unit="MB" warnAt={100 - DEVICE_WARNING_THRESHOLDS.memoryFreePercent} />
-      <Meter label="Storage" used={m.storageUsedMb} total={m.storageTotalMb} unit="MB" warnAt={100 - DEVICE_WARNING_THRESHOLDS.storageFreePercent} />
+      <Meter label="Memory" used={m.memoryUsedMb} total={m.memoryTotalMb} unit="MB" warnAt={100 - ALERT_RULE_DEFAULTS.device_low_memory.threshold} />
+      <Meter label="Storage" used={m.storageUsedMb} total={m.storageTotalMb} unit="MB" warnAt={100 - ALERT_RULE_DEFAULTS.device_low_storage.threshold} />
       <InfoList rows={rows} />
     </Stack>
   );

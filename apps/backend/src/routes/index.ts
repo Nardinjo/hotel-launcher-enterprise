@@ -7,6 +7,7 @@ import { permissionRouter, roleRouter } from './role.routes.js';
 import { lineupRouter } from './iptv.routes.js';
 import { appRouter } from './app.routes.js';
 import { otaRouter } from './ota.routes.js';
+import { monitoringRouter } from './monitoring.routes.js';
 import { otaController } from '../controllers/ota.controller.js';
 import { appController } from '../controllers/app.controller.js';
 import { iptvController } from '../controllers/iptv.controller.js';
@@ -47,5 +48,6 @@ protectedRouter.use('/themes', themeRouter);
 protectedRouter.use('/iptv/lineups', lineupRouter);
 protectedRouter.use('/apps', appRouter);
 protectedRouter.use('/ota', otaRouter);
+protectedRouter.use('/monitoring', monitoringRouter);
 
 apiRouter.use(protectedRouter);

@@ -31,3 +31,13 @@ audited) and streamed live to authorised admins over Socket.IO.
 Helmet (strict CSP for the JSON API, frame-ancestors none), CORS allow-list from `CORS_ORIGINS`,
 `Cache-Control: no-store`, 1 MB JSON body limit, global rate limit, request ids on every response.
 `COOKIE_SECURE=true` is enforced in production. TLS termination (Nginx + Let's Encrypt) is part of Phase 20.
+
+## Alert notifications
+
+- Webhook requests carry `X-HLE-Signature`, an HMAC-SHA256 of the body with a per-channel key, so a
+  receiver can reject anything not sent by the platform. Keys can be rotated from the channel.
+- Webhook URLs are entered by staff with `monitoring.manage` and are called from the API server, so
+  they can reach whatever the server's network can. Redirects are not followed and each call times
+  out after 10 seconds. Restricting the reachable addresses is part of security hardening (Phase 17).
+- Staff limited to some hotels only see and change channels that are only for their hotels, and
+  cannot create channels for every hotel.

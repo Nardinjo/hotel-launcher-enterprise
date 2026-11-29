@@ -91,8 +91,9 @@ Android unit tests, lint and debug APK build.
 | 8 | IPTV: shared channel lineups, M3U import and export with dry run and in-place matching, XMLTV programme guide (plain or gzipped), per-hotel assignment, and a live TV player on the TV with channel list, number entry and now/next | Done |
 | 9 | Apps: APK upload with manifest reading, preinstalled apps, per-hotel version rollout and rollback, home-screen order and icons, per-TV install status, and silent install on device-owner TVs | Done |
 | 10 | OTA: launcher build upload, update campaigns per hotel and tag with staged rollout (5% to 100%), hotel-local install windows, automatic pause after failures, per-TV progress, and silent self-update on device-owner TVs that waits for the home screen | Done |
-| 11 | Monitoring | Next |
-| 12–20 | Remote assistance, media, messaging, analytics, administration, security hardening, performance, testing, deployment | Planned |
+| 11 | Monitoring: alert rules with per-hotel overrides (offline TVs, hotel outages, temperature, storage, memory), maintenance windows, notifications by signed webhook and email with a delivery log, and an overview of hotel health, alert trends and time to resolve | Done |
+| 12 | Remote assistance | Next |
+| 13–20 | Media, messaging, analytics, administration, security hardening, performance, testing, deployment | Planned |
 
 ## Documentation
 

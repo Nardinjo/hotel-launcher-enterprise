@@ -24,6 +24,7 @@ import { SeverityChip } from '../../components/fleet/SeverityChip';
 import { useAuth } from '../../context/AuthContext';
 import { useAlertList, useAlertMutations, useHotelOptions } from '../../hooks/fleetQueries';
 import { useFleetRealtime } from '../../hooks/useFleetRealtime';
+import { alertTypeLabel } from '../../utils/alerts';
 import { formatDateTime, formatRelative } from '../../utils/format';
 import { DeviceDetailDrawer } from '../devices/DeviceDetailDrawer';
 
@@ -51,7 +52,7 @@ export function AlertsPage() {
 
   return (
     <>
-      <PageHeader title="Alerts" subtitle="Raised automatically from TV heartbeats: offline TVs, high temperature, low storage and memory." />
+      <PageHeader title="Alerts" subtitle="Raised automatically by the rules under Monitoring: offline TVs, hotel outages, high temperature, low storage and memory." />
       <Card>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ p: 2 }}>
           <TextField select label="Status" value={status} onChange={(e) => { setStatus(e.target.value as typeof status); setPage(0); }} sx={{ minWidth: 180 }}>
@@ -90,6 +91,7 @@ export function AlertsPage() {
                   <TableRow key={a.id} hover>
                     <TableCell><SeverityChip severity={a.severity} /></TableCell>
                     <TableCell>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{alertTypeLabel(a.type)}</Typography>
                       <Typography variant="body2">{a.message}</Typography>
                       {a.deviceId && (
                         <Button size="small" sx={{ p: 0, minWidth: 0, textTransform: 'none' }} onClick={() => setDevice(a.deviceId)}>

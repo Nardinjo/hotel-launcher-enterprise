@@ -5,6 +5,7 @@ import { AlertRepository, type AlertListFilter } from '../repositories/alert.rep
 import { eventBus } from '../realtime/event-bus.js';
 import { Errors } from '../utils/errors.js';
 import { nowIso } from '../utils/time.js';
+import { alertRules } from './alert-rules.js';
 import { auditService } from './audit.service.js';
 import { assertHotelAccess, type HotelScope } from './hotel-scope.js';
 import type { RequestContext } from './request-context.js';
@@ -29,9 +30,14 @@ export class AlertService {
     return alert;
   }
 
-  /** Raises an alert unless the same device already has an unresolved alert of that type. */
+  /**
+   * Raises an alert unless the same device (or, for a hotel-wide alert, the hotel) already has an
+   * unresolved alert of that type, or the hotel is in a maintenance window.
+   */
   async raise(input: RaiseAlertInput): Promise<Alert | null> {
     if (input.deviceId && (await this.alerts.findActive(input.deviceId, input.type))) return null;
+    if (!input.deviceId && input.hotelId && (await this.alerts.findActiveForHotel(input.hotelId, input.type))) return null;
+    if (input.hotelId && (await alertRules.inMaintenance()).has(input.hotelId)) return null;
     const row: AlertRow = {
       id: randomUUID(),
       hotel_id: input.hotelId,
@@ -47,15 +53,33 @@ export class AlertService {
       resolved_at: null,
     };
     await this.alerts.insert(row);
-    return this.publish(row.id);
+    const alert = await this.publish(row.id);
+    eventBus.emit('alert.raised', alert);
+    return alert;
+  }
+
+  private async close(id: string): Promise<Alert> {
+    await this.alerts.update(id, { status: 'resolved', resolved_at: nowIso() });
+    const alert = await this.publish(id);
+    eventBus.emit('alert.resolved', alert);
+    return alert;
   }
 
   /** Resolves the unresolved alert of a type for a device, if one exists. */
   async resolveForDevice(deviceId: string, type: string): Promise<void> {
     const active = await this.alerts.findActive(deviceId, type);
-    if (!active) return;
-    await this.alerts.update(active.id, { status: 'resolved', resolved_at: nowIso() });
-    await this.publish(active.id);
+    if (active) await this.close(active.id);
+  }
+
+  /** Resolves the unresolved hotel-wide alert of a type, if one exists. */
+  async resolveForHotel(hotelId: string, type: string): Promise<void> {
+    const active = await this.alerts.findActiveForHotel(hotelId, type);
+    if (active) await this.close(active.id);
+  }
+
+  /** Resolves an alert whose condition no longer applies (its rule was turned off). */
+  async resolveById(id: string): Promise<void> {
+    await this.close(id);
   }
 
   list(scope: HotelScope, filter: AlertListFilter, page: { page: number; pageSize: number }): Promise<Paginated<Alert>> {
@@ -77,9 +101,8 @@ export class AlertService {
     if (!row) throw Errors.notFound('Alert');
     assertHotelAccess(scope, row.hotel_id, 'Alert');
     if (row.status === 'resolved') throw Errors.conflict('Alert is already resolved');
-    await this.alerts.update(id, { status: 'resolved', resolved_at: nowIso() });
     await auditService.record(ctx, { action: 'alert.resolve', entityType: 'alert', entityId: id, metadata: { type: row.type, deviceId: row.device_id } });
-    return this.publish(id);
+    return this.close(id);
   }
 }
 

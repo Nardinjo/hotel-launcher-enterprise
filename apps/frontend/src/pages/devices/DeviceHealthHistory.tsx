@@ -6,7 +6,7 @@ import QrCode2Outlined from '@mui/icons-material/QrCode2Outlined';
 import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
 import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent';
-import { DEVICE_WARNING_THRESHOLDS, type DeviceEvent, type DeviceMetricSample } from '@hle/shared';
+import { ALERT_RULE_DEFAULTS, type DeviceEvent, type DeviceMetricSample } from '@hle/shared';
 import { QueryState } from '../../components/QueryState';
 import { useDeviceHistory } from '../../hooks/fleetQueries';
 import { useChartColors } from '../../utils/chartTheme';
@@ -25,8 +25,8 @@ interface Point { at: number; value: number | null }
 
 const METRICS: { key: MetricKey; title: string; unit: string; domain: [number | 'auto', number | 'auto']; warnAt?: number }[] = [
   { key: 'cpuPercent', title: 'CPU', unit: '%', domain: [0, 100] },
-  { key: 'memoryUsedPercent', title: 'Memory used', unit: '%', domain: [0, 100], warnAt: 100 - DEVICE_WARNING_THRESHOLDS.memoryFreePercent },
-  { key: 'temperatureC', title: 'Temperature', unit: ' °C', domain: ['auto', 'auto'], warnAt: DEVICE_WARNING_THRESHOLDS.temperatureC },
+  { key: 'memoryUsedPercent', title: 'Memory used', unit: '%', domain: [0, 100], warnAt: 100 - ALERT_RULE_DEFAULTS.device_low_memory.threshold },
+  { key: 'temperatureC', title: 'Temperature', unit: ' °C', domain: ['auto', 'auto'], warnAt: ALERT_RULE_DEFAULTS.device_high_temperature.threshold },
   { key: 'wifiRssi', title: 'Wi-Fi signal', unit: ' dBm', domain: [-100, -20] },
 ];
 
