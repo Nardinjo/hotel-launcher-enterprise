@@ -166,14 +166,19 @@ export function WelcomePreview({ settings: s, assets, hotel, theme, themeMediaPa
               <Box sx={{ bgcolor: card, borderRadius: dp(12), p: dp(14), display: 'flex', gap: dp(14), alignItems: 'center' }}>
                 {s.wifi.showQr && (
                   <Box sx={{ bgcolor: '#fff', p: dp(6), borderRadius: dp(6), lineHeight: 0, flexShrink: 0 }}>
-                    <QRCodeSVG value={wifiQrPayload(hotel.wifiSsid, hotel.wifiPassword, s.wifi.security)} size={256} style={{ width: dp(88), height: dp(88) }} aria-label="Wi-Fi QR code" />
+                    <QRCodeSVG value={wifiQrPayload(hotel.wifiSsid, hotel.wifiPassword, s.wifi.security)} size={256} style={{ width: dp(60), height: dp(60) }} aria-label="Wi-Fi QR code" />
                   </Box>
                 )}
                 <Box sx={{ minWidth: 0, fontSize: dp(13) }}>
                   <Box sx={{ fontSize: dp(17), fontWeight: 700 }}>{t.wifi}</Box>
-                  <Box sx={{ color: secondary }}>{t.network}</Box>
-                  <Box sx={{ fontWeight: 700, wordBreak: 'break-all' }}>{hotel.wifiSsid}</Box>
-                  {hotel.wifiPassword && s.wifi.security !== 'nopass' && (
+                  {/* The QR code carries the network and password; they are written out only without it. */}
+                  {!s.wifi.showQr && (
+                    <>
+                      <Box sx={{ color: secondary }}>{t.network}</Box>
+                      <Box sx={{ fontWeight: 700, wordBreak: 'break-all' }}>{hotel.wifiSsid}</Box>
+                    </>
+                  )}
+                  {!s.wifi.showQr && hotel.wifiPassword && s.wifi.security !== 'nopass' && (
                     <>
                       <Box sx={{ color: secondary }}>{t.password}</Box>
                       <Box sx={{ fontWeight: 700, wordBreak: 'break-all' }}>{hotel.wifiPassword}</Box>
