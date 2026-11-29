@@ -17,7 +17,9 @@ describe('content that reaches the TVs', () => {
 
     // The preview follows the edits before they are saved.
     const preview = screen.getByRole('img', { name: 'Preview of the TV welcome screen' });
-    expect(within(preview).getByText('Harbour-Guest')).toBeInTheDocument();
+    // The network name is inside the QR code, not written out.
+    expect(within(preview).getByLabelText('Wi-Fi QR code')).toBeInTheDocument();
+    expect(within(preview).queryByText('Harbour-Guest')).not.toBeInTheDocument();
     expect(within(preview).getByText('Happy hour')).toBeInTheDocument();
     expect(within(preview).queryByText('Spa')).not.toBeInTheDocument();
 
