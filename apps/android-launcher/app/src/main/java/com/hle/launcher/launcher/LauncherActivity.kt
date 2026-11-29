@@ -8,6 +8,7 @@ import android.text.format.DateFormat
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -15,6 +16,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.hle.launcher.R
 import com.hle.launcher.branding.ThemeStyle
 import com.hle.launcher.databinding.ActivityLauncherBinding
@@ -35,6 +37,9 @@ import kotlinx.coroutines.launch
 class LauncherActivity : AppCompatActivity() {
     private lateinit var binding: ActivityLauncherBinding
     private val viewModel: LauncherViewModel by viewModels()
+    private val appTiles = AppTileAdapter { tile ->
+        if (!viewModel.launch(tile.packageName)) Toast.makeText(this, getString(R.string.app_cannot_open, tile.label), Toast.LENGTH_SHORT).show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,6 +57,8 @@ class LauncherActivity : AppCompatActivity() {
         binding.watchTvButton.setOnClickListener {
             startActivity(Intent(this, PlayerActivity::class.java))
         }
+        binding.appsRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        binding.appsRow.adapter = appTiles
         binding.settingsButton.requestFocus()
 
         // HOME activity: Back must never leave the launcher.
@@ -67,6 +74,7 @@ class LauncherActivity : AppCompatActivity() {
                 launch { viewModel.style.collect(::applyStyle) }
                 launch { viewModel.wallpaper.collect(::showWallpaper) }
                 launch { viewModel.hasLiveTv.collect(::renderLiveTv) }
+                launch { viewModel.homeApps.collect(::renderApps) }
                 launch {
                     viewModel.logo.collect { bitmap ->
                         binding.logo.setImageBitmap(bitmap)
@@ -178,6 +186,11 @@ class LauncherActivity : AppCompatActivity() {
         binding.watchTvButton.visibility = if (available) View.VISIBLE else View.GONE
         if (available && !wasVisible && binding.enrollButton.visibility != View.VISIBLE) binding.watchTvButton.requestFocus()
         if (!available && wasVisible && binding.watchTvButton.hasFocus()) binding.settingsButton.requestFocus()
+    }
+
+    private fun renderApps(tiles: List<HomeTile>) {
+        appTiles.update(tiles)
+        binding.appsRow.visibility = if (tiles.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private companion object {

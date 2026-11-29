@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Live TV over UDP/RTP multicast on Wi-Fi. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- Installs, updates and rolls back the hotel's apps (silently only as device owner). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <!-- Android 11+ package visibility: remote "open app" and "clear app data" act on launchable apps. -->
     <queries>
@@ -96,6 +99,10 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".apps.PackageResultReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".security.LauncherAdminReceiver"

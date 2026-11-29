@@ -5,8 +5,7 @@ import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { THEME_WALLPAPER_MAX, WALLPAPER_MAX_BYTES } from '@hle/shared';
-
-const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+import { IMAGE_TYPES } from '../../utils/images';
 
 interface Props {
   files: string[];
@@ -33,7 +32,7 @@ export function WallpaperList({ files, mediaPath, disabled, uploading, onUpload,
     if (input.current) input.current.value = '';
     setError(null);
     for (const file of files) {
-      if (!TYPES.includes(file.type)) { setError(`${file.name}: use a PNG, JPEG or WebP image.`); return; }
+      if (!IMAGE_TYPES.includes(file.type)) { setError(`${file.name}: use a PNG, JPEG or WebP image.`); return; }
       if (file.size > WALLPAPER_MAX_BYTES) { setError(`${file.name} is larger than ${WALLPAPER_MAX_BYTES / 1024 / 1024} MB.`); return; }
       try {
         await onUpload(file);
@@ -62,7 +61,7 @@ export function WallpaperList({ files, mediaPath, disabled, uploading, onUpload,
           ))}
         </Box>
       )}
-      <input ref={input} type="file" accept={TYPES.join(',')} multiple hidden onChange={(e) => void pick(e.target.files)} aria-label="Wallpaper files" />
+      <input ref={input} type="file" accept={IMAGE_TYPES.join(',')} multiple hidden onChange={(e) => void pick(e.target.files)} aria-label="Wallpaper files" />
       {!disabled && (
         <Button variant="outlined" startIcon={<UploadFileOutlined />} onClick={() => input.current?.click()} loading={uploading} disabled={full}>
           Upload wallpapers

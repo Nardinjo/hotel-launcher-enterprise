@@ -1,8 +1,11 @@
 package com.hle.launcher
 
 import android.app.Application
+import com.hle.launcher.apps.AppManager
+import com.hle.launcher.branding.MediaCache
 import com.hle.launcher.commands.AndroidDeviceControls
 import com.hle.launcher.commands.CommandExecutor
+import com.hle.launcher.commands.ManagementMode
 import com.hle.launcher.database.AppDatabase
 import com.hle.launcher.enrollment.CredentialStore
 import com.hle.launcher.enrollment.EnrollmentRepository
@@ -64,9 +67,16 @@ class AppContainer(app: Application) {
         managementMode = { runCatching { deviceControls.managementMode().wire }.getOrNull() },
     )
 
+    val apps = AppManager(app, appScope, credentials, apiClientFactory, guestConfig.config) {
+        deviceControls.managementMode() == ManagementMode.DEVICE_OWNER
+    }
+    val appIcons = MediaCache(apiClientFactory.http, app.cacheDir, "app-icons")
+
     init {
         // Keep the live TV channels and guide in step with the hotel's configuration.
         appScope.launch { guestConfig.config.map { it?.iptv }.distinctUntilChanged().collect { iptv.sync(it) } }
+        // Install the hotel's apps and report what this TV has.
+        apps.start()
     }
 }
 

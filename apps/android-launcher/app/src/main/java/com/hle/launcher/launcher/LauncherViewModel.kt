@@ -2,9 +2,11 @@ package com.hle.launcher.launcher
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hle.launcher.R
+import com.hle.launcher.apps.AppPlan
 import com.hle.launcher.branding.ThemeStyle
 import com.hle.launcher.container
 import com.hle.launcher.guest.GuestContent
@@ -58,6 +60,26 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         .map { (it?.iptv?.channelCount ?: 0) > 0 }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** The hotel's apps this TV has, for the home screen row, with their dashboard icons. */
+    val homeApps: StateFlow<List<HomeTile>> = combine(container.credentials.credentials, container.guestConfig.config, container.apps.installed) { creds, config, installed ->
+        val base = creds?.serverUrl?.trimEnd('/')
+        val absolute = { path: String? -> path?.let { if (it.startsWith("http") || base == null) it else base + it } }
+        val all = config?.apps.orEmpty()
+        val shown = AppPlan.homeApps(all, installed, app.packageName).map { TileSource(it.packageName, it.label, absolute(it.iconUrl)) }
+        shown to all.mapNotNull { absolute(it.iconUrl) }
+    }
+        .distinctUntilChanged()
+        .mapLatest { (shown, allIcons) ->
+            container.appIcons.retainOnly(allIcons)
+            shown.map { t -> HomeTile(t.packageName, t.label, t.iconUrl?.let { container.appIcons.file(it) }?.let { BitmapFactory.decodeFile(it.path) }) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private data class TileSource(val packageName: String, val label: String, val iconUrl: String?)
+
+    /** Opens an app from the home screen; false when Android has no way to start it. */
+    fun launch(packageName: String): Boolean = container.deviceControls.launchApp(packageName)
 
     /** Logo bitmap for the current content; reloaded only when the URL changes. */
     val logo: StateFlow<Bitmap?> = guestContent

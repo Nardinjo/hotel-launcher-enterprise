@@ -1,14 +1,17 @@
+import { mkdirSync } from 'node:fs';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import multer from 'multer';
 import { AppError } from '../utils/errors.js';
 
 /**
- * Accepts one multipart file into memory. Size and type are enforced while streaming, so an
- * oversized upload is cut off instead of buffered. Content is validated again by the service.
+ * Accepts one multipart file into memory, or into `options.diskDir` for large files (req.file.path;
+ * the service moves or deletes it). Size and type are enforced while streaming, so an oversized
+ * upload is cut off instead of buffered. Content is validated again by the service.
  */
-export function singleFile(field: string, maxBytes: number, mimeTypes?: string[]): RequestHandler {
+export function singleFile(field: string, maxBytes: number, mimeTypes?: string[], options: { diskDir?: string } = {}): RequestHandler {
+  if (options.diskDir) mkdirSync(options.diskDir, { recursive: true });
   const upload = multer({
-    storage: multer.memoryStorage(),
+    storage: options.diskDir ? multer.diskStorage({ destination: options.diskDir }) : multer.memoryStorage(),
     limits: { fileSize: maxBytes, files: 1, fields: 10, fieldSize: 1024 },
     fileFilter: (_req, file, cb) => {
       if (mimeTypes && !mimeTypes.includes(file.mimetype)) {

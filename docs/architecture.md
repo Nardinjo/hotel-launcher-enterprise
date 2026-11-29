@@ -19,6 +19,7 @@ routes → controllers → services → repositories → database (Knex)
 - **socket/** hosts Socket.IO namespaces. `/admin` authenticates with the access token. `/device` carries TV heartbeats, settings pushes and remote commands.
 - **Branding** (`services/theme.service.ts`): a theme row holds the draft; each publish appends a `theme_versions` row and points the theme at it, so rolling back is publishing an old row again. TVs read only published versions, resolved in `/device/config`. Wallpapers are content-addressed files under `media/themes/<id>/`; a file is deleted only when neither the draft nor any version uses it.
 - **IPTV** (`services/iptv.service.ts`): `channel_lineups` hold `channels` (unique number per lineup) and `epg_programmes` keyed by XMLTV channel id, so the guide survives channel edits. Every channel change bumps the lineup `version` in the same transaction; TVs compare it with their cached list. M3U (`utils/m3u.ts`) and XMLTV (`utils/xmltv.ts`, a streaming SAX parser) are parsed on the server. Themes and lineups share the hotel assignment and access rules in `services/hotel-assignment.ts`.
+- **Apps** (`services/app.service.ts`): `apps` hold `app_releases`; `hotel_apps` says which release each hotel installs, whether it is on the home screen and in what position; `device_apps` keeps each TV's last report. Uploaded APKs are streamed to disk, read with `utils/apk.ts` (binary manifest, and the label through `resources.arsc`) and kept by checksum under `APP_STORAGE_DIR` (`services/app-storage.ts`), outside the public media folder. A release in use cannot be deleted (`RESTRICT` foreign key and a 409 before it).
 - **Remote commands** (`services/command.service.ts`): a command is stored as a batch plus one row per TV. The socket layer delivers queued rows to each connected TV one at a time; a row is claimed (`queued` → `sent`) with a conditional update before it is sent, so concurrent triggers never deliver it twice, and a TV that does not acknowledge within 20 s gets it marked failed rather than resent. Delivery runs in the API process holding the TV's socket; running several API processes needs the Socket.IO Redis adapter (Phase 20). `jobs/fleet.job.ts` expires rows past their TTL every 30 s.
 - **jobs/** contains periodic work: marking silent TVs offline and fleet snapshots every 5 minutes, and an hourly purge of stale refresh tokens and device history past retention (health readings 14 days, connection events 90 days). Heartbeats are stored as health readings at most once per TV per 5-minute slot, enforced by a unique index so several API processes never store duplicates.
 
@@ -81,5 +82,12 @@ Single `app` module organised by feature package (`launcher`, `settings`, `netwo
   `RtpDataSource`) with channel up/down, number entry, a channel list and a now/next banner.
   `ChannelNavigator`, `NumberEntry`, `GuideIndex` and `SyncPlan` hold the logic and are unit tested.
 
-Feature packages for apps and OTA are added with
-the phases that implement them. Dependencies are wired in `AppContainer`.
+- `apps`: `AppManager` follows `config.apps`: it downloads the hotel's release with the device
+  credentials, checks size and SHA-256, and installs it through `PackageGateway` (PackageInstaller
+  sessions; a rollback uninstalls the newer version first). Android installs silently only when the
+  launcher is device owner, so other TVs report `needs_device_owner`. Failed installs retry with a
+  back-off from 5 minutes to 6 hours. It reports to `/device/apps/report` whenever a state changes,
+  including apps added or removed by hand. `AppPlan` holds the decisions and is unit tested. The
+  home screen shows the hotel's installed apps in its order, with dashboard icons from `MediaCache`.
+
+The OTA feature package is added with the phase that implements it. Dependencies are wired in `AppContainer`.

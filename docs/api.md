@@ -134,9 +134,11 @@ other hotels answer 404.
 
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, `guest` (`{ name, language, departureDate }` of the checked-in guest, or null), and `branding`: the live theme settings with `themeId`, `version`, the resolved `accentColor` and `wallpaperUrls` (the built-in look when the hotel has no published theme), and `iptv`: `{ lineupId, version, channelCount, guideUpdatedAt }` of the hotel's channel lineup, or null |
+| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, `guest` (`{ name, language, departureDate }` of the checked-in guest, or null), and `branding`: the live theme settings with `themeId`, `version`, the resolved `accentColor` and `wallpaperUrls` (the built-in look when the hotel has no published theme), `iptv`: `{ lineupId, version, channelCount, guideUpdatedAt }` of the hotel's channel lineup, or null, and `apps`: the hotel's apps in home-screen order (`appId`, `packageName`, `label`, `iconUrl`, `showOnHome`, and `release` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, or null to only show the app where it is installed) |
 | GET | `/device/channels` | Device | `DeviceChannelList`: `lineupId`, `version` and the lineup's enabled channels in number order (`id`, `number`, `name`, `streamUrl`, `logoUrl`, `category`, `language`). Fetch again when `iptv.version` changes |
 | GET | `/device/epg?hours=24` | Device | `Guide` from an hour ago for `hours` (1–48) more: `programmes` with `channelId`, `title`, `description`, `category`, `start`, `end`. Fetch again when `iptv.guideUpdatedAt` changes |
+| GET | `/device/apps/releases/:releaseId/apk` | Device | The APK of a release the TV's hotel rolls out (404 for any other), with `X-Checksum-Sha256` |
+| POST | `/device/apps/report` | Device | Body: `apps`, up to 500 of `{ packageName, versionCode, versionName, state, error }` (`state`: `installed`, `pending`, `downloading`, `installing`, `failed`, `needs_device_owner`, `not_installed`; missing versions mean not installed). Answers 204 |
 
 Media files are served at `/media/...` (outside `/api/v1`), public and cached as immutable; logo names
 change with their content.
@@ -198,6 +200,34 @@ a lineup that hotels outside their access use. Recorded actions: `iptv.lineup_cr
 `iptv.lineup_update`, `iptv.lineup_delete`, `iptv.assign`, `iptv.channel_create`,
 `iptv.channel_update`, `iptv.channel_enable`, `iptv.channel_disable`, `iptv.channel_delete`,
 `iptv.m3u_import`, `iptv.epg_import`.
+
+## Apps
+
+An app is an Android package in the catalog, with uploaded releases (APKs) or none when it comes
+preinstalled on the TVs. Each hotel that uses an app has a release its TVs install (or none, to only
+show it where installed) and a home-screen switch and position. TVs report what they have installed.
+
+| Method | Path | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/apps` | `apps.read` | `ManagedApp` list: `packageName`, `label`, `description`, `category`, `iconUrl`, `releases` (newest first: `versionCode`, `versionName`, `minSdk`, `targetSdk`, `sizeBytes`, `sha256`, `notes`, `uploadedBy`, `uploadedAt`), `hotels` (`hotelId`, `hotelName`, `releaseId`, `versionCode`, `showOnHome`; only hotels the user can access) and `installs` (`devices`, `upToDate`, `pending`, `failed`) |
+| POST | `/apps` | `apps.manage` | Adds a preinstalled app. Body: `packageName`, `label`, optional `description`, `category` (`streaming`, `music`, `news`, `kids`, `games`, `hotel`, `utilities`, `other`). 409 if the package is in the catalog |
+| POST | `/apps/upload` | `apps.manage` | Multipart field `apk` (up to 300 MB) and optional `notes`. Package, version, SDK levels and label are read from the APK's binary manifest. A new package creates the app; a known one gets a release (409 if that `versionCode` exists). Returns `{ app, release, createdApp }`; 422 when the file is not an APK |
+| GET | `/apps/:id` | `apps.read` | |
+| PATCH | `/apps/:id` | `apps.manage` | Body: `label`, `description`, `category` |
+| DELETE | `/apps/:id` | `apps.manage` | 409 while hotels use it. Deletes its APKs and icon |
+| POST | `/apps/:id/icon` | `apps.manage` | Multipart field `icon`: PNG, JPEG or WebP up to 5 MB, stored as a 256 × 256 PNG |
+| DELETE | `/apps/:id/releases/:releaseId` | `apps.manage` | 409 while a hotel installs that release |
+| PUT | `/apps/:id/hotels` | `apps.manage` | Body: `hotels`, each `{ hotelId, releaseId, showOnHome }`. Sets the user's hotels using the app; hotels left out stop showing it (TVs keep it installed). Choosing an older release rolls the TVs back |
+| GET | `/apps/:id/installs?hotelId=` | `apps.read` | One row per TV of the hotels using the app: installed `versionCode`/`versionName`, `targetVersionCode`, `state`, `error`, `reportedAt`, `online` |
+| GET | `/hotels/:hotelId/apps` | `apps.read` | The hotel's apps as its TVs get them, in home-screen order |
+| PUT | `/hotels/:hotelId/apps/order` | `apps.manage` | Body: `appIds`, each of the hotel's apps once |
+
+A TV's state is `installed` when it has the hotel's release (or any version, for apps without one),
+`pending` until it reports progress, then what it reports. APKs are stored under `APP_STORAGE_DIR`
+by checksum and served only to TVs of hotels that roll the release out. Staff limited to some
+hotels cannot change an app that hotels outside their access use. Recorded actions: `app.create`,
+`app.release_upload`, `app.update`, `app.icon_update`, `app.delete`, `app.release_delete`,
+`app.rollout`, `app.reorder`.
 
 ## Remote commands
 

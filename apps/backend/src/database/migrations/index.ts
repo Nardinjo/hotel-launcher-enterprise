@@ -6,6 +6,7 @@ import * as m20261128000006 from './20261128000006_remote_commands.js';
 import * as m20261128000005 from './20261128000005_fleet_management.js';
 import * as m20261128000007 from './20261128000007_branding.js';
 import * as m20261128000008 from './20261128000008_iptv.js';
+import * as m20261128000009 from './20261128000009_apps.js';
 import * as m20261128000004 from './20261128000004_room_stays.js';
 
 interface Migration {
@@ -23,6 +24,7 @@ const migrations: Record<string, Migration> = {
   '20261128000006_remote_commands': m20261128000006,
   '20261128000007_branding': m20261128000007,
   '20261128000008_iptv': m20261128000008,
+  '20261128000009_apps': m20261128000009,
 };
 
 /** Bundled migration source so migrations work identically from tsx and compiled dist. */
