@@ -97,8 +97,9 @@ Android unit tests, lint and debug APK build.
 | 14 | Messaging: messages to all TVs, occupied rooms, floors or rooms, now or scheduled, with translations and the guest's name, expiry and withdrawal, delivery and read receipts per TV, templates, messages that leave the TV when the guest checks out, and full-screen emergency broadcasts | Done |
 | 15 | Analytics: TVs record live TV viewing and app launches and upload them in batches; reports per hotel and period show viewing hours, active TVs, app launches, occupancy, viewing per TV, message read rate, viewing by day and hour, and the most watched channels and opened apps against the previous period, with CSV export | Done |
 | 16 | Administration: system settings changed at run time (platform name and support contact, password length, sign-in length and lockout, history retention, daily backups), API keys for other systems that act for their creator with chosen permissions and hotels, database backups with download, upload and restore, and a system status page | Done |
-| 17 | Security hardening | Next |
-| 18–20 | Performance, testing, deployment | Planned |
+| 17 | Security hardening: two-step sign-in with an authenticator app and recovery codes (optional or required for everyone, admin reset), encryption at rest for stored secrets with key rotation, a tamper-evident audit log (hash chain with an integrity check), HTTPS enforcement with HSTS, token key rotation, JSON-only writes, a block on common passwords, per-user limits on password and two-step changes, a content security policy for the web admin, and a security overview page | Done |
+| 18 | Performance | Next |
+| 19–20 | Testing, deployment | Planned |
 
 ## Documentation
 

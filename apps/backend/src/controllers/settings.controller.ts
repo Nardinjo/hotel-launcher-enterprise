@@ -14,6 +14,7 @@ const settingsSchema = z
     supportEmail: z.union([z.literal(''), z.email('Enter an email address').max(254)]),
     supportPhone: z.string().trim().max(40).regex(/^[0-9+()\-.\s]*$/, 'Use digits, spaces and + ( ) - .'),
     passwordMinLength: ranged('passwordMinLength'),
+    requireTwoFactor: z.boolean(),
     sessionDays: ranged('sessionDays'),
     maxFailedLogins: ranged('maxFailedLogins'),
     lockoutMinutes: ranged('lockoutMinutes'),

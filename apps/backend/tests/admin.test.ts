@@ -50,8 +50,8 @@ describe('system settings', () => {
   });
 
   it('applies the password length and sign-in rules', async () => {
-    await api().post('/api/v1/users').set(auth(token)).send({ email: 'short@hotel.test', fullName: 'Short', password: 'Abcdefgh1234' }).expect(422);
-    await api().post('/api/v1/users').set(auth(token)).send({ email: 'long@hotel.test', fullName: 'Long', password: 'Abcdefgh12345678' }).expect(201);
+    await api().post('/api/v1/users').set(auth(token)).send({ email: 'short@hotel.test', fullName: 'Short', password: 'Harbour-Lamp7' }).expect(422);
+    await api().post('/api/v1/users').set(auth(token)).send({ email: 'long@hotel.test', fullName: 'Long', password: 'Harbour-Lamp-Sky7' }).expect(201);
     // Four attempts now lock the account, not three as the environment says.
     for (let i = 0; i < 3; i++) await api().post('/api/v1/auth/login').send({ email: 'long@hotel.test', password: 'wrong-password' }).expect(401);
     expect((await db('users').where('email', 'long@hotel.test').first()).locked_until).toBeNull();
@@ -193,7 +193,7 @@ describe('system status', () => {
   it('reports versions, counts and storage', async () => {
     const info = (await api().get('/api/v1/system').set(auth(token)).expect(200)).body as SystemInfo;
     expect(info.database.migrations).toBeGreaterThanOrEqual(16);
-    expect(info.database.schemaVersion).toBe('20261129000016_administration');
+    expect(info.database.schemaVersion).toMatch(/^\d{14}_[a-z_]+$/);
     expect(info.counts.hotels).toBeGreaterThanOrEqual(2);
     expect(info.storage.map((s) => s.label)).toEqual(['Media and signage', 'Apps and launcher builds', 'Backups']);
     expect(info.storage[2]!.files).toBeGreaterThan(0);

@@ -5,11 +5,12 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { API_PREFIX } from '@hle/shared';
-import { corsOrigins, env } from './config/env.js';
+import { corsOrigins, env, httpsEnforced } from './config/env.js';
 import { logger } from './config/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { apiLimiter } from './middleware/rate-limit.js';
 import { requestContext } from './middleware/request-context.js';
+import { requireHttps, requireJsonBodies } from './middleware/transport.js';
 import { apiRouter } from './routes/index.js';
 import { MEDIA_ROOT } from './services/media.service.js';
 
@@ -27,10 +28,14 @@ export function createApp(): Express {
       autoLogging: { ignore: (req) => req.url?.startsWith(`${API_PREFIX}/health`) ?? false },
     }),
   );
+  app.use(requireHttps);
   app.use(
     helmet({
       contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
       crossOriginResourcePolicy: { policy: 'same-site' },
+      // Browsers keep to HTTPS for a year once they have seen this over HTTPS.
+      strictTransportSecurity: httpsEnforced() ? { maxAge: 31_536_000, includeSubDomains: true } : false,
+      referrerPolicy: { policy: 'no-referrer' },
     }),
   );
   app.use(
@@ -42,6 +47,7 @@ export function createApp(): Express {
     }),
   );
   app.use(compression());
+  app.use(requireJsonBodies);
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   // Uploaded media is public and content-addressed (file names change with content), so it can be cached forever.

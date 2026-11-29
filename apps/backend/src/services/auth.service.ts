@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { CurrentUser, LoginResponse, PermissionKey, Session } from '@hle/shared';
+import type { CurrentUser, LoginResponse, PermissionKey, Session, TwoFactorChallenge } from '@hle/shared';
 import { db } from '../database/knex.js';
 import type { RefreshTokenRow } from '../models/refresh-token.model.js';
 import { toUser, type UserRow } from '../models/user.model.js';
@@ -13,6 +13,7 @@ import { passwordService } from './password.service.js';
 import { settingsService } from './settings.service.js';
 import type { RequestContext } from './request-context.js';
 import { tokenService } from './token.service.js';
+import { twoFactorService } from './two-factor.service.js';
 
 /** A rotated token presented again within this window is treated as a concurrent refresh, not theft. */
 const ROTATION_GRACE_MS = 15_000;
@@ -38,13 +39,12 @@ export class AuthService {
     const roles = (await this.users.rolesForUsers([userId])).get(userId) ?? [];
     const hotels = (await this.users.hotelsForUsers([userId])).get(userId) ?? [];
     const permissions = (await this.users.permissionsForUser(userId)) as PermissionKey[];
-    return { ...toUser(row, roles, hotels), permissions };
+    const user = toUser(row, roles, hotels);
+    return { ...user, permissions, mustSetUpTwoFactor: !user.twoFactorEnabled && (await settingsService.current()).requireTwoFactor };
   }
 
-  async login(emailInput: string, password: string, ctx: RequestContext): Promise<IssuedSession> {
-    const email = emailInput.trim().toLowerCase();
-    const user = await this.users.findByEmail(email);
-    const fail = async (reason: string, err: AppError = invalidCredentials()) => {
+  private loginFailure(ctx: RequestContext, email: string, user: UserRow | undefined) {
+    return async (reason: string, err: AppError = invalidCredentials()) => {
       await this.audit.recordSafe(ctx, {
         action: 'auth.login',
         outcome: 'failure',
@@ -55,48 +55,91 @@ export class AuthService {
       });
       return err;
     };
+  }
+
+  /** Counts a wrong password or code towards the lockout. */
+  private async countFailure(user: UserRow, ctx: RequestContext): Promise<void> {
+    const attempts = user.failed_login_attempts + 1;
+    const rules = await settingsService.current();
+    if (attempts >= rules.maxFailedLogins) {
+      const lockedUntil = new Date(Date.now() + rules.lockoutMinutes * 60_000).toISOString();
+      await this.users.update(user.id, { failed_login_attempts: 0, locked_until: lockedUntil, updated_at: nowIso() });
+      await this.audit.recordSafe(ctx, {
+        action: 'auth.account_locked',
+        outcome: 'success',
+        actorId: user.id,
+        actorEmail: user.email,
+        entityType: 'user',
+        entityId: user.id,
+        metadata: { attempts, lockedUntil },
+      });
+    } else {
+      await this.users.update(user.id, { failed_login_attempts: attempts });
+    }
+  }
+
+  private isLocked(user: UserRow): boolean {
+    return Boolean(user.locked_until && new Date(user.locked_until).getTime() > Date.now());
+  }
+
+  private lockedError(user: UserRow): AppError {
+    return Errors.locked(`Account is temporarily locked. Try again after ${toIsoRequired(user.locked_until!)}.`);
+  }
+
+  /**
+   * Checks the password. Accounts with two-step sign-in get a challenge to answer with a code
+   * (`completeTwoFactor`); others get a session straight away.
+   */
+  async login(emailInput: string, password: string, ctx: RequestContext): Promise<IssuedSession | TwoFactorChallenge> {
+    const email = emailInput.trim().toLowerCase();
+    const user = await this.users.findByEmail(email);
+    const fail = this.loginFailure(ctx, email, user);
 
     if (!user) {
       await passwordService.verifyAgainstDummy(password);
       throw await fail('unknown_email');
     }
-
-    if (user.locked_until && new Date(user.locked_until).getTime() > Date.now()) {
-      throw await fail('locked', Errors.locked(`Account is temporarily locked. Try again after ${toIsoRequired(user.locked_until)}.`));
-    }
+    if (this.isLocked(user)) throw await fail('locked', this.lockedError(user));
 
     const valid = await passwordService.verify(user.password_hash, password);
     if (!valid) {
-      const attempts = user.failed_login_attempts + 1;
-      const rules = await settingsService.current();
-      if (attempts >= rules.maxFailedLogins) {
-        const lockedUntil = new Date(Date.now() + rules.lockoutMinutes * 60_000).toISOString();
-        await this.users.update(user.id, { failed_login_attempts: 0, locked_until: lockedUntil, updated_at: nowIso() });
-        await this.audit.recordSafe(ctx, {
-          action: 'auth.account_locked',
-          outcome: 'success',
-          actorId: user.id,
-          actorEmail: email,
-          entityType: 'user',
-          entityId: user.id,
-          metadata: { attempts, lockedUntil },
-        });
-      } else {
-        await this.users.update(user.id, { failed_login_attempts: attempts });
-      }
+      await this.countFailure(user, ctx);
       throw await fail('bad_password');
     }
-
     if (user.status !== 'active') throw await fail('disabled', Errors.unauthorized('This account has been disabled', 'ACCOUNT_DISABLED'));
+    if (passwordService.needsRehash(user.password_hash)) await this.users.update(user.id, { password_hash: await passwordService.hash(password) });
 
-    const patch: Partial<UserRow> = { failed_login_attempts: 0, locked_until: null, last_login_at: nowIso() };
-    if (passwordService.needsRehash(user.password_hash)) patch.password_hash = await passwordService.hash(password);
-    await this.users.update(user.id, patch);
+    if (user.totp_enabled_at) return { twoFactorRequired: true, ...twoFactorService.issueChallenge(user) };
+    return this.completeLogin(user, ctx, {});
+  }
 
+  /** The second step: an authenticator or recovery code for the challenge from `login`. */
+  async completeTwoFactor(challengeToken: string, code: string, ctx: RequestContext): Promise<IssuedSession> {
+    const user = await twoFactorService.challengeUser(challengeToken);
+    const fail = this.loginFailure(ctx, user.email, user);
+    if (this.isLocked(user)) throw await fail('locked', this.lockedError(user));
+    if (user.status !== 'active') throw await fail('disabled', Errors.unauthorized('This account has been disabled', 'ACCOUNT_DISABLED'));
+    const method = await twoFactorService.verify(user, code);
+    if (!method) {
+      await this.countFailure(user, ctx);
+      throw await fail('bad_second_factor', Errors.unauthorized('That code is not right', 'INVALID_CODE'));
+    }
+    const session = await this.completeLogin(user, ctx, { secondFactor: method });
+    if (method === 'recovery') {
+      await this.audit.record(
+        { ...ctx, actorId: user.id, actorEmail: user.email, sessionId: session.sessionId },
+        { action: 'auth.recovery_code_used', entityType: 'user', entityId: user.id, metadata: { codesLeft: await twoFactorService.recoveryCodesLeft(user.id) } },
+      );
+    }
+    return session;
+  }
+
+  private async completeLogin(user: UserRow, ctx: RequestContext, metadata: Record<string, unknown>): Promise<IssuedSession> {
+    await this.users.update(user.id, { failed_login_attempts: 0, locked_until: null, last_login_at: nowIso() });
     const session = await this.issueSession(user.id, randomUUID(), ctx);
     await this.audit.record(
       { ...ctx, actorId: user.id, actorEmail: user.email, sessionId: session.sessionId },
-      { action: 'auth.login', entityType: 'user', entityId: user.id, metadata: { sessionId: session.sessionId } },
+      { action: 'auth.login', entityType: 'user', entityId: user.id, metadata: { sessionId: session.sessionId, ...metadata } },
     );
     return session;
   }

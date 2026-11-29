@@ -44,6 +44,7 @@ import { hashEnrollmentCode } from './enrollment.service.js';
 import { assertHotelAccess, type HotelScope } from './hotel-scope.js';
 import type { RequestContext } from './request-context.js';
 import type { Actor } from './user.service.js';
+import { secretBox } from '../security/secret-box.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -454,7 +455,7 @@ export class DeviceService {
             checkInTime: hotel.check_in_time,
             checkOutTime: hotel.check_out_time,
             wifiSsid: hotel.wifi_ssid,
-            wifiPassword: hotel.wifi_password,
+            wifiPassword: secretBox.open(hotel.wifi_password),
             logoUrl: hotelLogoUrl(hotel),
             accentColor: hotel.accent_color,
           }

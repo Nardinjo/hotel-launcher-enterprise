@@ -6,6 +6,7 @@ import { CSRF_COOKIE } from '../middleware/csrf.js';
 import { requireAuthenticated } from '../middleware/auth.js';
 import { authService, type IssuedSession } from '../services/auth.service.js';
 import { tokenService } from '../services/token.service.js';
+import { twoFactorService } from '../services/two-factor.service.js';
 import { parse } from '../utils/validation.js';
 
 export const REFRESH_COOKIE = 'hle_rt';
@@ -20,6 +21,14 @@ const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(256),
   newPassword: z.string().min(1).max(256),
 });
+
+const twoFactorLoginSchema = z.object({
+  challengeToken: z.string().min(1).max(2048),
+  code: z.string().trim().min(6).max(16),
+});
+
+const passwordSchema = z.object({ password: z.string().min(1).max(256) });
+const codeSchema = z.object({ code: z.string().trim().min(6).max(16) });
 
 const sessionIdSchema = z.object({ id: z.uuid() });
 
@@ -42,9 +51,45 @@ function sessionBody(session: IssuedSession) {
 export const authController = {
   async login(req: Request, res: Response) {
     const body = parse(loginSchema, req.body);
-    const session = await authService.login(body.email, body.password, req.ctx);
+    const result = await authService.login(body.email, body.password, req.ctx);
+    if ('twoFactorRequired' in result) {
+      res.json(result);
+      return;
+    }
+    setSessionCookies(res, result);
+    res.json(sessionBody(result));
+  },
+
+  async loginTwoFactor(req: Request, res: Response) {
+    const body = parse(twoFactorLoginSchema, req.body);
+    const session = await authService.completeTwoFactor(body.challengeToken, body.code, req.ctx);
     setSessionCookies(res, session);
     res.json(sessionBody(session));
+  },
+
+  async twoFactorStatus(req: Request, res: Response) {
+    res.json(await twoFactorService.status(requireAuthenticated(req).user.id));
+  },
+
+  async twoFactorSetup(req: Request, res: Response) {
+    const auth = requireAuthenticated(req);
+    res.json(await twoFactorService.beginSetup({ ...req.ctx, actorId: auth.user.id }, parse(passwordSchema, req.body).password));
+  },
+
+  async twoFactorEnable(req: Request, res: Response) {
+    const auth = requireAuthenticated(req);
+    res.json(await twoFactorService.confirmSetup({ ...req.ctx, actorId: auth.user.id }, parse(codeSchema, req.body).code));
+  },
+
+  async twoFactorDisable(req: Request, res: Response) {
+    const auth = requireAuthenticated(req);
+    await twoFactorService.disable({ ...req.ctx, actorId: auth.user.id }, parse(passwordSchema, req.body).password);
+    res.status(204).end();
+  },
+
+  async recoveryCodes(req: Request, res: Response) {
+    const auth = requireAuthenticated(req);
+    res.json(await twoFactorService.regenerateRecoveryCodes({ ...req.ctx, actorId: auth.user.id }, parse(passwordSchema, req.body).password));
   },
 
   async refresh(req: Request, res: Response) {

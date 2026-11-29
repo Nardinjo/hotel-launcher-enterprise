@@ -46,6 +46,7 @@ export function useUserMutations() {
       onSuccess: done,
     }),
     unlock: useMutation({ mutationFn: (id: string) => usersApi.unlock(id), onSuccess: done }),
+    resetTwoFactor: useMutation({ mutationFn: (id: string) => usersApi.resetTwoFactor(id), onSuccess: done }),
     revokeSessions: useMutation({ mutationFn: (id: string) => usersApi.revokeSessions(id), onSuccess: done }),
   };
 }

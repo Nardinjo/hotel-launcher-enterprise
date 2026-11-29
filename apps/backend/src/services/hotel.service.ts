@@ -11,6 +11,7 @@ import { HotelAssignment } from './hotel-assignment.js';
 import { mediaService } from './media.service.js';
 import { assertHotelAccess, type HotelScope } from './hotel-scope.js';
 import type { Actor } from './user.service.js';
+import { secretBox } from '../security/secret-box.js';
 
 export function isValidTimezone(tz: string): boolean {
   try {
@@ -95,7 +96,7 @@ export class HotelService {
       check_in_time: input.checkInTime ?? '14:00',
       check_out_time: input.checkOutTime ?? '12:00',
       wifi_ssid: input.wifiSsid ?? '',
-      wifi_password: input.wifiPassword ?? '',
+      wifi_password: secretBox.seal(input.wifiPassword ?? ''),
       logo_file: null,
       accent_color: input.accentColor ?? '#2563EB',
       theme_id: null,
@@ -134,7 +135,7 @@ export class HotelService {
       const value = next[key];
       const from = before[key as keyof Hotel];
       if (value !== undefined && JSON.stringify(value) !== JSON.stringify(from)) {
-        patch[column] = value;
+        patch[column] = column === 'wifi_password' ? secretBox.seal(value as string) : value;
         // Guest Wi-Fi passwords are shown on TVs, but there is no reason to copy them into the audit trail.
         changes[key] = key === 'wifiPassword' ? { from: '(hidden)', to: '(hidden)' } : { from, to: value };
       }

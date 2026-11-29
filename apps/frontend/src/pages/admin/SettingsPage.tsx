@@ -19,6 +19,7 @@ const schema = z.object({
   supportEmail: z.union([z.literal(''), z.email('Enter an email address')]),
   supportPhone: z.string().trim().max(40).regex(/^[0-9+()\-.\s]*$/, 'Use digits, spaces and + ( ) - .'),
   passwordMinLength: ranged('passwordMinLength'),
+  requireTwoFactor: z.boolean(),
   sessionDays: ranged('sessionDays'),
   maxFailedLogins: ranged('maxFailedLogins'),
   lockoutMinutes: ranged('lockoutMinutes'),
@@ -47,7 +48,7 @@ function hourLabel(hour: number): string {
 }
 
 export function SettingsPage() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const canEdit = can('settings.manage');
   const settings = useSettings();
   const save = useSettingsMutation();
@@ -116,6 +117,28 @@ export function SettingsPage() {
                     <Grid size={{ xs: 12, sm: 6, md: 3 }}>{num('sessionDays', 'Stay signed in for', 'Unused sign-ins end after this', 'days')}</Grid>
                     <Grid size={{ xs: 12, sm: 6, md: 3 }}>{num('maxFailedLogins', 'Lock after failed attempts', 'Wrong passwords in a row')}</Grid>
                     <Grid size={{ xs: 12, sm: 6, md: 3 }}>{num('lockoutMinutes', 'Lock for', 'Then the account opens again', 'minutes')}</Grid>
+                    <Grid size={12}>
+                      <Controller
+                        control={control}
+                        name="requireTwoFactor"
+                        render={({ field }) => {
+                          const blocked = !field.value && !user?.twoFactorEnabled;
+                          return (
+                            <Stack spacing={0.5}>
+                              <FormControlLabel
+                                control={<Switch checked={!!field.value} onChange={(e) => field.onChange(e.target.checked)} disabled={!canEdit || blocked} />}
+                                label="Require two-step sign-in for everyone"
+                              />
+                              <Typography variant="body2" color="text.secondary">
+                                {blocked
+                                  ? 'Turn on two-step sign-in for your own account first, in My account.'
+                                  : 'Users without it are asked to set up an authenticator app at their next sign-in, before they can do anything else. API keys keep working.'}
+                              </Typography>
+                            </Stack>
+                          );
+                        }}
+                      />
+                    </Grid>
                   </Grid>
                 </CardContent>
               </Card>

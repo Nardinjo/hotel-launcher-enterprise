@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { authenticateUserOrApiKey, requirePasswordCurrent } from '../middleware/auth.js';
+import { authenticateUserOrApiKey, requireAccountReady, requirePermission } from '../middleware/auth.js';
+import { securityController } from '../controllers/security.controller.js';
 import { auditRouter } from './audit.routes.js';
 import { authRouter } from './auth.routes.js';
 import { healthRouter } from './health.routes.js';
@@ -48,7 +49,8 @@ apiRouter.post('/device/messages/:id/read', authenticateDevice, messageControlle
 apiRouter.post('/device/usage', authenticateDevice, analyticsController.deviceUpload);
 
 const protectedRouter = Router();
-protectedRouter.use(authenticateUserOrApiKey, requirePasswordCurrent);
+protectedRouter.use(authenticateUserOrApiKey, requireAccountReady);
+protectedRouter.get('/security', requirePermission('settings.read'), securityController.overview);
 protectedRouter.use('/users', userRouter);
 protectedRouter.use('/roles', roleRouter);
 protectedRouter.use('/permissions', permissionRouter);

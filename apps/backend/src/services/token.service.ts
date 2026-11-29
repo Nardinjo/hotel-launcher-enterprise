@@ -12,6 +12,20 @@ export interface AccessTokenClaims {
 
 const AUDIENCE = 'hle-admin';
 
+/**
+ * Verifies with the current secret, then with JWT_ACCESS_SECRET_PREVIOUS, so rotating the secret
+ * does not sign everyone out: tokens signed before the rotation work until they expire.
+ */
+export function verifyWithRotation(token: string, audience: string): jwt.JwtPayload | string {
+  const options: jwt.VerifyOptions = { algorithms: ['HS256'], issuer: env.JWT_ISSUER, audience };
+  try {
+    return jwt.verify(token, env.JWT_ACCESS_SECRET, options);
+  } catch (err) {
+    if (!env.JWT_ACCESS_SECRET_PREVIOUS || !(err instanceof jwt.JsonWebTokenError) || err.message !== 'invalid signature') throw err;
+    return jwt.verify(token, env.JWT_ACCESS_SECRET_PREVIOUS, options);
+  }
+}
+
 export const tokenService = {
   signAccessToken(userId: string, sessionId: string): { token: string; expiresAt: Date } {
     const expiresAt = new Date(Date.now() + env.ACCESS_TOKEN_TTL_SECONDS * 1000);
@@ -28,11 +42,7 @@ export const tokenService = {
 
   verifyAccessToken(token: string): AccessTokenClaims {
     try {
-      const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, {
-        algorithms: ['HS256'],
-        issuer: env.JWT_ISSUER,
-        audience: AUDIENCE,
-      });
+      const payload = verifyWithRotation(token, AUDIENCE);
       if (typeof payload === 'string' || payload.typ !== 'access' || !payload.sub || typeof payload.sid !== 'string') {
         throw Errors.unauthorized('Invalid access token', 'INVALID_TOKEN');
       }

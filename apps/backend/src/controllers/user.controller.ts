@@ -75,6 +75,10 @@ export const userController = {
     res.status(204).end();
   },
 
+  async resetTwoFactor(req: Request, res: Response) {
+    res.json(await userService.resetTwoFactor(actorOf(req), parse(idSchema, req.params).id));
+  },
+
   async unlock(req: Request, res: Response) {
     res.json(await userService.unlock(actorOf(req), parse(idSchema, req.params).id));
   },

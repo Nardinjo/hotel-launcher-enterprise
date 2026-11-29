@@ -13,6 +13,10 @@ export interface UserRow {
   locked_until: string | Date | null;
   last_login_at: string | Date | null;
   password_changed_at: string | Date;
+  totp_secret?: string | null;
+  totp_pending_secret?: string | null;
+  totp_enabled_at?: string | Date | null;
+  totp_last_step?: number | string | null;
   created_at: string | Date;
   updated_at: string | Date;
 }
@@ -33,6 +37,7 @@ export function toUser(row: UserRow, roles: RoleSummary[], hotelIds: string[]): 
     allHotels: Boolean(row.all_hotels),
     hotelIds: Boolean(row.all_hotels) ? [] : hotelIds,
     mustChangePassword: Boolean(row.must_change_password),
+    twoFactorEnabled: Boolean(row.totp_enabled_at),
     lastLoginAt: toIso(row.last_login_at),
     createdAt: toIsoRequired(row.created_at),
     updatedAt: toIsoRequired(row.updated_at),
