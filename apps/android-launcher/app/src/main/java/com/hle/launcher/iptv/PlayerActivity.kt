@@ -63,6 +63,7 @@ class PlayerActivity : AppCompatActivity() {
                 player.prepare()
                 return
             }
+            container.usage.viewing.stopped()
             val name = navigator.current?.name ?: return
             showMessage(getString(R.string.tv_unavailable, name), autoHide = false)
             handler.removeCallbacks(retry)
@@ -73,6 +74,8 @@ class PlayerActivity : AppCompatActivity() {
             if (playbackState == Player.STATE_READY) {
                 handler.removeCallbacks(retry)
                 binding.message.visibility = View.GONE
+                // Viewing counts from the moment the picture is up, not from when the guest tuned.
+                navigator.current?.let { container.usage.viewing.playing(it.id, it.name) }
             }
         }
     }
@@ -137,6 +140,7 @@ class PlayerActivity : AppCompatActivity() {
         // Free the decoder and the multicast subscription while the guest is elsewhere. Coming back,
         // the channel list is collected again and retunes the current channel.
         handler.removeCallbacksAndMessages(null)
+        container.usage.viewing.stopped()
         player.stop()
         tunedUrl = null
         releaseMulticast()
@@ -167,6 +171,8 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun tune(channel: LiveChannel) {
+        // A new picture starts a new session once it is up.
+        container.usage.viewing.stopped()
         handler.removeCallbacks(retry)
         binding.message.visibility = View.GONE
         tunedUrl = channel.streamUrl

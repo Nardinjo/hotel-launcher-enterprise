@@ -41,6 +41,25 @@ interface PlatformApi {
     /** What the TV has installed of its hotel's apps; answers 204. */
     @POST("api/v1/device/apps/report")
     suspend fun reportApps(@Header("Authorization") authorization: String, @Body body: AppReport): Response<Unit>
+
+    /** Viewing sessions and app launches recorded on this TV; repeats are recognised by id. */
+    @POST("api/v1/device/usage")
+    suspend fun uploadUsage(@Header("Authorization") authorization: String, @Body body: UsageUpload): Response<Unit>
+}
+
+@Serializable
+data class UsageUpload(val events: List<Event>) {
+    @Serializable
+    data class Event(
+        val id: String,
+        /** channel or app. */
+        val kind: String,
+        /** Channel id or package name. */
+        val subject: String,
+        val label: String,
+        val startedAt: String,
+        val seconds: Int,
+    )
 }
 
 @Serializable

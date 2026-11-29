@@ -1,6 +1,7 @@
 package com.hle.launcher
 
 import android.app.Application
+import com.hle.launcher.analytics.UsageRecorder
 import com.hle.launcher.apps.AppManager
 import com.hle.launcher.assist.ActivityTracker
 import com.hle.launcher.assist.AssistController
@@ -114,8 +115,12 @@ class AppContainer(app: Application) {
     /** Messages and emergency broadcasts from the hotel. */
     val messages = MessageCenter(app, appScope, credentials, apiClientFactory, guestConfig.config, unattended)
 
+    /** What guests watch and open, uploaded for the hotel's analytics. */
+    val usage = UsageRecorder(appScope, database.usageDao(), credentials, apiClientFactory)
+
     init {
         messages.start()
+        usage.start()
         signageLibrary.start()
         signage.start()
         // Keep the live TV channels and guide in step with the hotel's configuration.
