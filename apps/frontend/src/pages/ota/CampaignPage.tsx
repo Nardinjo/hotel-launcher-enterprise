@@ -39,7 +39,7 @@ function DevicesCard({ campaign }: { campaign: OtaCampaign }) {
         </Stack>
         {rows.some((r) => r.state === 'needs_device_owner') && (
           <Alert severity="warning" sx={{ mb: 2 }}>
-            Some TVs can only update when Hotel Launcher is their device owner. See the TV provisioning guide, or update those TVs by hand.
+            Some TVs cannot update by themselves yet. Run the TV installer on each of them once (it also updates them) and press OK on the TV when it asks to allow Hotel Launcher. After that, updates from here install by themselves.
           </Alert>
         )}
         <QueryState isLoading={devices.isLoading} error={devices.error} onRetry={() => void devices.refetch()}>

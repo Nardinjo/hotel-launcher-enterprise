@@ -31,9 +31,9 @@ export function InstallsTab({ app }: { app: ManagedApp }) {
         <Card variant="outlined">
           <CardContent>
             <Typography variant="body2">
-              Some TVs cannot install apps by themselves. Android only allows silent installs when the launcher is the device owner. Set it once per TV
-              during setup with <code>adb shell dpm set-device-owner com.hle.launcher/.security.LauncherAdminReceiver</code> (the TV must have no Google
-              account yet), or install the app on those TVs by hand.
+              Some TVs cannot install apps by themselves yet. Run the TV installer on each of them once and press OK on the TV when it asks to allow
+              Hotel Launcher (Network debugging must stay on). A TV whose launcher is the device owner needs nothing more. Or install the app on those
+              TVs by hand.
             </Typography>
           </CardContent>
         </Card>

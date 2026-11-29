@@ -12,7 +12,7 @@ const STATES: Record<AppInstallState, { label: string; color: 'success' | 'info'
   downloading: { label: 'Downloading', color: 'info' },
   installing: { label: 'Installing', color: 'info' },
   failed: { label: 'Failed', color: 'error' },
-  needs_device_owner: { label: 'Needs device owner', color: 'warning' },
+  needs_device_owner: { label: 'Needs setup', color: 'warning' },
   not_installed: { label: 'Not installed', color: 'default' },
 };
 

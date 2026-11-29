@@ -32,8 +32,8 @@ class AppPlanTest {
     fun installsOnlyAsDeviceOwnerAndBacksOffAfterFailures() {
         val apps = listOf(stream, youtube, app("com.example.done", 3))
         val installed = mapOf("com.example.done" to InstalledApp(3, "3"))
-        assertEquals(listOf(stream), AppPlan.toInstall(apps, installed, deviceOwner = true, failures = emptyMap(), nowMillis = 0))
-        assertEquals(emptyList<DeviceConfig.App>(), AppPlan.toInstall(apps, installed, deviceOwner = false, failures = emptyMap(), nowMillis = 0))
+        assertEquals(listOf(stream), AppPlan.toInstall(apps, installed, canInstall = true, failures = emptyMap(), nowMillis = 0))
+        assertEquals(emptyList<DeviceConfig.App>(), AppPlan.toInstall(apps, installed, canInstall = false, failures = emptyMap(), nowMillis = 0))
 
         val failed = mapOf(stream.packageName to InstallFailure(stream.release!!.id, "boom", attempts = 2, atMillis = 1_000))
         // Second failure: wait 10 minutes.
@@ -65,7 +65,7 @@ class AppPlanTest {
 
         val standard = AppPlan.report(apps, emptyMap(), false, emptyMap(), emptyMap()).apps.associateBy { it.packageName }
         assertEquals("needs_device_owner", standard.getValue("com.example.stream").state)
-        assertEquals(AppPlan.NEEDS_OWNER_MESSAGE, standard.getValue("com.example.stream").error)
+        assertEquals(AppPlan.NEEDS_SETUP_MESSAGE, standard.getValue("com.example.stream").error)
         assertEquals("not_installed", standard.getValue("com.google.youtube").state)
     }
 

@@ -52,6 +52,13 @@ elif args[0] == "shell":
     elif cmd.startswith("pm install-existing"):
         st["users"] = sorted(set(st["users"]) | {0})
         print("Package com.hle.launcher installed for user: 0")
+    elif cmd.startswith("am broadcast"):
+        # The launcher's adb key: allowed once someone presses OK on the TV (here: right away).
+        if ".action.ALLOW_LOCAL_ADB" in cmd:
+            st["adb_allowed"] = True
+            print("Broadcasting: Intent { act=com.hle.launcher.action.ALLOW_LOCAL_ADB }\nBroadcast completed: result=11")
+        else:
+            print(f"Broadcasting: Intent {{ act=com.hle.launcher.action.LOCAL_ADB_STATUS }}\nBroadcast completed: result={10 if st.get('adb_allowed') else 12}")
     elif cmd.startswith("cmd package set-home-activity"):
         print("Success")
     elif cmd.startswith("am start"):

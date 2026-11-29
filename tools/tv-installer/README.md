@@ -8,6 +8,9 @@ TVs. For each TV it:
 3. makes Hotel Launcher the TV's home screen;
 4. adds the TV straight to the room you choose, so it does not wait under
    **TV fleet → New TVs waiting to be added**.
+5. lets the TV install later launcher updates and apps from the web admin by itself: the TV asks
+   **Allow USB debugging?** once more, now for Hotel Launcher. Tick **Always allow** and choose **OK**.
+   Leave Network debugging on afterwards.
 
 A guest checked in to that room then sees their name on the TV.
 

@@ -17,7 +17,7 @@ const DEVICE: Record<OtaDeviceState, { label: string; color: Tone }> = {
   installing: { label: 'Installing', color: 'info' },
   updated: { label: 'Updated', color: 'success' },
   failed: { label: 'Failed', color: 'error' },
-  needs_device_owner: { label: 'Needs device owner', color: 'warning' },
+  needs_device_owner: { label: 'Needs setup', color: 'warning' },
 };
 
 export const deviceStateLabel = (s: OtaDeviceState) => DEVICE[s].label;

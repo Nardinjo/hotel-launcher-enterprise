@@ -10,8 +10,8 @@ sealed interface OtaStep {
     /** Updated: tell the server (once) so the campaign can count it. */
     data object ReportUpdated : OtaStep
 
-    /** Android only updates silently for a device owner. */
-    data object NeedsDeviceOwner : OtaStep
+    /** Nothing lets this TV update silently yet (see [com.hle.launcher.apps.InstallRoute]). */
+    data object NeedsSetup : OtaStep
 
     /** Outside the window, a guest is using the TV, or a failure is backing off. */
     data class Wait(val reason: String) : OtaStep
@@ -41,7 +41,7 @@ object OtaPlan {
     fun next(
         ota: DeviceConfig.Ota?,
         ownVersionCode: Int,
-        deviceOwner: Boolean,
+        canInstall: Boolean,
         nowMinutes: Int,
         homeVisible: Boolean,
         retryAtMillis: Long?,
@@ -49,7 +49,7 @@ object OtaPlan {
     ): OtaStep = when {
         ota == null -> OtaStep.None
         ownVersionCode >= ota.build.versionCode -> OtaStep.ReportUpdated
-        !deviceOwner -> OtaStep.NeedsDeviceOwner
+        !canInstall -> OtaStep.NeedsSetup
         !inWindow(nowMinutes, ota.windowStart, ota.windowEnd) -> OtaStep.Wait("outside the update window")
         !homeVisible -> OtaStep.Wait("the TV is in use")
         retryAtMillis != null && nowMillis < retryAtMillis -> OtaStep.Wait("retrying after a failure")

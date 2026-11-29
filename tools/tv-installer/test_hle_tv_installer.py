@@ -104,6 +104,11 @@ class MatchingTests(unittest.TestCase):
         self.assertEqual(installer.find_device_for_ip(devices, "192.168.1.10")["id"], "y")
         self.assertIsNone(installer.find_device_for_ip(devices, "192.168.1.1"))
 
+    def test_broadcast_result(self):
+        self.assertEqual(installer.broadcast_result("Broadcasting: Intent { act=x }\nBroadcast completed: result=10"), 10)
+        self.assertEqual(installer.broadcast_result("Broadcast completed: result=0"), 0)
+        self.assertIsNone(installer.broadcast_result("error: closed"))
+
     def test_room_by_number(self):
         rooms = [{"id": "r1", "number": "101"}, {"id": "r2", "number": "1010"}]
         self.assertEqual(installer.find_room(rooms, " 101 ")["id"], "r1")
@@ -164,6 +169,10 @@ class EndToEndTests(unittest.TestCase):
             calls = f.read()
         self.assertIn("install -r -g", calls)
         self.assertIn("set-home-activity --user 0 com.hle.launcher/.launcher.LauncherActivity", calls)
+        # The launcher's own adb key is allowed, so later updates install from the web admin.
+        self.assertIn("ALLOW_LOCAL_ADB", calls)
+        self.assertIn("appops set com.hle.launcher REQUEST_INSTALL_PACKAGES allow", calls)
+        self.assertIn("launcher updates from the web admin now install on this TV by themselves", out)
 
         # The same TV again, to a room that does not exist yet: it is created and the TV moves.
         code, out = self.run_installer(["102", "y"], "--ip", "192.0.2.50")

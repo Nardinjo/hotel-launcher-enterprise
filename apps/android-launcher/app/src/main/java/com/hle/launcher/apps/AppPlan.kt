@@ -51,17 +51,17 @@ object AppPlan {
     }
 
     /**
-     * Which apps to install now, in home-screen order. Without device owner nothing can be
-     * installed silently; failed releases wait for their retry time.
+     * Which apps to install now, in home-screen order. When the TV cannot install silently
+     * ([InstallRoute.NONE]) nothing is; failed releases wait for their retry time.
      */
     fun toInstall(
         apps: List<DeviceConfig.App>,
         installed: Map<String, InstalledApp>,
-        deviceOwner: Boolean,
+        canInstall: Boolean,
         failures: Map<String, InstallFailure>,
         nowMillis: Long,
     ): List<DeviceConfig.App> {
-        if (!deviceOwner) return emptyList()
+        if (!canInstall) return emptyList()
         return apps.filter { app ->
             val failure = failures[app.packageName]?.takeIf { it.releaseId == app.release?.id }
             actionFor(app, installed[app.packageName]) != InstallAction.NONE && (failure == null || nowMillis >= failure.retryAtMillis())
@@ -72,7 +72,7 @@ object AppPlan {
     fun report(
         apps: List<DeviceConfig.App>,
         installed: Map<String, InstalledApp>,
-        deviceOwner: Boolean,
+        canInstall: Boolean,
         inProgress: Map<String, AppState>,
         failures: Map<String, InstallFailure>,
     ): AppReport = AppReport(
@@ -83,7 +83,7 @@ object AppPlan {
             val (state, error) = when {
                 action == InstallAction.NONE -> (if (have != null) AppState.INSTALLED else AppState.NOT_INSTALLED) to null
                 inProgress[app.packageName] != null -> inProgress.getValue(app.packageName) to null
-                !deviceOwner -> AppState.NEEDS_DEVICE_OWNER to NEEDS_OWNER_MESSAGE
+                !canInstall -> AppState.NEEDS_DEVICE_OWNER to NEEDS_SETUP_MESSAGE
                 failure != null -> AppState.FAILED to failure.message
                 else -> AppState.PENDING to null
             }
@@ -100,5 +100,7 @@ object AppPlan {
 
     private const val HEX = "0123456789abcdef"
 
-    const val NEEDS_OWNER_MESSAGE = "Android only installs apps silently when Hotel Launcher is the device owner"
+    /** Shown in the web admin; the wire state stays "needs_device_owner" for older servers. */
+    const val NEEDS_SETUP_MESSAGE =
+        "This TV cannot install by itself yet. Run the TV installer on it once (Network debugging on) and press OK on the TV when it asks, or make Hotel Launcher the device owner"
 }
