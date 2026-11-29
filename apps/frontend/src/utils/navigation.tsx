@@ -17,6 +17,7 @@ import MonitorHeartOutlined from '@mui/icons-material/MonitorHeartOutlined';
 import SupportAgentOutlined from '@mui/icons-material/SupportAgentOutlined';
 import PermMediaOutlined from '@mui/icons-material/PermMediaOutlined';
 import ForumOutlined from '@mui/icons-material/ForumOutlined';
+import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
 
 export interface NavItem {
   label: string;
@@ -39,6 +40,7 @@ export const NAVIGATION: NavSection[] = [
       { label: 'TV fleet', path: '/fleet/devices', icon: <TvOutlined />, permissions: ['devices.read'] },
       { label: 'Remote commands', path: '/fleet/commands', icon: <SettingsRemoteOutlined />, permissions: ['devices.read'] },
       { label: 'Guest messages', path: '/messages', icon: <ForumOutlined />, permissions: ['messages.read'] },
+      { label: 'Analytics', path: '/analytics', icon: <InsightsOutlined />, permissions: ['analytics.read'] },
       { label: 'Remote assistance', path: '/assist', icon: <SupportAgentOutlined />, permissions: ['remote.assist'] },
       { label: 'Monitoring', path: '/monitoring', icon: <MonitorHeartOutlined />, permissions: ['monitoring.read'] },
       { label: 'Alerts', path: '/fleet/alerts', icon: <NotificationsActiveOutlined />, permissions: ['monitoring.read'] },

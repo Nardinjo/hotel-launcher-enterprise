@@ -142,6 +142,7 @@ other hotels answer 404.
 | GET | `/device/ota/builds/:buildId/apk` | Device | The launcher build a campaign offers this TV (404 otherwise), with `X-Checksum-Sha256` |
 | POST | `/device/ota/report` | Device | Body: `campaignId`, `state` (`downloading`, `installing`, `updated`, `failed`, `needs_device_owner`), optional `error`. 404 for a campaign that does not include the TV's hotel. Answers 204 |
 | POST | `/device/messages/:id/read` | Device | The guest opened the message, or acknowledged an emergency broadcast. 404 when it was not sent to this TV. Answers 204 |
+| POST | `/device/usage` | Device | `{ events: UsageEventInput[] }`, up to 500: `{ id, kind: channel or app, subject (channel id or package), label, startedAt, seconds }`. Answers `{ accepted, duplicates, ignored }`; ids already received count as duplicates, events older than 30 days or ending in the future are ignored |
 
 Media files are served at `/media/...` (outside `/api/v1`), public and cached as immutable, with
 range requests for video; logo, wallpaper and library file names change with their content.
@@ -406,6 +407,26 @@ guest staying there: it leaves the TV when that guest checks out.
 
 Recorded actions: `message.send`, `message.schedule`, `message.withdraw`,
 `message_template.create`, `message_template.update`, `message_template.delete`.
+
+## Analytics
+
+Usage reports built from what TVs upload, with stays and guest messages. Reports follow the user's
+hotel access (404 outside it) and need `analytics.read`; exports need `analytics.export`.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/analytics?hotelId=&from=&to=` | `AnalyticsReport` for the days `from` to `to` (YYYY-MM-DD, inclusive, at most 366), for one hotel or every hotel the user can see |
+| GET | `/analytics/export?hotelId=&from=&to=&report=` | CSV of `daily` (viewing hours, launches, active TVs, occupancy per day), `channels` or `apps` (every row, not only the top 10) |
+
+`AnalyticsReport`: `rooms`, `tvs`, `totals` (`viewingSeconds`, `channelSessions`, `appLaunches`,
+`activeTvs`, `roomNights`, `occupancyPercent`, `messagesDelivered`, `messagesRead`), `previous` (the
+same totals for the same number of days just before), `daily` (one row per day, zeros included),
+`hourly` (24 rows), `channels` and `apps` (top 10). Days and hours are the hotel's own: a viewing
+session is split where the hotel's clock reaches a new hour, so 21:40 to 23:10 counts against 21, 22
+and 23 o'clock. Channels are counted by name across hotels. A room night is a hotel-local date on
+which a stay was open from check-in to the day before check-out (a same-day stay counts its day).
+
+Recorded actions: `analytics.export`.
 
 ## Media and signage
 

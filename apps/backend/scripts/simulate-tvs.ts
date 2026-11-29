@@ -17,11 +17,24 @@
  *   --prefix <text>     Hardware id prefix, keep it stable to re-use the same TVs (default sim)
  *   --hot <n>           Number of TVs that run hot and raise temperature alerts (default 1)
  *   --flaky <n>         Number of TVs that drop off and come back periodically (default 1)
+ *   --history <days>    Days of guest viewing to upload at start, from the hotel's real channel
+ *                       lineup and apps (default 7, 0 for none). TVs then upload a new session
+ *                       every few minutes, the way the launcher's usage upload does.
  */
 import { parseArgs } from 'node:util';
 import { io, type Socket } from 'socket.io-client';
-import type { CommandMessage, CommandResultMessage, DeviceMetrics, DeviceRegistrationResponse, ManagementMode } from '@hle/shared';
-import { API_PREFIX, SOCKET_NAMESPACES } from '@hle/shared';
+import type {
+  CommandMessage,
+  CommandResultMessage,
+  DeviceChannelList,
+  DeviceConfig,
+  DeviceMetrics,
+  DeviceRegistrationResponse,
+  ManagementMode,
+  UsageEventInput,
+  UsageUploadResult,
+} from '@hle/shared';
+import { API_PREFIX, SOCKET_NAMESPACES, localClock } from '@hle/shared';
 
 const { values } = parseArgs({
   options: {
@@ -32,6 +45,7 @@ const { values } = parseArgs({
     prefix: { type: 'string', default: 'sim' },
     hot: { type: 'string', default: '1' },
     flaky: { type: 'string', default: '1' },
+    history: { type: 'string', default: '7' },
   },
 });
 
@@ -44,6 +58,7 @@ const server = values.server!.replace(/\/$/, '');
 const count = Number(values.count);
 const hot = Number(values.hot);
 const flaky = Number(values.flaky);
+const historyDays = Number(values.history);
 const MODELS = [
   ['Philips', '50HFL5114U'],
   ['Samsung', 'HG55BU800'],
@@ -170,6 +185,105 @@ function connect(tv: SimTv) {
   tv.socket.on('connect_error', (err) => console.error(`TV ${tv.index + 1}: ${err.message}`));
 }
 
+/** Same numbers on every run for a TV and day, so re-running the simulator re-sends, not adds. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Evening-heavy viewing: how likely a guest starts watching at each hour of the day. */
+const HOUR_WEIGHT = [1, 0.5, 0.2, 0.1, 0.1, 0.2, 0.6, 1.5, 2, 1.2, 0.8, 0.7, 0.9, 1, 0.8, 0.7, 0.9, 1.4, 2.4, 3.4, 4, 3.6, 2.6, 1.6];
+const HOUR = 3_600_000;
+
+interface Catalog {
+  timezone: string;
+  channels: DeviceChannelList['channels'];
+  apps: { packageName: string; label: string }[];
+}
+
+async function deviceGet<T>(tv: SimTv, path: string): Promise<T> {
+  const res = await fetch(`${server}${API_PREFIX}${path}`, { headers: { authorization: `Device ${tv.reg.deviceId}:${tv.reg.deviceSecret}` } });
+  if (!res.ok) throw new Error(`${path}: ${res.status}`);
+  return (await res.json()) as T;
+}
+
+async function catalog(tv: SimTv): Promise<Catalog> {
+  const [lineup, config] = await Promise.all([deviceGet<DeviceChannelList>(tv, '/device/channels'), deviceGet<DeviceConfig>(tv, '/device/config')]);
+  const apps = config.apps.map((a) => ({ packageName: a.packageName, label: a.label }));
+  return { timezone: config.hotel?.timezone ?? 'UTC', channels: lineup.channels, apps };
+}
+
+/** Viewing sessions and app launches for one TV in one hour, generated from the hour's weight. */
+function sessionsFor(tv: SimTv, cat: Catalog, hourStart: number): UsageEventInput[] {
+  const rand = seeded(tv.index * 1_000_003 + Math.floor(hourStart / HOUR));
+  const hour = Math.floor(localClock(cat.timezone, new Date(hourStart)).minute / 60);
+  const events: UsageEventInput[] = [];
+  const stamp = Math.floor(hourStart / HOUR).toString(36);
+  if (cat.channels.length && rand() < HOUR_WEIGHT[hour]! / 6) {
+    // Popular channels are watched more: pick with a bias towards the start of the lineup.
+    const ch = cat.channels[Math.floor(Math.pow(rand(), 2.2) * cat.channels.length)]!;
+    const start = hourStart + Math.floor(rand() * 50) * 60_000;
+    events.push({ id: `${values.prefix}-${stamp}-c`, kind: 'channel', subject: ch.id, label: ch.name, startedAt: new Date(start).toISOString(), seconds: 300 + Math.floor(rand() * 5400) });
+  }
+  if (cat.apps.length && rand() < HOUR_WEIGHT[hour]! / 10) {
+    const app = cat.apps[Math.floor(Math.pow(rand(), 1.6) * cat.apps.length)]!;
+    events.push({ id: `${values.prefix}-${stamp}-a`, kind: 'app', subject: app.packageName, label: app.label, startedAt: new Date(hourStart + Math.floor(rand() * 59) * 60_000).toISOString(), seconds: 0 });
+  }
+  return events;
+}
+
+/** Uploads in batches the server accepts; returns how many events were new. */
+async function uploadUsage(tv: SimTv, events: UsageEventInput[]): Promise<number> {
+  let accepted = 0;
+  for (let i = 0; i < events.length; i += 500) {
+    const res = await fetch(`${server}${API_PREFIX}/device/usage`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Device ${tv.reg.deviceId}:${tv.reg.deviceSecret}` },
+      body: JSON.stringify({ events: events.slice(i, i + 500) }),
+    });
+    if (!res.ok) throw new Error(`usage upload: ${res.status}`);
+    accepted += ((await res.json()) as UsageUploadResult).accepted;
+  }
+  return accepted;
+}
+
+/** Uploads past viewing, then every 5 minutes the hour that has just ended; repeats are ignored by id. */
+async function simulateUsage(tvs: SimTv[]) {
+  if (historyDays <= 0) return;
+  let total = 0;
+  const cats = new Map<number, Catalog>();
+  for (const tv of tvs) {
+    try {
+      const cat = await catalog(tv);
+      cats.set(tv.index, cat);
+      const now = Date.now();
+      const first = Math.floor((now - historyDays * 24 * HOUR) / HOUR) * HOUR;
+      const events: UsageEventInput[] = [];
+      // Sessions start within 50 minutes of their hour and last at most 95, so an hour three hours
+      // back has ended.
+      for (let h = first; h + 3 * HOUR <= now; h += HOUR) events.push(...sessionsFor(tv, cat, h));
+      total += await uploadUsage(tv, events);
+    } catch (err) {
+      console.error(`TV ${tv.index + 1}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+  const lineupSize = cats.get(0)?.channels.length ?? 0;
+  console.log(`Uploaded ${total} new viewing sessions and app launches from the last ${historyDays} days (${lineupSize} channels in the lineup).`);
+  setInterval(() => {
+    const hourStart = Math.floor((Date.now() - 3 * HOUR) / HOUR) * HOUR;
+    for (const tv of tvs) {
+      const cat = cats.get(tv.index);
+      if (cat) uploadUsage(tv, sessionsFor(tv, cat, hourStart)).catch((err: unknown) => console.error(`TV ${tv.index + 1}: ${err instanceof Error ? err.message : err}`));
+    }
+  }, 300_000).unref();
+}
+
 async function main() {
   console.log(`Enrolling ${count} simulated TVs on ${server} ...`);
   const tvs: SimTv[] = [];
@@ -203,6 +317,7 @@ async function main() {
     tvs.push(tv);
   }
   console.log(`${tvs.length} TVs enrolled to ${tvs[0]?.reg.hotelName ?? 'the hotel'} and connected. Ctrl+C to stop.`);
+  await simulateUsage(tvs);
 
   // Flaky TVs drop off for 3 minutes every 6 minutes, long enough to be marked offline.
   for (const tv of tvs.slice(hot, hot + flaky)) {

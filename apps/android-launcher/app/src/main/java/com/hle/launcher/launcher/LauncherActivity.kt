@@ -41,7 +41,8 @@ class LauncherActivity : AppCompatActivity() {
     private lateinit var binding: ActivityLauncherBinding
     private val viewModel: LauncherViewModel by viewModels()
     private val appTiles = AppTileAdapter { tile ->
-        if (!viewModel.launch(tile.packageName)) Toast.makeText(this, getString(R.string.app_cannot_open, tile.label), Toast.LENGTH_SHORT).show()
+        if (viewModel.launch(tile.packageName)) application.container.usage.appOpened(tile.packageName, tile.label)
+        else Toast.makeText(this, getString(R.string.app_cannot_open, tile.label), Toast.LENGTH_SHORT).show()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
