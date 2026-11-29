@@ -42,6 +42,8 @@ export interface User {
   allHotels: boolean;
   hotelIds: string[];
   mustChangePassword: boolean;
+  /** Signs in with an authenticator code as well as the password. */
+  twoFactorEnabled: boolean;
   lastLoginAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -49,6 +51,8 @@ export interface User {
 
 export interface CurrentUser extends User {
   permissions: PermissionKey[];
+  /** Two-step sign-in is required (System settings) and this user has not set it up yet. */
+  mustSetUpTwoFactor: boolean;
 }
 
 export interface Role {

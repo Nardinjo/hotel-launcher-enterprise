@@ -1,7 +1,9 @@
 import type { Request, RequestHandler } from 'express';
 import { API_KEY_HEADER, type PermissionKey } from '@hle/shared';
+import type { UserRow } from '../models/user.model.js';
 import { apiKeyService } from '../services/api-key.service.js';
 import { principalService } from '../services/principal.service.js';
+import { settingsService } from '../services/settings.service.js';
 import { tokenService } from '../services/token.service.js';
 import { Errors } from '../utils/errors.js';
 
@@ -36,13 +38,23 @@ export const authenticateUserOrApiKey: RequestHandler = async (req, res, next) =
   next();
 };
 
-/** Users flagged to change their password may only reach the endpoints needed to do so. */
-export const requirePasswordCurrent: RequestHandler = (req, _res, next) => {
-  if (req.auth?.user.must_change_password) {
-    throw Errors.forbidden('You must change your password before continuing');
-  }
+/**
+ * Users who must change their password, or must set up two-step sign-in, may only reach the /auth
+ * endpoints needed to do so. API keys are not held back by the two-step rule: it is about how
+ * people sign in, and a key never signs in.
+ */
+export const requireAccountReady: RequestHandler = async (req, _res, next) => {
+  if (req.auth) await assertAccountReady(req.auth.user, Boolean(req.ctx.apiKey));
   next();
 };
+
+/** Shared with the admin socket, so a held-back account gets no live data either. */
+export async function assertAccountReady(user: UserRow, viaApiKey: boolean): Promise<void> {
+  if (user.must_change_password) throw Errors.forbidden('You must change your password before continuing', 'PASSWORD_CHANGE_REQUIRED');
+  if (!viaApiKey && !user.totp_enabled_at && (await settingsService.current()).requireTwoFactor) {
+    throw Errors.forbidden('Set up two-step sign-in before continuing', 'TWO_FACTOR_SETUP_REQUIRED');
+  }
+}
 
 /** Requires every listed permission. */
 export function requirePermission(...permissions: PermissionKey[]): RequestHandler {

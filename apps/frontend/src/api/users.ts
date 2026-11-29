@@ -20,5 +20,6 @@ export const usersApi = {
   resetPassword: (id: string, password: string, mustChangePassword: boolean) =>
     api.post(`/users/${id}/reset-password`, { password, mustChangePassword }).then(() => undefined),
   unlock: (id: string) => api.post<User>(`/users/${id}/unlock`).then((r) => r.data),
+  resetTwoFactor: (id: string) => api.post<User>(`/users/${id}/two-factor/reset`).then((r) => r.data),
   revokeSessions: (id: string) => api.post<{ revoked: number }>(`/users/${id}/revoke-sessions`).then((r) => r.data),
 };

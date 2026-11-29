@@ -11,6 +11,8 @@ export interface SystemSettings {
   supportEmail: string;
   supportPhone: string;
   passwordMinLength: number;
+  /** Every user must turn on two-step sign-in (authenticator app) before using the web admin. */
+  requireTwoFactor: boolean;
   /** How long a sign-in lasts without being used. */
   sessionDays: number;
   maxFailedLogins: number;
@@ -49,6 +51,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   supportEmail: '',
   supportPhone: '',
   passwordMinLength: 12,
+  requireTwoFactor: false,
   sessionDays: 14,
   maxFailedLogins: 5,
   lockoutMinutes: 15,

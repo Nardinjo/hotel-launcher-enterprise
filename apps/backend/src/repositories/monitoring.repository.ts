@@ -1,5 +1,6 @@
 import { db, type DbOrTrx } from '../database/knex.js';
 import { applyHotelScope, type HotelScope } from '../services/hotel-scope.js';
+import { secretBox } from '../security/secret-box.js';
 
 export interface AlertRuleRow {
   scope: string;
@@ -67,6 +68,11 @@ export interface AlertFactRow {
   resolved_at: string | Date | null;
 }
 
+const openChannel = (r: ChannelRow): ChannelRow => ({ ...r, url: secretBox.open(r.url), secret: secretBox.open(r.secret) });
+function sealChannel<T extends Partial<ChannelRow>>(r: T): T {
+  return { ...r, ...(r.url !== undefined ? { url: secretBox.seal(r.url) } : {}), ...(r.secret !== undefined ? { secret: secretBox.seal(r.secret) } : {}) };
+}
+
 export class MonitoringRepository {
   constructor(private readonly conn: DbOrTrx = db) {}
 
@@ -127,12 +133,14 @@ export class MonitoringRepository {
 
   // ---- Channels ----
 
-  channels(): Promise<ChannelRow[]> {
-    return this.conn<ChannelRow>('notification_channels').orderBy('name', 'asc');
+  // Webhook URLs often carry an access token, and the signing key is a secret: both are stored encrypted.
+  async channels(): Promise<ChannelRow[]> {
+    return ((await this.conn<ChannelRow>('notification_channels').orderBy('name', 'asc')) as ChannelRow[]).map(openChannel);
   }
 
-  channel(id: string): Promise<ChannelRow | undefined> {
-    return this.conn<ChannelRow>('notification_channels').where({ id }).first();
+  async channel(id: string): Promise<ChannelRow | undefined> {
+    const row = (await this.conn<ChannelRow>('notification_channels').where({ id }).first()) as ChannelRow | undefined;
+    return row && openChannel(row);
   }
 
   async channelHotels(ids: string[]): Promise<Map<string, { id: string; name: string }[]>> {
@@ -148,11 +156,11 @@ export class MonitoringRepository {
   }
 
   async insertChannel(row: ChannelRow): Promise<void> {
-    await this.conn('notification_channels').insert(row);
+    await this.conn('notification_channels').insert(sealChannel(row));
   }
 
   async updateChannel(id: string, patch: Partial<ChannelRow>): Promise<void> {
-    await this.conn('notification_channels').where({ id }).update(patch);
+    await this.conn('notification_channels').where({ id }).update(sealChannel(patch));
   }
 
   async deleteChannel(id: string): Promise<void> {

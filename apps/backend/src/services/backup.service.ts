@@ -18,6 +18,7 @@ import { auditService } from './audit.service.js';
 import { systemContext, type RequestContext } from './request-context.js';
 import { settingsService } from './settings.service.js';
 import type { Actor } from './user.service.js';
+import { resealAll } from '../security/encrypted-columns.js';
 
 export const BACKUP_FORMAT = 'hle-backup';
 const FORMAT_VERSION = 1;
@@ -305,6 +306,8 @@ export class BackupService {
         }
         await flush();
         await resetSequences(trx, order);
+        // A backup taken before a key rotation holds values sealed with the old key.
+        await resealAll(trx);
       });
       settingsService.invalidate();
       logger.warn({ backup: row.file_name, rows, ms: Date.now() - started }, 'Database restored from backup');

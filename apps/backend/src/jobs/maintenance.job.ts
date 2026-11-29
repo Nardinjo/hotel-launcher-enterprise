@@ -9,10 +9,14 @@ import { backupService } from '../services/backup.service.js';
 import { settingsService } from '../services/settings.service.js';
 import { iptvService } from '../services/iptv.service.js';
 import { notificationService } from '../services/notification.service.js';
+import { auditChainService } from '../services/audit-chain.service.js';
 
 const HOUR = 3_600_000;
 
 /** Hourly clean-up of stale refresh tokens, past programmes, and history past the retention in System settings. */
+/** New audit entries join the hash chain within this time. */
+const AUDIT_SEAL_INTERVAL_MS = 10_000;
+
 export function startMaintenanceJobs(): () => void {
   const tokens = new RefreshTokenRepository();
   const history = new DeviceHistoryRepository();
@@ -68,8 +72,21 @@ export function startMaintenanceJobs(): () => void {
       logger.error({ err }, 'Notification delivery purge failed');
     }
   };
+  const seal = async () => {
+    try {
+      await auditChainService.sealPending();
+    } catch (err) {
+      logger.error({ err }, 'Sealing the audit log failed');
+    }
+  };
   const timer = setInterval(run, HOUR);
+  const sealTimer = setInterval(seal, AUDIT_SEAL_INTERVAL_MS);
   timer.unref();
+  sealTimer.unref();
   void run();
-  return () => clearInterval(timer);
+  void seal();
+  return () => {
+    clearInterval(timer);
+    clearInterval(sealTimer);
+  };
 }

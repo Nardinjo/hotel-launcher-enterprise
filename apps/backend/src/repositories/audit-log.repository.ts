@@ -72,8 +72,16 @@ export class AuditLogRepository {
     return rows.map((r) => r.action);
   }
 
+  /**
+   * Deletes sealed entries older than the cutoff, from the start of the hash chain only, so what is
+   * kept is still one unbroken chain (an entry sealed late, with an older time, waits for its
+   * neighbours).
+   */
   async purgeOlderThan(days: number): Promise<number> {
     const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
-    return this.conn('audit_logs').where('occurred_at', '<', cutoff).delete();
+    const firstKept = (await this.conn('audit_logs').whereNotNull('seq').andWhere('occurred_at', '>=', cutoff).min<{ seq: number | string | null }>({ seq: 'seq' }).first())?.seq;
+    const q = this.conn('audit_logs').whereNotNull('seq').andWhere('occurred_at', '<', cutoff);
+    if (firstKept !== null && firstKept !== undefined) q.andWhere('seq', '<', Number(firstKept));
+    return q.delete();
   }
 }

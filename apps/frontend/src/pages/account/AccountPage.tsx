@@ -29,6 +29,7 @@ import { QueryState } from '../../components/QueryState';
 import { useAuth } from '../../context/AuthContext';
 import { queryKeys, useSessions } from '../../hooks/queries';
 import { sessionStore } from '../../services/session';
+import { TwoFactorCard } from './TwoFactorCard';
 import { describeUserAgent, formatDateTime, formatRelative } from '../../utils/format';
 
 export function AccountPage() {
@@ -51,7 +52,7 @@ export function AccountPage() {
 
   return (
     <>
-      <PageHeader title="My account" subtitle="Your profile, password and active sessions." />
+      <PageHeader title="My account" subtitle="Your profile, password, two-step sign-in and active sessions." />
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, alignItems: 'start' }}>
         <Stack spacing={2}>
           <Card>
@@ -79,6 +80,7 @@ export function AccountPage() {
               </Stack>
             </CardContent>
           </Card>
+          <TwoFactorCard />
           <Card>
             <CardHeader title="Change password" subheader="Changing your password signs out your other sessions." />
             <CardContent sx={{ pt: 0 }}>

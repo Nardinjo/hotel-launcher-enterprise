@@ -16,12 +16,14 @@ import { assistService } from '../services/assist.service.js';
 import { commandService, type CommandSender } from '../services/command.service.js';
 import { deviceGateway } from '../realtime/device-gateway.js';
 import { deviceService } from '../services/device.service.js';
-import { corsOrigins } from '../config/env.js';
+import { corsOrigins, httpsEnforced } from '../config/env.js';
+import { isSecureRequest } from '../middleware/transport.js';
 import { logger } from '../config/logger.js';
 import { eventBus } from '../realtime/event-bus.js';
 import { principalService, type Principal } from '../services/principal.service.js';
 import { tokenService } from '../services/token.service.js';
 import { AppError } from '../utils/errors.js';
+import { assertAccountReady } from '../middleware/auth.js';
 
 interface AdminSocketData {
   userId: string;
@@ -51,6 +53,7 @@ function setupAdminNamespace(nsp: AdminNamespace): () => void {
       if (!token) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
       const claims = tokenService.verifyAccessToken(token);
       const principal = await principalService.resolve(claims.sub, claims.sid);
+      await assertAccountReady(principal.user, false);
       socket.data = { userId: principal.user.id, sessionId: principal.sessionId, principal };
       next();
     } catch (err) {
@@ -307,6 +310,8 @@ export function createSocketServer(httpServer: HttpServer): { io: Server; close:
     pingInterval: 25_000,
     pingTimeout: 20_000,
     maxHttpBufferSize: 1e6,
+    // TVs and the web admin alike: no realtime connection over plain HTTP when HTTPS is enforced.
+    allowRequest: (req, callback) => callback(null, !httpsEnforced() || isSecureRequest(req)),
   });
   const detachAdmin = setupAdminNamespace(io.of(SOCKET_NAMESPACES.admin) as AdminNamespace);
   const detachDevice = setupDeviceNamespace(io.of(SOCKET_NAMESPACES.device) as DeviceNamespace);

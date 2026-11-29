@@ -8,7 +8,10 @@
 - **Refresh tokens** are 384-bit random values, stored only as SHA-256 hashes, delivered in an `HttpOnly; SameSite=Strict` cookie scoped to `/api/v1/auth`. Every refresh rotates the token. Presenting an already-rotated token more than 15 seconds after rotation is treated as theft: the whole session is revoked and the event is audited. Within 15 seconds it is treated as a concurrent refresh from another tab and answered with `REFRESH_RACE` so the client retries with the new cookie.
 - **CSRF**: the two cookie-authenticated endpoints (`/auth/refresh`, `/auth/logout`) require a double-submit `X-CSRF-Token` header matching the `hle_csrf` cookie. All other endpoints use the `Authorization` header and are not CSRF-exposed.
 - **Immediate revocation**: every request resolves the user and session from the database (cached ≤10 s, invalidated instantly on the same node). Disabling a user, resetting a password, logging out or revoking a session ends access and disconnects that session's sockets.
-- **Forced password change**: users created or reset with "must change password" can only reach `/auth/*` until they change it.
+- **Forced password change**: users created or reset with "must change password" can only reach `/auth/*` until they change it, and the admin socket refuses them too.
+- **Common passwords** are refused even when they meet the character rules: a common word (password, welcome, hotel, admin, seasons, keyboard rows…) with capitals, look-alike characters (P@ssw0rd) or numbers and symbols at the ends.
+- **Two-step sign-in** (TOTP, RFC 6238: HMAC-SHA1, 6 digits, 30 s, one step of drift either way) with any authenticator app. After the password, login returns a 5-minute challenge token (a JWT with its own audience, bound to the password's change time) instead of a session; the session is issued only for a valid code. Each code works once: the last accepted time step is stored and older or equal steps are refused. Ten recovery codes (50 bits each) are stored as SHA-256 hashes and work once. Wrong codes count towards the same lockout as wrong passwords. Turning it on or off and new recovery codes need the password again, and are rate limited per user (20 per 15 minutes). Secrets are stored encrypted. System settings can require it for everyone: users without it then reach only `/auth/*` until they set it up (API keys are not affected, since a key never signs in); only someone who uses it can turn the requirement on. An administrator can reset another user's two-step sign-in (lost phone), under the same rules as a password reset; it ends that user's sessions.
+- **Token signing key rotation**: set the new `JWT_ACCESS_SECRET` and the old one as `JWT_ACCESS_SECRET_PREVIOUS`; tokens signed with the old key work until they expire (at most an hour), then remove it. In production the server refuses to start with a key that looks like a placeholder.
 
 ## Authorization
 
@@ -20,6 +23,16 @@
 
 ## Audit log
 
+**Tamper evidence.** Every few seconds new entries are sealed into a hash chain: each gets the next
+sequence number, the previous entry's hash and `hash = SHA-256(previous hash, entry content)`.
+Changing an entry changes its hash; removing one breaks the link of the next. `GET /audit-logs/integrity`
+(and the Security page) walks the chain and names the first bad entry. Sealing runs in its own short
+transaction under a lock (a PostgreSQL advisory lock), so writers never wait and several API
+processes never fork the chain. The newest hash is written to the application log, which should be
+shipped off the server: that is what proves the newest entries were not cut off. Retention deletes
+only from the start of the chain, so what is kept still verifies. The actor's user id is not hashed
+(deleting a user clears it); the actor's email is.
+
 Every sign-in (success and failure), lockout, logout, session revocation, password change and
 user/role change is recorded with actor, IP, user agent, request id and a structured diff.
 Audit entries are written in the same transaction as the change they describe. The log is
@@ -28,9 +41,25 @@ audited) and streamed live to authorised admins over Socket.IO.
 
 ## Transport and headers
 
-Helmet (strict CSP for the JSON API, frame-ancestors none), CORS allow-list from `CORS_ORIGINS`,
-`Cache-Control: no-store`, 1 MB JSON body limit, global rate limit, request ids on every response.
-`COOKIE_SECURE=true` is enforced in production. TLS termination (Nginx + Let's Encrypt) is part of Phase 20.
+- **HTTPS**: with `FORCE_HTTPS` (default in production) plain-HTTP API calls get 403 `HTTPS_REQUIRED`, page loads are redirected, Socket.IO connections are refused, and responses carry `Strict-Transport-Security: max-age=31536000; includeSubDomains`. Behind a proxy the scheme comes from `X-Forwarded-Proto`, trusted only with `TRUST_PROXY`. `/health` stays open for load balancers. TLS termination (Nginx + Let's Encrypt) is part of Phase 20.
+- **Headers**: Helmet (strict CSP for the JSON API, frame-ancestors none, no referrer, nosniff), CORS allow-list from `CORS_ORIGINS`, `Cache-Control: no-store`, request ids on every response.
+- **Request bodies**: 1 MB JSON limit. Requests that change something must be `application/json` or `multipart/form-data` (415 otherwise), so a page on another site cannot post a form or `text/plain` body at the API.
+- **Rate limits**: global per IP; sign-in per IP (both steps); token refresh; TV enrolment; password and two-step changes per user.
+- **Web admin**: the production build carries a Content Security Policy (`script-src 'self'`, `object-src 'none'`, `base-uri 'self'`); `frame-ancestors` is sent by the web server (Phase 20).
+- `COOKIE_SECURE=true` and `DATA_ENCRYPTION_KEY` are required in production.
+
+## Encryption at rest
+
+Secrets the platform must read back are encrypted with AES-256-GCM before they are written:
+webhook URLs (they often carry an access token) and signing keys, guest Wi-Fi passwords and
+authenticator secrets. Each value has a random IV and names the key that sealed it
+(`enc1:<key id>:…`), and GCM's tag detects any change. The key is `DATA_ENCRYPTION_KEY` (32 bytes);
+without it (development and tests only) a key is derived from the token secret, and the Security
+page says so. To rotate, set the new key and move the old one to `DATA_ENCRYPTION_PREVIOUS_KEYS`:
+on start, and after a backup restore, every value is re-encrypted with the current key. Values
+written before Phase 17 are encrypted on the first start. Backups keep the values encrypted, so a
+backup file alone does not reveal them; restoring one needs the key it was made with. Passwords,
+refresh tokens, API keys, TV secrets and recovery codes are never stored, only their hashes.
 
 ## Alert notifications
 

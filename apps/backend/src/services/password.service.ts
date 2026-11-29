@@ -1,5 +1,6 @@
 import argon2 from 'argon2';
 import { passwordPolicyErrors } from '@hle/shared';
+import { isCommonPassword } from '../security/common-passwords.js';
 import { Errors } from '../utils/errors.js';
 import { settingsService } from './settings.service.js';
 
@@ -33,6 +34,7 @@ export const passwordService = {
   /** Checks a new password against the rules, with the minimum length from System settings. */
   async assertPolicy(password: string): Promise<void> {
     const errors = passwordPolicyErrors(password, (await settingsService.current()).passwordMinLength);
+    if (!errors.length && isCommonPassword(password)) errors.push('This password is too easy to guess: avoid a common word with numbers or symbols added');
     if (errors.length) throw Errors.validation([{ path: 'password', message: errors.join('; ') }]);
   },
 };

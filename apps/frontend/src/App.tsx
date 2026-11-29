@@ -8,6 +8,7 @@ import { AlertsPage } from './pages/alerts/AlertsPage';
 import { AuditLogPage } from './pages/audit/AuditLogPage';
 import { ApiKeysPage } from './pages/admin/ApiKeysPage';
 import { BackupsPage } from './pages/admin/BackupsPage';
+import { SecurityPage } from './pages/admin/SecurityPage';
 import { SettingsPage } from './pages/admin/SettingsPage';
 import { SystemPage } from './pages/admin/SystemPage';
 import { BrandingPage } from './pages/branding/BrandingPage';
@@ -30,6 +31,7 @@ import { DevicesPage } from './pages/devices/DevicesPage';
 import { HotelDetailPage } from './pages/hotels/HotelDetailPage';
 import { HotelsPage } from './pages/hotels/HotelsPage';
 import { ForcePasswordChangePage } from './pages/ForcePasswordChangePage';
+import { ForceTwoFactorSetupPage } from './pages/ForceTwoFactorSetupPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { RolesPage } from './pages/roles/RolesPage';
@@ -50,6 +52,7 @@ function RequireAuth() {
   if (status === 'loading') return <FullScreenLoader />;
   if (status === 'anonymous') return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   if (user?.mustChangePassword && location.pathname !== '/change-password') return <Navigate to="/change-password" replace />;
+  if (!user?.mustChangePassword && user?.mustSetUpTwoFactor && location.pathname !== '/set-up-two-step') return <Navigate to="/set-up-two-step" replace />;
   return <Outlet />;
 }
 
@@ -73,6 +76,7 @@ export function App() {
       </Route>
       <Route element={<RequireAuth />}>
         <Route path="/change-password" element={<ForcePasswordChangePage />} />
+        <Route path="/set-up-two-step" element={<ForceTwoFactorSetupPage />} />
         <Route element={<AppLayout />}>
           <Route index element={<Home />} />
           <Route path="/dashboard" element={<RequirePermission permissions={['dashboard.read']}><DashboardPage /></RequirePermission>} />
@@ -99,6 +103,7 @@ export function App() {
           <Route path="/admin/roles" element={<RequirePermission permissions={['roles.read']}><RolesPage /></RequirePermission>} />
           <Route path="/admin/audit" element={<RequirePermission permissions={['audit.read']}><AuditLogPage /></RequirePermission>} />
           <Route path="/admin/system" element={<RequirePermission permissions={['settings.read']}><SystemPage /></RequirePermission>} />
+          <Route path="/admin/security" element={<RequirePermission permissions={['settings.read']}><SecurityPage /></RequirePermission>} />
           <Route path="/admin/settings" element={<RequirePermission permissions={['settings.read']}><SettingsPage /></RequirePermission>} />
           <Route path="/admin/api-keys" element={<RequirePermission permissions={['apikeys.manage']}><ApiKeysPage /></RequirePermission>} />
           <Route path="/admin/backups" element={<RequirePermission permissions={['backups.manage']}><BackupsPage /></RequirePermission>} />

@@ -11,6 +11,7 @@ import {
   ListItemText,
   Menu,
   MenuItem,
+  Tooltip,
   Snackbar,
   Stack,
   Table,
@@ -36,6 +37,8 @@ import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import type { User } from '@hle/shared';
 import type { UserListParams } from '../../api/users';
 import { errorMessage } from '../../api/client';
+import PhonelinkLockOutlined from '@mui/icons-material/PhonelinkLockOutlined';
+import PhonelinkEraseOutlined from '@mui/icons-material/PhonelinkEraseOutlined';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
@@ -160,7 +163,16 @@ export function UsersPage() {
                         {u.roles.length ? u.roles.map((r) => <Chip key={r.id} size="small" label={r.name} />) : <Typography variant="caption" color="text.secondary">No roles</Typography>}
                       </Stack>
                     </TableCell>
-                    <TableCell><StatusChip status={u.status} /></TableCell>
+                    <TableCell>
+                      <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5 }}>
+                        <StatusChip status={u.status} />
+                        {u.twoFactorEnabled && (
+                          <Tooltip title="Signs in with an authenticator code">
+                            <Chip size="small" variant="outlined" icon={<PhonelinkLockOutlined />} label="2-step" />
+                          </Tooltip>
+                        )}
+                      </Stack>
+                    </TableCell>
                     <TableCell>{formatRelative(u.lastLoginAt)}</TableCell>
                     <TableCell align="right">
                       {(can('users.update') || can('users.delete')) && (
@@ -207,6 +219,22 @@ export function UsersPage() {
         {target?.status === 'locked' && can('users.update') && (
           <MenuItem onClick={() => { closeMenu(); void run(() => mutations.unlock.mutateAsync(target.id), `${target.fullName} unlocked`); }}>
             <ListItemIcon><LockOpenOutlined fontSize="small" /></ListItemIcon><ListItemText>Unlock</ListItemText>
+          </MenuItem>
+        )}
+        {target?.twoFactorEnabled && target.id !== me?.id && can('users.update') && (
+          <MenuItem
+            onClick={() => {
+              closeMenu();
+              setConfirm({
+                title: 'Reset two-step sign-in',
+                message: `For a lost phone: ${target.fullName} is signed out everywhere and signs in next time with the password only (or sets up a new authenticator, if it is required). Check it is really them asking first.`,
+                label: 'Reset',
+                destructive: true,
+                action: () => mutations.resetTwoFactor.mutateAsync(target.id),
+              });
+            }}
+          >
+            <ListItemIcon><PhonelinkEraseOutlined fontSize="small" /></ListItemIcon><ListItemText>Reset two-step sign-in</ListItemText>
           </MenuItem>
         )}
         {target && target.id !== me?.id && can('users.update') && (

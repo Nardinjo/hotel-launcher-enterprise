@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { CurrentUser, PermissionKey } from '@hle/shared';
+import { isTwoFactorChallenge, type CurrentUser, type PermissionKey, type TwoFactorChallenge } from '@hle/shared';
 import { authApi } from '../api/auth';
 import { sessionStore } from '../services/session';
 
@@ -9,7 +9,9 @@ type Status = 'loading' | 'authenticated' | 'anonymous';
 interface AuthContextValue {
   status: Status;
   user: CurrentUser | null;
-  login: (email: string, password: string) => Promise<CurrentUser>;
+  /** Signs in, or returns the challenge to answer with `completeTwoFactor`. */
+  login: (email: string, password: string) => Promise<CurrentUser | TwoFactorChallenge>;
+  completeTwoFactor: (challengeToken: string, code: string) => Promise<CurrentUser>;
   logout: () => Promise<void>;
   setUser: (user: CurrentUser) => void;
   can: (...permissions: PermissionKey[]) => boolean;
@@ -38,7 +40,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const login = useCallback(async (email: string, password: string) => {
-    const session = await authApi.login({ email, password });
+    const result = await authApi.login({ email, password });
+    if (isTwoFactorChallenge(result)) return result;
+    sessionStore.set(result, false);
+    return result.user;
+  }, []);
+
+  const completeTwoFactor = useCallback(async (challengeToken: string, code: string) => {
+    const session = await authApi.loginTwoFactor(challengeToken, code);
     sessionStore.set(session, false);
     return session.user;
   }, []);
@@ -59,12 +68,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       user,
       login,
+      completeTwoFactor,
       logout,
       setUser,
       can: (...p) => p.every((x) => granted.has(x)),
       canAny: (...p) => p.some((x) => granted.has(x)),
     };
-  }, [status, user, login, logout, setUser]);
+  }, [status, user, login, completeTwoFactor, logout, setUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -15,6 +15,8 @@ api.interceptors.request.use((config) => {
 
 const RETRYABLE_AUTH_CODES = new Set(['TOKEN_EXPIRED', 'INVALID_TOKEN']);
 
+const ACCOUNT_HELD_CODES = new Set(['PASSWORD_CHANGE_REQUIRED', 'TWO_FACTOR_SETUP_REQUIRED']);
+
 api.interceptors.response.use(undefined, async (error: AxiosError<ApiErrorBody>) => {
   const original = error.config as (AxiosRequestConfig & { _retried?: boolean }) | undefined;
   const code = error.response?.data?.error?.code;
@@ -24,6 +26,10 @@ api.interceptors.response.use(undefined, async (error: AxiosError<ApiErrorBody>)
     if (session) return api.request(original);
   } else if (error.response?.status === 401 && code && ['SESSION_REVOKED', 'ACCOUNT_INACTIVE', 'SESSION_EXPIRED'].includes(code)) {
     sessionStore.set(null, false);
+  } else if (error.response?.status === 403 && code && ACCOUNT_HELD_CODES.has(code)) {
+    // The rules changed during this session (an administrator now requires two-step sign-in):
+    // reload the user, so the app moves to the page that sorts it out.
+    await sessionStore.refresh().catch(() => null);
   }
   throw error;
 });

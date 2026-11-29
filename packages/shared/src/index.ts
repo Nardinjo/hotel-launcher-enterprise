@@ -13,3 +13,4 @@ export * from './media.js';
 export * from './messaging.js';
 export * from './analytics.js';
 export * from './admin.js';
+export * from './security.js';

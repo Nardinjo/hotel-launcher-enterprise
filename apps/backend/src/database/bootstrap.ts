@@ -13,6 +13,7 @@ import { systemContext } from '../services/request-context.js';
 import { nowIso } from '../utils/time.js';
 import { db } from './knex.js';
 import { migrationSource } from './migrations/index.js';
+import { resealAll } from '../security/encrypted-columns.js';
 
 export async function migrateLatest(conn: Knex = db): Promise<string[]> {
   const [, applied] = (await conn.migrate.latest({ migrationSource })) as [number, string[]];
@@ -50,7 +51,7 @@ export interface AdminInput {
 }
 
 export async function createSuperAdmin(input: AdminInput, conn: Knex = db): Promise<string> {
-  passwordService.assertPolicy(input.password);
+  await passwordService.assertPolicy(input.password);
   const users = new UserRepository(conn);
   const email = input.email.trim().toLowerCase();
   if (await users.findByEmail(email)) throw new Error(`User ${email} already exists`);
@@ -99,4 +100,5 @@ export async function prepareDatabase(conn: Knex = db): Promise<void> {
   if (applied.length) logger.info({ applied }, 'Applied database migrations');
   await syncAccessControl(conn);
   await bootstrapAdminIfEmpty(conn);
+  await resealAll(conn);
 }

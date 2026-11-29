@@ -13,11 +13,12 @@ Base path: `/api/v1`. JSON in and out. Authenticated endpoints take `Authorizati
 | Status | Codes |
 | --- | --- |
 | 400 | `BAD_REQUEST` |
-| 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `SESSION_REVOKED`, `SESSION_EXPIRED`, `ACCOUNT_DISABLED`, `ACCOUNT_INACTIVE`, `INVALID_REFRESH_TOKEN`, `REFRESH_RACE` |
-| 403 | `FORBIDDEN` |
+| 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `SESSION_REVOKED`, `SESSION_EXPIRED`, `ACCOUNT_DISABLED`, `ACCOUNT_INACTIVE`, `INVALID_REFRESH_TOKEN`, `REFRESH_RACE`, `INVALID_CODE`, `INVALID_CHALLENGE`, `CHALLENGE_EXPIRED` |
+| 403 | `FORBIDDEN`, `PASSWORD_CHANGE_REQUIRED`, `TWO_FACTOR_SETUP_REQUIRED`, `HTTPS_REQUIRED` |
 | 404 | `NOT_FOUND`, `ROUTE_NOT_FOUND` |
 | 409 | `CONFLICT` |
 | 413 | `PAYLOAD_TOO_LARGE` |
+| 415 | `UNSUPPORTED_MEDIA_TYPE`: requests that change something must send `application/json` (or `multipart/form-data` for uploads) |
 | 422 | `VALIDATION_FAILED` |
 | 423 | `ACCOUNT_LOCKED` |
 | 429 | `RATE_LIMITED` |
@@ -42,7 +43,8 @@ Every response carries `X-Request-Id`.
 
 | Method | Path | Auth | Body / notes |
 | --- | --- | --- | --- |
-| POST | `/auth/login` | none | `{ email, password }` → `{ accessToken, accessTokenExpiresAt, user }`; sets `hle_rt` (HttpOnly) and `hle_csrf` cookies |
+| POST | `/auth/login` | none | `{ email, password }` → `{ accessToken, accessTokenExpiresAt, user }`; sets `hle_rt` (HttpOnly) and `hle_csrf` cookies. With two-step sign-in on, → `{ twoFactorRequired: true, challengeToken, expiresAt }` instead |
+| POST | `/auth/login/two-factor` | none | `{ challengeToken, code }` (a 6-digit authenticator code or a recovery code, valid for 5 minutes after the password) → the same session as a plain login. Wrong codes count towards the lockout; each code works once |
 | POST | `/auth/refresh` | refresh cookie + `X-CSRF-Token` | Rotates the refresh token, returns a new access token and user |
 | POST | `/auth/logout` | refresh cookie + `X-CSRF-Token` | Ends the session, clears cookies. 204 |
 | POST | `/auth/logout-all` | bearer | Ends every session of the caller → `{ revoked }` |
@@ -50,8 +52,13 @@ Every response carries `X-Request-Id`.
 | POST | `/auth/change-password` | bearer | `{ currentPassword, newPassword }`; signs out the caller's other sessions |
 | GET | `/auth/sessions` | bearer | `{ data: Session[] }`, `current: true` marks this session |
 | DELETE | `/auth/sessions/:id` | bearer | Ends one of the caller's sessions. 204 |
+| GET | `/auth/two-factor` | bearer | `{ enabled, enabledAt, recoveryCodesLeft, required }` |
+| POST | `/auth/two-factor/setup` | bearer | `{ password }` → `{ secret, otpauthUrl }` for the authenticator app |
+| POST | `/auth/two-factor/enable` | bearer | `{ code }`, the first code from the app → `{ recoveryCodes }` (10, shown once) |
+| POST | `/auth/two-factor/disable` | bearer | `{ password }`. 403 while System settings require it. 204 |
+| POST | `/auth/two-factor/recovery-codes` | bearer | `{ password }` → ten new `{ recoveryCodes }`; the old ones stop working |
 
-The `/auth/me`, `/auth/change-password`, `/auth/logout-all` and `/auth/sessions` endpoints stay available while a user must change their password; everything else answers 403 until they do.
+The `/auth/*` endpoints stay available while a user must change their password (`PASSWORD_CHANGE_REQUIRED`) or, when System settings require it, set up two-step sign-in (`TWO_FACTOR_SETUP_REQUIRED`); everything else answers 403 until they do. API keys are not held back by the two-step rule.
 
 ## Users
 
@@ -63,6 +70,7 @@ The `/auth/me`, `/auth/change-password`, `/auth/logout-all` and `/auth/sessions`
 | PATCH | `/users/:id` | `users.update` | Any of `{ email, fullName, status: active|disabled, roleIds }` |
 | DELETE | `/users/:id` | `users.delete` | 204. Audit history is kept |
 | POST | `/users/:id/reset-password` | `users.update` | `{ password, mustChangePassword? }`; revokes sessions, clears lockout. 204 |
+| POST | `/users/:id/two-factor/reset` | `users.update` | Turns off another user's two-step sign-in (lost phone) and ends their sessions; same rules as a password reset → `User` |
 | POST | `/users/:id/unlock` | `users.update` | Clears a lockout |
 | POST | `/users/:id/revoke-sessions` | `users.update` | → `{ revoked }` |
 
@@ -85,6 +93,7 @@ Rules: no self-disable, self-delete or self-role-change; you can only assign rol
 | --- | --- | --- | --- |
 | GET | `/audit-logs` | `audit.read` | Filters: `search`, `action`, `outcome`, `actorId`, `entityType`, `entityId`, `from`, `to` (ISO 8601). Sort: `occurredAt` (default, desc), `action`, `actorEmail`, `outcome` |
 | GET | `/audit-logs/actions` | `audit.read` | Distinct action names for filter pickers |
+| GET | `/audit-logs/integrity` | `audit.read` | Seals new entries, then checks the whole hash chain → `AuditIntegrity`: `sealed`, `pending`, `ok`, `brokenAt` (`seq`, `id`, `occurredAt`, `reason`: `changed` or `missing_before`), `head` |
 | GET | `/audit-logs/export` | `audit.read` + `audit.export` | Same filters plus `format=csv|json`; streamed download (max 100,000 rows) |
 
 Recorded actions in Phase 1: `auth.login`, `auth.logout`, `auth.logout_all`, `auth.account_locked`, `auth.refresh_token_reuse`, `auth.password_change`, `auth.session_revoke`, `user.create`, `user.update`, `user.delete`, `user.password_reset`, `user.unlock`, `user.sessions_revoke`, `role.create`, `role.update`, `role.delete`, `audit.export`.
@@ -436,7 +445,7 @@ System settings, API keys, backups and system status.
 | --- | --- | --- |
 | GET | `/settings/public` | No sign-in: `platformName`, `supportEmail`, `supportPhone`, `passwordMinLength` for the sign-in page and password forms |
 | GET | `/settings` | `settings.read`. `SettingsResponse`: `settings`, `updatedAt`, `updatedBy` |
-| PUT | `/settings` | `settings.manage`. Any subset of `SystemSettings`; limits in `SETTING_LIMITS`; a non-zero audit retention under 90 days is refused. Takes effect within 10 seconds on every API process |
+| PUT | `/settings` | `settings.manage`. Any subset of `SystemSettings` (`requireTwoFactor` can only be turned on by someone who uses two-step sign-in); limits in `SETTING_LIMITS`; a non-zero audit retention under 90 days is refused. Takes effect within 10 seconds on every API process |
 | GET | `/system` | `settings.read`. `SystemInfo`: version, database type and schema, row counts, hotels, TVs online, users, sessions, active keys, storage folders and the backup schedule |
 | GET | `/api-keys` | `apikeys.manage`. Every key with its status (`active`, `expired`, `revoked`), last use and creator |
 | POST | `/api-keys` | `apikeys.manage`. `{ name, permissions, allHotels, hotelIds, expiresInDays }` (30, 90, 180, 365 or null) → `{ apiKey, secret }`; the secret is never shown again |
@@ -461,6 +470,14 @@ out. Uploaded files (APKs, media, logos) live in their folders and are not in th
 
 Recorded actions: `settings.update`, `apikey.create`, `apikey.revoke`, `backup.create`, `backup.upload`, `backup.download`,
 `backup.delete`, `backup.restore`.
+
+## Security
+
+| Method | Path | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/security` | `settings.read` | `SecurityOverview`: `checks` (`id`, `title`, `status`: `ok`/`warning`/`problem`, `detail`) for HTTPS, cookies, allowed origins, token key, stored secrets, two-step sign-in, audit log integrity, backups and API keys; user counts (with two-step sign-in, locked, must change password); sign-ins and lockouts in the last 24 hours with the addresses with most failures; active sessions; API keys; encryption key id and counts; the audit check |
+
+Recorded actions: `auth.two_factor_enable`, `auth.two_factor_disable`, `auth.recovery_codes_regenerate`, `auth.recovery_code_used`, `user.two_factor_reset`; failed second steps are `auth.login` failures with reason `bad_second_factor`.
 
 ## Media and signage
 

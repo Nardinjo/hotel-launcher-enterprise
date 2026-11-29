@@ -1,5 +1,6 @@
 import type { Alert, AlertSeverity, AlertStatus, Device, DeviceMetrics, DeviceStatus, EnrollmentToken, Hotel, HotelStatus, ManagementMode, Room, RoomStatus, RoomStay } from '@hle/shared';
 import { parseJson, toIso, toIsoRequired } from '../utils/time.js';
+import { secretBox } from '../security/secret-box.js';
 
 type Ts = string | Date;
 
@@ -63,7 +64,7 @@ export function toHotel(row: HotelRow, counts: HotelCounts, names: { theme?: str
     checkInTime: row.check_in_time,
     checkOutTime: row.check_out_time,
     wifiSsid: row.wifi_ssid,
-    wifiPassword: row.wifi_password,
+    wifiPassword: secretBox.open(row.wifi_password),
     logoUrl: hotelLogoUrl(row),
     accentColor: row.accent_color,
     themeId: row.theme_id ?? null,

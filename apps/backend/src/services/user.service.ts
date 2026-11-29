@@ -13,6 +13,7 @@ import { auditService, type AuditService } from './audit.service.js';
 import { passwordService } from './password.service.js';
 import type { RequestContext } from './request-context.js';
 import { ALL_HOTELS, scopeWithin, type HotelScope } from './hotel-scope.js';
+import { TwoFactorRepository } from '../repositories/two-factor.repository.js';
 
 export interface Actor {
   ctx: RequestContext & { actorId: string };
@@ -228,6 +229,27 @@ export class UserService {
       await this.audit.record(actor.ctx, { action: 'user.password_reset', entityType: 'user', entityId: id, metadata: { mustChangePassword: mustChange } }, trx);
     });
     eventBus.emit('session.revoked', { userId: id, reason: 'password_reset' });
+  }
+
+  /**
+   * Turns off a user's two-step sign-in (a lost phone) and ends their sessions; they set it up again
+   * on the next sign-in if it is required. Same rules as a password reset.
+   */
+  async resetTwoFactor(actor: Actor, id: string): Promise<User> {
+    const existing = await this.users.findById(id);
+    if (!existing) throw Errors.notFound('User');
+    if (id === actor.ctx.actorId) throw Errors.forbidden('Use My account to change your own two-step sign-in');
+    await this.assertCanManage(actor, existing);
+    const roles = await this.roles.findByIds(((await this.users.rolesForUsers([id])).get(id) ?? []).map((r) => r.id));
+    await accessGuard.assertCanAssignRoles(actor.permissions, roles);
+    if (!existing.totp_enabled_at) throw Errors.conflict('This user has not turned on two-step sign-in');
+    await db.transaction(async (trx) => {
+      await new TwoFactorRepository(trx).disable(id, nowIso());
+      await this.tokens.withTransaction(trx).revokeAllForUser(id, 'two_factor_reset');
+      await this.audit.record(actor.ctx, { action: 'user.two_factor_reset', entityType: 'user', entityId: id }, trx);
+    });
+    eventBus.emit('session.revoked', { userId: id, reason: 'two_factor_reset' });
+    return this.get(id);
   }
 
   async unlock(actor: Actor, id: string): Promise<User> {

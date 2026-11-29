@@ -5,6 +5,7 @@ import { SettingsRepository } from '../repositories/settings.repository.js';
 import { nowIso, parseJson, toIso } from '../utils/time.js';
 import { auditService } from './audit.service.js';
 import type { Actor } from './user.service.js';
+import { Errors } from '../utils/errors.js';
 
 const clamp = (key: keyof typeof SETTING_LIMITS, v: number) => Math.min(SETTING_LIMITS[key].max, Math.max(SETTING_LIMITS[key].min, v));
 
@@ -56,6 +57,11 @@ export class SettingsService {
     const changes: Record<string, { from: unknown; to: unknown }> = {};
     for (const [key, to] of Object.entries(patch) as [SettingKey, unknown][]) {
       if (to !== undefined && before[key] !== to) changes[key] = { from: before[key], to };
+    }
+    if (changes.requireTwoFactor?.to === true) {
+      // Otherwise the person turning it on would be the first one held back by it.
+      const me = (await db('users').where('id', actor.ctx.actorId).first('totp_enabled_at')) as { totp_enabled_at: unknown } | undefined;
+      if (!me?.totp_enabled_at) throw Errors.validation([{ path: 'requireTwoFactor', message: 'Turn on two-step sign-in for your own account first (My account)' }]);
     }
     if (Object.keys(changes).length) {
       const at = nowIso();
