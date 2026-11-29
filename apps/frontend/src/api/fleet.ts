@@ -84,7 +84,8 @@ export const hotelsApi = {
   get: (id: string) => api.get<Hotel>(`/hotels/${id}`).then((r) => r.data),
   create: (b: HotelInput) => api.post<Hotel>('/hotels', b).then((r) => r.data),
   update: (id: string, b: Partial<HotelInput>) => api.patch<Hotel>(`/hotels/${id}`, b).then((r) => r.data),
-  remove: (id: string) => api.delete(`/hotels/${id}`).then(() => undefined),
+  /** `removeTvs` deletes the hotel's TVs with it; without it a hotel with TVs is refused. */
+  remove: (id: string, removeTvs = false) => api.delete(`/hotels/${id}`, { params: removeTvs ? { removeTvs: 'true' } : {} }).then(() => undefined),
   uploadLogo: (id: string, file: File) => {
     const form = new FormData();
     form.append('logo', file);

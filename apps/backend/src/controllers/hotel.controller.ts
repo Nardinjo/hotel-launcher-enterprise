@@ -14,6 +14,7 @@ import { actorOf } from './user.controller.js';
 const keys = <T extends object>(o: T) => Object.keys(o) as [keyof T & string, ...(keyof T & string)[]];
 
 const hotelId = z.object({ hotelId: z.uuid() });
+const deleteHotelQuery = z.object({ removeTvs: z.enum(['true', 'false']).transform((v) => v === 'true').optional() });
 const roomParams = z.object({ hotelId: z.uuid(), roomId: z.uuid() });
 const tokenParams = z.object({ hotelId: z.uuid(), tokenId: z.uuid() });
 
@@ -97,7 +98,7 @@ export const hotelController = {
     res.json(await hotelService.update(actorOf(req), parse(hotelId, req.params).hotelId, parse(updateHotel, req.body)));
   },
   async remove(req: Request, res: Response) {
-    await hotelService.delete(actorOf(req), parse(hotelId, req.params).hotelId);
+    await hotelService.delete(actorOf(req), parse(hotelId, req.params).hotelId, parse(deleteHotelQuery, req.query));
     res.status(204).end();
   },
 

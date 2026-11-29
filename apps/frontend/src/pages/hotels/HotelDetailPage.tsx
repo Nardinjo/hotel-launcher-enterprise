@@ -89,10 +89,16 @@ export function HotelDetailPage() {
           <ConfirmDialog
             open={deleting}
             title={`Delete ${h.name}?`}
-            message={h.deviceCount > 0 ? 'This hotel still has TVs. Remove its TVs first.' : 'The hotel, its rooms and enrollment codes will be deleted.'}
-            confirmLabel="Delete hotel"
+            message={
+              h.deviceCount === 0
+                ? 'The hotel, its rooms and enrollment codes will be deleted.'
+                : can('devices.delete')
+                  ? `The hotel, its rooms and its ${h.deviceCount === 1 ? 'TV' : `${h.deviceCount} TVs`} will be deleted. TVs that are still switched on show up again under TV fleet → New TVs waiting to be added, ready for another hotel.`
+                  : `This hotel still has ${h.deviceCount === 1 ? 'a TV' : `${h.deviceCount} TVs`}. Ask someone who can remove TVs to delete it.`
+            }
+            confirmLabel={h.deviceCount > 0 ? 'Delete hotel and its TVs' : 'Delete hotel'}
             destructive
-            onConfirm={async () => { await remove.mutateAsync(h.id); navigate('/fleet/hotels', { replace: true }); }}
+            onConfirm={async () => { await remove.mutateAsync({ id: h.id, removeTvs: h.deviceCount > 0 }); navigate('/fleet/hotels', { replace: true }); }}
             onClose={() => setDeleting(false)}
           />
         </>
