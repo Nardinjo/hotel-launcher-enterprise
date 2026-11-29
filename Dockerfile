@@ -53,7 +53,8 @@ ENV NODE_ENV=production \
     MEDIA_DIR=/data/media \
     APP_STORAGE_DIR=/data/apps \
     BACKUP_DIR=/data/backups \
-    SQLITE_FILENAME=/data/hle.sqlite
+    SQLITE_FILENAME=/data/hle.sqlite \
+    BUNDLED_LAUNCHER_DIR=/app/launcher
 WORKDIR /app
 COPY --from=api-deps /app/node_modules node_modules
 COPY --from=build /src/packages/shared/package.json packages/shared/
@@ -61,6 +62,8 @@ COPY --from=build /src/packages/shared/dist packages/shared/dist
 COPY --from=build /src/apps/backend/package.json apps/backend/
 COPY --from=build /src/apps/backend/dist apps/backend/dist
 COPY deploy/api-entrypoint.sh /usr/local/bin/hle-entrypoint
+# The release's signed launcher APK, put here by the release workflow; listed under Launcher updates at start.
+COPY deploy/launcher/ launcher/
 RUN mkdir -p /data && chown node:node /data && chmod 0755 /usr/local/bin/hle-entrypoint
 USER node
 VOLUME /data

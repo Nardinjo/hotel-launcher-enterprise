@@ -197,3 +197,30 @@ describe('Launcher builds and campaigns', () => {
     expect(done.progress).toMatchObject({ targeted: 1, updated: 1 });
   });
 });
+
+describe('launcher shipped with a release', () => {
+  it('lists the APK in the release image under Launcher updates once, and ignores other files', async () => {
+    const { mkdtemp, writeFile, readdir } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const path = await import('node:path');
+    const { otaService } = await import('../src/services/ota.service.js');
+    const dir = await mkdtemp(path.join(tmpdir(), 'hle-bundled-'));
+    await writeFile(path.join(dir, 'hotel-launcher-9.0.0.apk'), launcher(900));
+    await writeFile(path.join(dir, 'README.md'), 'not an app');
+    await writeFile(path.join(dir, 'broken.apk'), 'not an apk either');
+
+    await otaService.importBundledBuilds(dir);
+    await otaService.importBundledBuilds(dir);
+
+    const builds = (await api().get('/api/v1/ota/builds').set(auth(token)).expect(200)).body as LauncherBuild[];
+    const shipped = builds.filter((b) => b.versionCode === 900);
+    expect(shipped).toHaveLength(1);
+    expect(shipped[0]!.notes).toMatch(/^Included in release /);
+    expect(shipped[0]!.uploadedBy).toBeNull();
+    // The image's copy stays where it is.
+    expect((await readdir(dir)).sort()).toEqual(['README.md', 'broken.apk', 'hotel-launcher-9.0.0.apk']);
+
+    const audit = (await api().get('/api/v1/audit-logs').query({ action: 'ota.build_upload' }).set(auth(token)).expect(200)).body as { data: { metadata: { versionCode?: number } }[] };
+    expect(audit.data.filter((e) => e.metadata.versionCode === 900)).toHaveLength(1);
+  });
+});

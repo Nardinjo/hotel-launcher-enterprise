@@ -143,6 +143,11 @@ migrations run when the API starts. A release whose migrations ran cannot be und
 old code, which refuses a database newer than it knows; then the script prints the
 `./restore.sh` command for the backup it just took.
 
+Each release's API image carries that release's signed TV launcher. When the API starts, it lists it
+under **Launcher updates** (once; a version already there is left alone), so after `./update.sh` you only
+start a campaign there to move the TVs to it. To list another launcher APK by hand:
+`docker compose run --rm -v "$PWD/launcher.apk:/tmp/launcher.apk:ro" api add-launcher-build /tmp/launcher.apk`.
+
 TVs keep their sockets through the restart: they reconnect within seconds, and Caddy holds new
 connections for up to 10 s while the API comes back.
 

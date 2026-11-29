@@ -11,11 +11,13 @@ import { notificationService } from './services/notification.service.js';
 import { assistService } from './services/assist.service.js';
 import { deviceService } from './services/device.service.js';
 import { jobQueue } from './services/job-queue.service.js';
+import { otaService } from './services/ota.service.js';
 
 async function main(): Promise<void> {
   await prepareDatabase();
   const stale = await assistService.closeAll();
   if (stale) logger.info({ sessions: stale }, 'Ended remote assistance sessions left open by the previous run');
+  await otaService.importBundledBuilds();
   const app = createApp();
   const httpServer = createServer(app);
   const sockets = createSocketServer(httpServer);
