@@ -13,7 +13,9 @@ The platform is built in phases. See [Roadmap status](#roadmap-status) for what 
 | `apps/backend` | Node.js + Express + Socket.IO REST API (`/api/v1`). Knex with SQLite for development and PostgreSQL for production |
 | `apps/frontend` | Web admin: React, TypeScript, Vite, Material UI, React Query, React Hook Form |
 | `apps/android-launcher` | Android TV home-screen launcher in Kotlin (Leanback, Retrofit, Room, WorkManager) |
-| `docs/` | Architecture, security model and API reference |
+| `e2e/` | Browser end-to-end tests (Playwright) |
+| `deploy/` | Production stack: Docker Compose, Caddy (HTTPS), backups, update and restore scripts, Prometheus |
+| `docs/` | Architecture, security model, API reference, deployment, testing and performance |
 
 ## Quick start (development)
 
@@ -91,6 +93,22 @@ See [docs/testing.md](docs/testing.md) for each layer, the stress test and cover
 (`.github/workflows/ci.yml`) runs all of them, the backend suite on PostgreSQL 16, a 100-TV stress
 test with pass/fail limits, and the Android unit tests, lint and debug APK build.
 
+## Deployment
+
+A release runs on one server with Docker Compose: PostgreSQL, the API, and Caddy serving the web
+admin with an automatic Let's Encrypt certificate, plus nightly off-server backups and optional
+Prometheus. On a server with Docker:
+
+```bash
+curl -L https://github.com/Nardinjo/hotel-launcher-enterprise/releases/download/v1.0.0/hle-deploy-1.0.0.tar.gz | tar -xz
+./init-env.sh tv.yourhotel.com it@yourhotel.com admin@yourhotel.com   # .env with fresh secrets
+./update.sh 1.0.0                                                      # later: ./update.sh <next version>
+```
+
+Pushing a tag such as `v1.0.0` builds the images (amd64 and arm64), the signed launcher APK and a
+GitHub release; a configured server is then updated automatically, and rolled back if the new release
+is not healthy. See [docs/deployment.md](docs/deployment.md).
+
 ## Roadmap status
 
 | Phase | Scope | Status |
@@ -114,7 +132,7 @@ test with pass/fail limits, and the Android unit tests, lint and debug APK build
 | 17 | Security hardening: two-step sign-in with an authenticator app and recovery codes (optional or required for everyone, admin reset), encryption at rest for stored secrets with key rotation, a tamper-evident audit log (hash chain with an integrity check), HTTPS enforcement with HSTS, token key rotation, JSON-only writes, a block on common passwords, per-user limits on password and two-step changes, a content security policy for the web admin, and a security overview page | Done |
 | 18 | Performance: per-TV and per-user rate limits (a hotel's TVs and staff share one address), cached TV settings with ETags so unchanged settings, channels and guide answer 304 (the launcher keeps an HTTP cache), live fleet changes batched into one socket message a second with compression and patched into the web admin in place, a durable background job queue (alert notifications, hourly clean-ups, daily backup) with retries and a System page view, indexes from a query-plan review, smaller WebP copies of uploaded images for the web admin, pages loaded on demand and virtual tables for long lists, and a load-test tool | Done |
 | 19 | Testing: UI tests of the whole web admin against a real API server, browser end-to-end tests on desktop and phone (Playwright), API contract tests (every route documented, authenticated and permission-checked), unit tests (TOTP against the RFC vectors, configuration, time zones), a stress test with pass/fail limits in CI, and coverage floors | Done |
-| 20 | Deployment | Next |
+| 20 | Deployment: production images (API, and Caddy with automatic HTTPS from Let's Encrypt), a Docker Compose stack with PostgreSQL, nightly off-server backups with restore, Prometheus metrics and alert rules, an update script that rolls back an unhealthy release, releases from a git tag (multi-arch images, signed launcher APK, notes), deployment over SSH, and a smoke test of the whole stack in CI | Done |
 
 ## Documentation
 
@@ -122,5 +140,6 @@ test with pass/fail limits, and the Android unit tests, lint and debug APK build
 - [Security model](docs/security.md)
 - [REST API v1](docs/api.md)
 - [TV provisioning for remote control](docs/tv-provisioning.md)
+- [Deployment](docs/deployment.md)
 - [Testing](docs/testing.md)
 - [Performance](docs/performance.md)

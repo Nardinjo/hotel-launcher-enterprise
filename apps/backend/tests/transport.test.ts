@@ -32,6 +32,19 @@ describe('HTTPS', () => {
     expect(res.headers['strict-transport-security']).toBe('max-age=31536000; includeSubDomains');
     expect(res.headers['referrer-policy']).toBe('no-referrer');
   });
+
+  it('lets a Prometheus next to the API scrape metrics over plain HTTP, but not through the proxy', async () => {
+    env.METRICS_TOKEN = 'metrics-token-0123456789abcdef0123456789abcdef';
+    try {
+      const scrape = () => request(app).get('/api/v1/metrics').set('Authorization', `Bearer ${env.METRICS_TOKEN}`);
+      await scrape().expect(200);
+      expect((await scrape().set('X-Forwarded-For', '203.0.113.9').expect(403)).body.error.code).toBe('HTTPS_REQUIRED');
+      expect((await scrape().set('X-Forwarded-Proto', 'http').expect(403)).body.error.code).toBe('HTTPS_REQUIRED');
+      await scrape().set(https).set('X-Forwarded-For', '203.0.113.9').expect(200);
+    } finally {
+      env.METRICS_TOKEN = undefined;
+    }
+  });
 });
 
 describe('request bodies', () => {

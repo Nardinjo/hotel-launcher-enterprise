@@ -36,8 +36,9 @@ Every response carries `X-Request-Id`.
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| GET | `/health` | none | Liveness: `{ status, uptimeSeconds, startedAt, version }` |
+| GET | `/health` | none | Liveness: `{ status, uptimeSeconds, startedAt, version, revision }` (`revision` is the commit of a release image, else null) |
 | GET | `/health/ready` | none | Readiness with database latency; 503 when the database is down |
+| GET | `/metrics` | `Bearer <METRICS_TOKEN>` | Prometheus text format: requests by route pattern and status, response times, TVs by status, live connections, active alerts, background jobs, last backup, release, process memory and CPU. 401 `METRICS_TOKEN_REQUIRED` without the token, and always while `METRICS_TOKEN` is not set. See [deployment](deployment.md#monitoring) |
 
 ## Authentication
 

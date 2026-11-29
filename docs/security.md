@@ -41,11 +41,11 @@ audited) and streamed live to authorised admins over Socket.IO.
 
 ## Transport and headers
 
-- **HTTPS**: with `FORCE_HTTPS` (default in production) plain-HTTP API calls get 403 `HTTPS_REQUIRED`, page loads are redirected, Socket.IO connections are refused, and responses carry `Strict-Transport-Security: max-age=31536000; includeSubDomains`. Behind a proxy the scheme comes from `X-Forwarded-Proto`, trusted only with `TRUST_PROXY`. `/health` stays open for load balancers. TLS termination (Nginx + Let's Encrypt) is part of Phase 20.
+- **HTTPS**: with `FORCE_HTTPS` (default in production) plain-HTTP API calls get 403 `HTTPS_REQUIRED`, page loads are redirected, Socket.IO connections are refused, and responses carry `Strict-Transport-Security: max-age=31536000; includeSubDomains`. Behind a proxy the scheme comes from `X-Forwarded-Proto`, trusted only with `TRUST_PROXY`. `/health` stays open for load balancers, and `/metrics` for a Prometheus reaching the API directly on the private network (a request through the proxy, which always carries `X-Forwarded-For`, still needs HTTPS). In the [Docker deployment](deployment.md#https) Caddy terminates TLS with a Let's Encrypt certificate it renews by itself and redirects HTTP to HTTPS.
 - **Headers**: Helmet (strict CSP for the JSON API, frame-ancestors none, no referrer, nosniff), CORS allow-list from `CORS_ORIGINS`, `Cache-Control: no-store`, request ids on every response.
 - **Request bodies**: 1 MB JSON limit. Requests that change something must be `application/json` or `multipart/form-data` (415 otherwise), so a page on another site cannot post a form or `text/plain` body at the API.
 - **Rate limits**: per caller once known (120 requests a minute per TV, 600 per user or API key), 300 a minute per IP before sign-in, and 600 failed requests a minute per IP across the API (guessing tokens or keys); sign-in per IP (both steps); token refresh; TV enrolment; password and two-step changes per user. A hotel's TVs and staff usually share one public address, so a plain per-IP limit would throttle the whole hotel.
-- **Web admin**: the production build carries a Content Security Policy (`script-src 'self'`, `object-src 'none'`, `base-uri 'self'`); `frame-ancestors` is sent by the web server (Phase 20).
+- **Web admin**: the production build carries a Content Security Policy (`script-src 'self'`, `object-src 'none'`, `base-uri 'self'`); `frame-ancestors 'none'` is sent by the web server (Caddy), with HSTS, `nosniff` and `Referrer-Policy: no-referrer`.
 - `COOKIE_SECURE=true` and `DATA_ENCRYPTION_KEY` are required in production.
 
 ## Encryption at rest
@@ -119,7 +119,7 @@ refresh tokens, API keys, TV secrets and recovery codes are never stored, only t
   but anyone holding a link can open it: do not upload anything private.
 - Uploads are checked by content, not by name: images are decoded and re-encoded by sharp (which drops
   their metadata, including location), and videos must parse as MP4 or WebM. Image uploads are capped
-  at 25 MB and videos at 1 GB; the reverse proxy must allow that body size (Phase 20).
+  at 25 MB and videos at 1 GB; the Caddy front door sets no body limit of its own.
 - Staff limited to some hotels see and change only their hotels' schedules, and cannot edit a
   playlist that a hotel outside their access plays.
 - TVs check the size and SHA-256 of each file before they play it.

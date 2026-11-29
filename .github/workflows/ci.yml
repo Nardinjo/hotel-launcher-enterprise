@@ -140,8 +140,8 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - name: Unit tests, lint and debug APK
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - name: Unit tests, lint, debug APK and the minified release build
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug assembleRelease
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -169,3 +169,82 @@ jobs:
           path: launcher-build
       # A real APK from aapt2: checks manifest reading and label lookup through resources.arsc.
       - run: npm run read-apk -w @hle/backend -- "$(ls $GITHUB_WORKSPACE/launcher-build/outputs/apk/debug/*.apk | head -1)" --expect-package com.hle.launcher --expect-label "Hotel Launcher"
+
+  docker:
+    name: Docker images and deployment smoke test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deploy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        working-directory: .
+      - run: npm run build -w @hle/shared
+        working-directory: .
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: api
+          tags: hle/api:ci
+          load: true
+          build-args: |
+            APP_VERSION=0.0.0-ci
+            APP_REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+      - name: Build the web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: web
+          tags: hle/web:ci
+          load: true
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+      - name: Start the production stack (PostgreSQL, API, web on HTTPS, backups, Prometheus)
+        run: |
+          ./init-env.sh localhost ci@hotel.test admin@hotel.test > /dev/null
+          sed -i 's/^HLE_VERSION=.*/HLE_VERSION=ci/' .env
+          echo 'HLE_REGISTRY=hle' >> .env
+          docker compose --profile monitoring up -d --wait --wait-timeout 180
+          docker compose ps
+      - name: Smoke test through the front door (HTTPS with Caddy's local certificate)
+        run: |
+          docker compose cp web:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/caddy-root.crt"
+          export HLE_ADMIN_PASSWORD="$(sed -n 's/^BOOTSTRAP_ADMIN_PASSWORD=//p' .env)"
+          export HLE_METRICS_TOKEN="$(sed -n 's/^METRICS_TOKEN=//p' .env)"
+          NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/caddy-root.crt" npm run smoke-test -w @hle/backend -- \
+            --server https://localhost --email admin@hotel.test --expect-version 0.0.0-ci --cleanup
+      - name: Prometheus scrapes the API
+        run: |
+          for i in $(seq 1 30); do
+            health=$(curl -s localhost:9090/api/v1/targets | jq -r '.data.activeTargets[] | select(.labels.job=="hle-api") | .health')
+            [ "$health" = up ] && echo "Prometheus: API target is up" && exit 0
+            sleep 2
+          done
+          curl -s localhost:9090/api/v1/targets | jq '.data.activeTargets[] | {job: .labels.job, health, lastError}'
+          exit 1
+      - name: Off-server backup, then restore it
+        run: |
+          docker compose run --rm -T backup now
+          dump=$(ls -1t backups/db-*.dump | head -1)
+          files=$(ls -1t backups/files-*.tar.gz | head -1)
+          echo RESTORE | ./restore.sh "$dump" "$files"
+          curl -sf --cacert "$RUNNER_TEMP/caddy-root.crt" https://localhost/api/v1/health/ready
+      - name: Update to a broken release rolls back by itself
+        run: |
+          printf 'FROM hle/api:ci\nENV DB_POOL_MAX=not-a-number\n' | docker build -t hle/api:broken -
+          docker tag hle/web:ci hle/web:broken
+          if UPDATE_PULL=0 UPDATE_WAIT_SECONDS=90 ./update.sh broken; then echo "The broken release was kept"; exit 1; fi
+          grep -q '^HLE_VERSION=ci$' .env
+          curl -sf --cacert "$RUNNER_TEMP/caddy-root.crt" https://localhost/api/v1/health/ready
+      - name: Logs
+        if: failure()
+        run: docker compose --profile monitoring logs --tail 200

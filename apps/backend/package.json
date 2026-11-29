@@ -16,6 +16,7 @@
     "read-apk": "tsx scripts/read-apk.ts",
     "load-test": "tsx scripts/load-test.ts",
     "test-server": "tsx scripts/test-server.ts",
+    "smoke-test": "tsx scripts/smoke-test.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -23,6 +24,7 @@
   },
   "dependencies": {
     "@hle/shared": "^0.1.0",
+    "@prometheus-io/client": "^0.16.1",
     "argon2": "^0.45.2",
     "better-sqlite3": "^13.2.0",
     "compression": "^1.8.2",

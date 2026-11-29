@@ -1,0 +1,56 @@
+# The platform's front door: HTTPS for the web admin, the API, TV connections and media, on one address.
+# Caddy gets and renews the certificate from Let's Encrypt by itself (ports 80 and 443 must reach it),
+# and sends plain HTTP to HTTPS. For SITE_ADDRESS=localhost it uses its own local certificate instead.
+{
+	email {$ACME_EMAIL}
+	servers {
+		# Web admin sessions and TV sockets stay open; uploads (APKs, videos) can be large and slow.
+		timeouts {
+			read_header 30s
+			idle 5m
+		}
+	}
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# The API, Socket.IO for TVs and the web admin, and uploaded media all live on the API server.
+	@api path /api/* /socket.io/* /media/*
+	handle @api {
+		reverse_proxy {$API_UPSTREAM:api:4000} {
+			# Readiness, so a restarting API is not sent traffic it cannot answer.
+			health_uri /api/v1/health/ready
+			health_interval 10s
+			# TVs keep their socket through an API restart: Caddy retries the connection for a moment.
+			lb_try_duration 10s
+		}
+	}
+
+	# The web admin: a single-page app. Unknown paths load index.html and the app routes them.
+	handle {
+		root * /srv
+		# Built files have their content hash in the name; everything else (the page) is checked on each load.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@other not path /assets/*
+		header @other Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		# The rest of the policy is in the page itself (see apps/frontend/vite.config.ts); this part cannot be.
+		?Content-Security-Policy "frame-ancestors 'none'"
+		-Server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

@@ -1,0 +1,16 @@
+# Builds the images from this checkout instead of pulling a release, under the names the stack runs:
+#   HLE_VERSION=local docker compose -f docker-compose.yml -f docker-compose.build.yml build
+#   UPDATE_PULL=0 ./update.sh local
+services:
+  api:
+    build:
+      context: ..
+      target: api
+      args:
+        APP_VERSION: ${HLE_VERSION:-local}
+  web:
+    build:
+      context: ..
+      target: web
+      args:
+        APP_VERSION: ${HLE_VERSION:-local}

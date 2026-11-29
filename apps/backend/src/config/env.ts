@@ -61,6 +61,9 @@ const schema = z
     /** Address of the web admin, used for links in alert notifications. */
     ADMIN_URL: z.url().optional(),
 
+    /** Bearer token Prometheus sends to GET /api/v1/metrics (openssl rand -hex 32). Without it, metrics are off. */
+    METRICS_TOKEN: optional(z.string().min(32, 'METRICS_TOKEN must be at least 32 characters (openssl rand -hex 32)')),
+
     BOOTSTRAP_ADMIN_EMAIL: z.string().optional(),
     BOOTSTRAP_ADMIN_PASSWORD: z.string().optional(),
     BOOTSTRAP_ADMIN_NAME: z.string().default('Platform Administrator'),
