@@ -15,7 +15,8 @@ export interface AdminServerToClientEvents {
   'session:revoked': (payload: { reason: string }) => void;
   deviceOnline: (payload: { deviceId: string; hotelId: string | null }) => void;
   deviceOffline: (payload: { deviceId: string; hotelId: string | null }) => void;
-  deviceUpdate: (device: Device) => void;
+  /** TVs that changed in the last second or so, at most once a second. */
+  deviceUpdates: (devices: Device[]) => void;
   alerts: (alert: Alert) => void;
   commandUpdate: (payload: { batchId: string; commandId: string; deviceId: string; hotelId: string | null; status: CommandStatus }) => void;
   /** To viewers of an assistance session. */

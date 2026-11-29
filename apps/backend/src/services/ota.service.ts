@@ -94,6 +94,12 @@ const TRANSITIONS: Record<OtaCampaignAction, { from: OtaCampaignStatus[]; to: Ot
 
 const PAST: Record<OtaCampaignAction, string> = { start: 'started', pause: 'paused', resume: 'resumed', cancel: 'cancelled' };
 
+/** A TV's row and tags when the caller has them already. */
+interface KnownDevice {
+  device: { hotel_id: string | null; launcher_version_code?: number | string | null };
+  tags: string[];
+}
+
 export class OtaService {
   constructor(private readonly ota = new OtaRepository()) {}
 
@@ -358,18 +364,19 @@ export class OtaService {
   // ---- TVs ----
 
   /** The running campaign that reaches this TV with a build newer than its launcher, if any. */
-  private async campaignFor(deviceId: string): Promise<OtaCampaignListRow | undefined> {
-    const device = await new DeviceRepository().findById(deviceId);
+  private async campaignFor(deviceId: string, known?: KnownDevice): Promise<OtaCampaignListRow | undefined> {
+    const device = known?.device ?? (await new DeviceRepository().findById(deviceId));
     if (!device?.hotel_id) return undefined;
     const code = device.launcher_version_code == null ? null : Number(device.launcher_version_code);
-    const tags = await this.ota.deviceTags(deviceId);
+    const tags = known?.tags ?? (await this.ota.deviceTags(deviceId));
     return (await this.ota.runningForHotel(device.hotel_id)).find(
       (c) => (code === null || Number(c.build_version_code) > code) && coverage(targeting(c), { id: deviceId, tags }) === 'reached',
     );
   }
 
-  async forDevice(deviceId: string): Promise<DeviceOta | null> {
-    const c = await this.campaignFor(deviceId);
+  /** The update a TV should install now, if any. `known` saves loading the TV and its tags again. */
+  async forDevice(deviceId: string, known?: KnownDevice): Promise<DeviceOta | null> {
+    const c = await this.campaignFor(deviceId, known);
     if (!c) return null;
     return {
       campaignId: c.id,

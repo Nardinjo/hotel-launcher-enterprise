@@ -12,5 +12,6 @@ export const authenticateDevice: RequestHandler = async (req, _res, next) => {
   const device = match ? await deviceService.authenticate(match[1]!, match[2]!) : null;
   if (!device) return next(new AppError(401, 'DEVICE_UNAUTHORIZED', 'Device authentication failed'));
   req.deviceId = device.id;
+  req.device = device;
   next();
 };

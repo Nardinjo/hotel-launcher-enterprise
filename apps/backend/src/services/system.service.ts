@@ -1,3 +1,5 @@
+import { jobQueue } from './job-queue.service.js';
+import { realtimeStats } from '../realtime/stats.js';
 import { readdir, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -53,7 +55,7 @@ export const systemService = {
     const tables = await tableNames(db);
     const rowCounts = await Promise.all(tables.map((t) => count(t)));
     const settings = await settingsService.current();
-    const [version, hotels, rooms, tvs, tvsOnline, users, activeUsers, sessionRow, activeApiKeys, backups] = await Promise.all([
+    const [version, hotels, rooms, tvs, tvsOnline, users, activeUsers, sessionRow, activeApiKeys, backups, jobs] = await Promise.all([
       schemaVersion(db),
       count('hotels'),
       count('rooms'),
@@ -64,6 +66,7 @@ export const systemService = {
       db('refresh_tokens').whereNull('revoked_at').andWhere('expires_at', '>', nowIso).countDistinct<{ n: number | string }[]>({ n: 'family_id' }).first(),
       apiKeyService.activeCount(),
       backupService.summary(),
+      jobQueue.summary(),
     ]);
     const folders = [
       { label: 'Media and signage', path: path.resolve(env.MEDIA_DIR) },
@@ -80,6 +83,8 @@ export const systemService = {
       counts: { hotels, rooms, tvs, tvsOnline, users, activeUsers, activeSessions: Number(sessionRow?.n ?? 0), activeApiKeys },
       storage: await Promise.all(folders.map(async (f) => ({ ...f, ...(await folderSize(f.path)) }))),
       backups: { ...backups, dailyBackup: settings.dailyBackup, nextScheduledAt: nextBackupAt(settings.dailyBackup, settings.backupHourUtc, now) },
+      jobs,
+      realtime: { tvsConnected: realtimeStats.snapshot().deviceClients, adminClients: realtimeStats.adminClients },
     };
   },
 };

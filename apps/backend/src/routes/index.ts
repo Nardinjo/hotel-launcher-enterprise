@@ -27,29 +27,33 @@ import { userRouter } from './user.routes.js';
 import { alertRouter, commandRouter, dashboardRouter, deviceRouter, hotelRouter } from './fleet.routes.js';
 import { deviceController } from '../controllers/device.controller.js';
 import { authenticateDevice } from '../middleware/device-auth.js';
-import { deviceRegistrationLimiter } from '../middleware/rate-limit.js';
+import { deviceLimiter, deviceRegistrationLimiter, publicLimiter, userLimiter } from '../middleware/rate-limit.js';
 
 export const apiRouter = Router();
 
 apiRouter.use('/health', healthRouter);
-apiRouter.use('/auth', authRouter);
+apiRouter.use('/auth', publicLimiter, authRouter);
 // The platform name and password rules, for the sign-in page.
-apiRouter.get('/settings/public', settingsController.publicSettings);
+apiRouter.get('/settings/public', publicLimiter, settingsController.publicSettings);
 // TVs enrol themselves with a code; they have no user session.
 apiRouter.post('/devices/register', deviceRegistrationLimiter, deviceController.register);
-// Endpoints for enrolled TVs, authenticated with their device credentials.
-apiRouter.get('/device/config', authenticateDevice, deviceController.config);
-apiRouter.get('/device/channels', authenticateDevice, iptvController.deviceChannels);
-apiRouter.get('/device/epg', authenticateDevice, iptvController.deviceGuide);
-apiRouter.get('/device/apps/releases/:releaseId/apk', authenticateDevice, appController.deviceDownload);
-apiRouter.post('/device/apps/report', authenticateDevice, appController.deviceReport);
-apiRouter.get('/device/ota/builds/:buildId/apk', authenticateDevice, otaController.deviceDownload);
-apiRouter.post('/device/ota/report', authenticateDevice, otaController.deviceReport);
-apiRouter.post('/device/messages/:id/read', authenticateDevice, messageController.deviceRead);
-apiRouter.post('/device/usage', authenticateDevice, analyticsController.deviceUpload);
+
+// Endpoints for enrolled TVs, authenticated with their device credentials and limited per TV.
+const tvRouter = Router();
+tvRouter.use(authenticateDevice, deviceLimiter);
+tvRouter.get('/config', deviceController.config);
+tvRouter.get('/channels', iptvController.deviceChannels);
+tvRouter.get('/epg', iptvController.deviceGuide);
+tvRouter.get('/apps/releases/:releaseId/apk', appController.deviceDownload);
+tvRouter.post('/apps/report', appController.deviceReport);
+tvRouter.get('/ota/builds/:buildId/apk', otaController.deviceDownload);
+tvRouter.post('/ota/report', otaController.deviceReport);
+tvRouter.post('/messages/:id/read', messageController.deviceRead);
+tvRouter.post('/usage', analyticsController.deviceUpload);
+apiRouter.use('/device', tvRouter);
 
 const protectedRouter = Router();
-protectedRouter.use(authenticateUserOrApiKey, requireAccountReady);
+protectedRouter.use(authenticateUserOrApiKey, userLimiter, requireAccountReady);
 protectedRouter.get('/security', requirePermission('settings.read'), securityController.overview);
 protectedRouter.use('/users', userRouter);
 protectedRouter.use('/roles', roleRouter);

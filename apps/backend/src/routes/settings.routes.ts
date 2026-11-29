@@ -9,3 +9,6 @@ settingsRouter.put('/', requirePermission('settings.manage'), settingsController
 
 export const systemRouter = Router();
 systemRouter.get('/', requirePermission('settings.read'), systemController.info);
+systemRouter.get('/jobs', requirePermission('settings.read'), systemController.jobs);
+systemRouter.get('/jobs/types', requirePermission('settings.read'), systemController.jobTypes);
+systemRouter.post('/jobs/:id/retry', requirePermission('settings.manage'), systemController.retryJob);

@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DEFAULT_SETTINGS, passwordPolicyErrors, passwordPolicyText, type ApiKeyInput, type SystemSettings } from '@hle/shared';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { DEFAULT_SETTINGS, passwordPolicyErrors, passwordPolicyText, type ApiKeyInput, type JobListParams, type SystemSettings } from '@hle/shared';
 import { apiKeysApi, backupsApi, settingsApi, systemApi } from '../api/admin';
 
 export const adminKeys = {
@@ -8,6 +8,8 @@ export const adminKeys = {
   system: ['admin', 'system'] as const,
   apiKeys: ['admin', 'api-keys'] as const,
   backups: ['admin', 'backups'] as const,
+  jobs: ['admin', 'jobs'] as const,
+  jobList: (p: JobListParams) => ['admin', 'jobs', 'list', p] as const,
 };
 
 export const useSettings = () => useQuery({ queryKey: adminKeys.settings, queryFn: settingsApi.get });
@@ -15,6 +17,16 @@ export const usePublicSettings = () => useQuery({ queryKey: adminKeys.publicSett
 export const useSystemInfo = () => useQuery({ queryKey: adminKeys.system, queryFn: systemApi.info, refetchInterval: 30_000 });
 export const useApiKeys = () => useQuery({ queryKey: adminKeys.apiKeys, queryFn: apiKeysApi.list });
 export const useBackups = () => useQuery({ queryKey: adminKeys.backups, queryFn: backupsApi.list });
+export const useBackgroundJobs = (p: JobListParams) => useQuery({ queryKey: adminKeys.jobList(p), queryFn: () => systemApi.jobs(p), placeholderData: keepPreviousData, refetchInterval: 15_000 });
+export const useJobTypes = () => useQuery({ queryKey: [...adminKeys.jobs, 'types'], queryFn: systemApi.jobTypes, staleTime: 60_000 });
+
+export function useRetryJob() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => systemApi.retryJob(id),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: adminKeys.jobs }), qc.invalidateQueries({ queryKey: adminKeys.system })]),
+  });
+}
 
 /** The platform's name; the built-in one until the settings have loaded. */
 export function usePlatformName(): string {

@@ -1,3 +1,4 @@
+import { sendRevalidatable } from '../utils/http-cache.js';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { CHANNEL_NUMBER_MAX, DEVICE_EPG_MAX_HOURS, LINEUP_MAX_CHANNELS, M3U_IMPORT_MODES, STREAM_URL_PATTERN } from '@hle/shared';
@@ -92,9 +93,10 @@ export const iptvController = {
     res.json(await iptvService.guide(id, q.from ? new Date(q.from) : new Date(), q.hours));
   },
   async deviceChannels(req: Request, res: Response) {
-    res.json(await iptvService.deviceChannels(req.deviceId!));
+    sendRevalidatable(req, res, await iptvService.deviceChannels(req.deviceId!));
   },
   async deviceGuide(req: Request, res: Response) {
-    res.json(await iptvService.deviceGuide(req.deviceId!, parse(deviceGuideSchema, req.query).hours));
+    // The window moves with the clock; the programmes in it are what the TV needs to have.
+    sendRevalidatable(req, res, await iptvService.deviceGuide(req.deviceId!, parse(deviceGuideSchema, req.query).hours), ['from', 'to']);
   },
 };

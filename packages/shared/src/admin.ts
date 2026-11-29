@@ -1,3 +1,4 @@
+import type { JobQueueSummary } from './jobs.js';
 import type { PermissionKey } from './permissions.js';
 
 /**
@@ -183,4 +184,7 @@ export interface SystemInfo {
   counts: { hotels: number; rooms: number; tvs: number; tvsOnline: number; users: number; activeUsers: number; activeSessions: number; activeApiKeys: number };
   storage: { label: string; path: string; bytes: number; files: number }[];
   backups: { count: number; lastAt: string | null; lastScheduledAt: string | null; dailyBackup: boolean; nextScheduledAt: string | null };
+  jobs: JobQueueSummary;
+  /** Live connections to this server instance. */
+  realtime: { tvsConnected: number; adminClients: number };
 }

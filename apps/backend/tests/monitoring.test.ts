@@ -8,6 +8,7 @@ import { ALERT_RULE_DEFAULTS, type Alert, type DeviceRegistrationResponse, type 
 import { env } from '../src/config/env.js';
 import { db } from '../src/database/knex.js';
 import { deviceService } from '../src/services/device.service.js';
+import { jobQueue } from '../src/services/job-queue.service.js';
 import { median, monitoringService, isOutage } from '../src/services/monitoring.service.js';
 import { alertText, channelWants, notificationService, signature } from '../src/services/notification.service.js';
 import { ADMIN, auth, login, setupApp } from './helpers.js';
@@ -19,6 +20,7 @@ let hotelB: Hotel;
 const tvsA: DeviceRegistrationResponse[] = [];
 let tvB: DeviceRegistrationResponse;
 let stopNotifications: () => void;
+let stopQueue: () => Promise<void>;
 
 const received: { headers: IncomingHttpHeaders; body: string }[] = [];
 let receiver: Server;
@@ -69,10 +71,12 @@ beforeAll(async () => {
   receiverUrl = `http://127.0.0.1:${(receiver.address() as AddressInfo).port}/hook`;
   notificationService.retryDelaysMs = [0, 0];
   stopNotifications = notificationService.start();
+  stopQueue = jobQueue.start({ pollMs: 50 });
 });
 
 afterAll(async () => {
   stopNotifications();
+  await stopQueue();
   await new Promise((r) => receiver.close(r));
 });
 

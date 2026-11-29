@@ -129,7 +129,18 @@ function setupAdminNamespace(nsp: AdminNamespace): () => void {
   const offFleet = [
     eventBus.on('device.online', (p) => fleetTargets(p.hotelId).emit('deviceOnline', p)),
     eventBus.on('device.offline', (p) => fleetTargets(p.hotelId).emit('deviceOffline', p)),
-    eventBus.on('device.updated', (d) => fleetTargets(d.hotelId).emit('deviceUpdate', d)),
+    eventBus.on('devices.updated', (devices) => {
+      // Everyone who sees all hotels gets the whole batch; hotel-scoped users only their hotels' TVs.
+      nsp.to(FLEET_ALL_ROOM).emit('deviceUpdates', devices);
+      const byHotel = new Map<string, typeof devices>();
+      for (const d of devices) {
+        if (!d.hotelId) continue;
+        const list = byHotel.get(d.hotelId);
+        if (list) list.push(d);
+        else byHotel.set(d.hotelId, [d]);
+      }
+      for (const [hotelId, list] of byHotel) nsp.to(fleetHotelRoom(hotelId)).emit('deviceUpdates', list);
+    }),
     eventBus.on('alert.changed', (a) => fleetTargets(a.hotelId).emit('alerts', a)),
     eventBus.on('command.updated', (c) => fleetTargets(c.hotelId).emit('commandUpdate', c)),
     eventBus.on('assist.session', (a) => nsp.to(assistRoom(a.id)).emit('assist:session', a)),
@@ -288,6 +299,8 @@ function setupDeviceNamespace(nsp: DeviceNamespace): () => void {
   const offConfig = eventBus.on('device.config_changed', ({ hotelId, deviceId }) => {
     if (hotelId) nsp.to(deviceHotelRoom(hotelId)).emit('configChanged');
     if (deviceId) nsp.to(deviceRoom(deviceId)).emit('configChanged');
+    // Neither: everything may have changed (a restore), so every TV reloads.
+    if (!hotelId && !deviceId) nsp.emit('configChanged');
   });
   const offDispatch = eventBus.on('command.dispatch', ({ deviceIds }) => {
     for (const id of deviceIds) {
@@ -310,6 +323,8 @@ export function createSocketServer(httpServer: HttpServer): { io: Server; close:
     pingInterval: 25_000,
     pingTimeout: 20_000,
     maxHttpBufferSize: 1e6,
+    // Batched fleet updates are repetitive JSON and shrink several times; small messages go as they are.
+    perMessageDeflate: { threshold: 1024 },
     // TVs and the web admin alike: no realtime connection over plain HTTP when HTTPS is enforced.
     allowRequest: (req, callback) => callback(null, !httpsEnforced() || isSecureRequest(req)),
   });

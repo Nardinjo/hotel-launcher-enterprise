@@ -5,12 +5,14 @@ import { QueryState } from '../../components/QueryState';
 import { useAppInstalls } from '../../hooks/appQueries';
 import { formatRelative } from '../../utils/format';
 import { InstallStateChip, installSummaryText } from './appStatus';
+import { SpacerRow, useVirtualRows } from '../../components/VirtualRows';
 
 /** What each TV of the hotels using the app has installed, as the TVs last reported. */
 export function InstallsTab({ app }: { app: ManagedApp }) {
   const [hotelId, setHotelId] = useState('');
   const installs = useAppInstalls(app.id, hotelId);
   const rows = installs.data ?? [];
+  const virtual = useVirtualRows(rows.length, 57);
   const needsOwner = rows.some((r) => r.state === 'needs_device_owner');
 
   if (!app.hotels.length) {
@@ -41,8 +43,8 @@ export function InstallsTab({ app }: { app: ManagedApp }) {
           {rows.length === 0 ? (
             <Typography variant="body2" color="text.secondary" sx={{ p: 3 }}>No TVs in {hotelId ? 'this hotel' : 'these hotels'}.</Typography>
           ) : (
-            <TableContainer>
-              <Table size="small">
+            <TableContainer ref={virtual.scrollRef} sx={{ maxHeight: virtual.maxHeight }}>
+              <Table size="small" stickyHeader={virtual.virtual} {...virtual.tableProps}>
                 <TableHead>
                   <TableRow>
                     <TableCell>TV</TableCell>
@@ -54,8 +56,9 @@ export function InstallsTab({ app }: { app: ManagedApp }) {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {rows.map((r) => (
-                    <TableRow key={r.deviceId}>
+                  <SpacerRow height={virtual.padTop} colSpan={6} />
+                  {virtual.indexes.map((i) => rows[i]!).map((r, n) => (
+                    <TableRow key={r.deviceId} ref={virtual.measure} data-index={virtual.indexes[n]}>
                       <TableCell>
                         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                           <Typography variant="body2">{r.deviceName}</Typography>
@@ -73,6 +76,7 @@ export function InstallsTab({ app }: { app: ManagedApp }) {
                       <TableCell>{formatRelative(r.reportedAt)}</TableCell>
                     </TableRow>
                   ))}
+                  <SpacerRow height={virtual.padBottom} colSpan={6} />
                 </TableBody>
               </Table>
             </TableContainer>

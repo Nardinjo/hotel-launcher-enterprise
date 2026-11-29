@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Box } from '@mui/material';
 import { SLIDESHOW_MIN_SECONDS, type Hotel, type ThemeFont, type ThemeSettings } from '@hle/shared';
+import { responsiveImage } from '../../utils/images';
 
 /** CSS stacks matching the Android font families the launcher uses for each option. */
 export const FONT_STACK: Record<ThemeFont, { family: string; weight: number }> = {
@@ -64,7 +65,7 @@ export function TvPreview({ settings: s, mediaPath, hotel, roomNumber }: Props) 
       sx={{ containerType: 'inline-size', width: '100%', aspectRatio: '16 / 9', position: 'relative', overflow: 'hidden', borderRadius: 1.5, bgcolor: s.backgroundColor, color: s.textColor, fontFamily: font.family, fontWeight: font.weight, boxShadow: 3, userSelect: 'none' }}
     >
       {s.wallpapers.map((f, i) => (
-        <Box key={f} component="img" src={`${mediaPath}${f}`} alt="" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: i === slide ? 1 : 0, transition: 'opacity 1.2s ease' }} />
+        <Box key={f} component="img" {...responsiveImage(`${mediaPath}${f}`, 960)} decoding="async" alt="" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: i === slide ? 1 : 0, transition: 'opacity 1.2s ease' }} />
       ))}
       {s.wallpapers.length > 0 && <Box sx={{ position: 'absolute', inset: 0, bgcolor: '#000', opacity: s.overlayPercent / 100 }} />}
       <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: dp(4), bgcolor: accent }} />

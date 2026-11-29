@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Link as RouterLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   AppBar,
@@ -7,6 +7,7 @@ import {
   Divider,
   Drawer,
   IconButton,
+  LinearProgress,
   List,
   ListItemButton,
   ListItemIcon,
@@ -162,8 +163,15 @@ export function AppLayout() {
       </Box>
 
       <Box component="main" sx={{ flex: 1, minWidth: 0, p: { xs: 2, sm: 3 }, pt: { xs: 10, sm: 11 } }}>
-        <Outlet />
+        <Suspense fallback={<PageLoading />}>
+          <Outlet />
+        </Suspense>
       </Box>
     </Box>
   );
+}
+
+/** While a page's code loads: a thin bar where the page will be, no layout jump. */
+function PageLoading() {
+  return <LinearProgress aria-label="Loading page" sx={{ borderRadius: 1 }} />;
 }

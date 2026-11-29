@@ -59,7 +59,7 @@ class HotelLauncherApp : Application() {
 class AppContainer(app: Application) {
     val database: AppDatabase = AppDatabase.build(app)
     val serverConfig = ServerConfigRepository(database.configDao(), BuildConfig.DEFAULT_SERVER_URL)
-    val apiClientFactory = ApiClientFactory(userAgent = "HotelLauncher/${BuildConfig.VERSION_NAME}")
+    val apiClientFactory = ApiClientFactory(userAgent = "HotelLauncher/${BuildConfig.VERSION_NAME}", cacheDir = app.cacheDir)
     val serverProbe = ServerProbe(apiClientFactory)
 
     /** Lives as long as the process; used for the management connection. */

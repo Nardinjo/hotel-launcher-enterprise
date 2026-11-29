@@ -35,6 +35,7 @@ import type {
   UsageUploadResult,
 } from '@hle/shared';
 import { API_PREFIX, SOCKET_NAMESPACES, localClock } from '@hle/shared';
+import { deviceAuthorization, deviceGet, registerTv } from './lib/tv-client.js';
 
 const { values } = parseArgs({
   options: {
@@ -59,16 +60,6 @@ const count = Number(values.count);
 const hot = Number(values.hot);
 const flaky = Number(values.flaky);
 const historyDays = Number(values.history);
-const MODELS = [
-  ['Philips', '50HFL5114U'],
-  ['Samsung', 'HG55BU800'],
-  ['LG', '55UR762H'],
-  ['Xiaomi', 'MiBox S'],
-  ['TCL', '43P745'],
-] as const;
-const VERSIONS = ['1.0.0', '1.0.0', '1.0.0', '0.9.4'];
-const ANDROID = [['12', 31], ['11', 30], ['13', 33], ['9', 28]] as const;
-
 interface SimTv {
   index: number;
   reg: DeviceRegistrationResponse;
@@ -136,29 +127,6 @@ function runCommand(tv: SimTv, cmd: CommandMessage): CommandResultMessage {
 
 const drift = (v: number, step: number, min: number, max: number) => Math.min(max, Math.max(min, v + (Math.random() * 2 - 1) * step));
 
-async function register(i: number): Promise<DeviceRegistrationResponse> {
-  const [manufacturer, model] = MODELS[i % MODELS.length]!;
-  const [androidVersion, sdkInt] = ANDROID[i % ANDROID.length]!;
-  const res = await fetch(`${server}${API_PREFIX}/devices/register`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      enrollmentCode: values.code,
-      hardwareId: `${values.prefix}-${String(i + 1).padStart(4, '0')}`,
-      serial: `SN${(100000 + i).toString(36).toUpperCase()}`,
-      macAddress: `02:00:00:${((i >> 16) & 255).toString(16).padStart(2, '0')}:${((i >> 8) & 255).toString(16).padStart(2, '0')}:${(i & 255).toString(16).padStart(2, '0')}`,
-      manufacturer,
-      model,
-      androidVersion,
-      sdkInt,
-      launcherVersion: VERSIONS[i % VERSIONS.length]!,
-    }),
-  });
-  const body = (await res.json()) as DeviceRegistrationResponse & { error?: { message: string } };
-  if (!res.ok) throw new Error(`TV ${i + 1}: ${res.status} ${body.error?.message ?? ''}`);
-  return body;
-}
-
 function connect(tv: SimTv) {
   tv.socket.on('registered', ({ heartbeatIntervalSeconds }: { heartbeatIntervalSeconds: number }) => {
     const seconds = values.interval ? Number(values.interval) : heartbeatIntervalSeconds;
@@ -207,14 +175,10 @@ interface Catalog {
   apps: { packageName: string; label: string }[];
 }
 
-async function deviceGet<T>(tv: SimTv, path: string): Promise<T> {
-  const res = await fetch(`${server}${API_PREFIX}${path}`, { headers: { authorization: `Device ${tv.reg.deviceId}:${tv.reg.deviceSecret}` } });
-  if (!res.ok) throw new Error(`${path}: ${res.status}`);
-  return (await res.json()) as T;
-}
+const deviceGetAs = <T>(tv: SimTv, path: string) => deviceGet<T>(server, tv.reg, path);
 
 async function catalog(tv: SimTv): Promise<Catalog> {
-  const [lineup, config] = await Promise.all([deviceGet<DeviceChannelList>(tv, '/device/channels'), deviceGet<DeviceConfig>(tv, '/device/config')]);
+  const [lineup, config] = await Promise.all([deviceGetAs<DeviceChannelList>(tv, '/device/channels'), deviceGetAs<DeviceConfig>(tv, '/device/config')]);
   const apps = config.apps.map((a) => ({ packageName: a.packageName, label: a.label }));
   return { timezone: config.hotel?.timezone ?? 'UTC', channels: lineup.channels, apps };
 }
@@ -244,7 +208,7 @@ async function uploadUsage(tv: SimTv, events: UsageEventInput[]): Promise<number
   for (let i = 0; i < events.length; i += 500) {
     const res = await fetch(`${server}${API_PREFIX}/device/usage`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Device ${tv.reg.deviceId}:${tv.reg.deviceSecret}` },
+      headers: { 'content-type': 'application/json', authorization: deviceAuthorization(tv.reg) },
       body: JSON.stringify({ events: events.slice(i, i + 500) }),
     });
     if (!res.ok) throw new Error(`usage upload: ${res.status}`);
@@ -288,7 +252,7 @@ async function main() {
   console.log(`Enrolling ${count} simulated TVs on ${server} ...`);
   const tvs: SimTv[] = [];
   for (let i = 0; i < count; i++) {
-    const reg = await register(i);
+    const reg = await registerTv(server, values.code!, values.prefix!, i);
     const socket = io(`${server}${SOCKET_NAMESPACES.device}`, { transports: ['websocket'], auth: { deviceId: reg.deviceId, secret: reg.deviceSecret } });
     const memoryTotalMb = [2048, 3072, 4096][i % 3]!;
     const storageTotalMb = [8192, 16384, 32768][i % 3]!;
