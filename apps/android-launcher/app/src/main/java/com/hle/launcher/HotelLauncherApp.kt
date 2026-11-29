@@ -2,6 +2,11 @@ package com.hle.launcher
 
 import android.app.Application
 import com.hle.launcher.apps.AppManager
+import com.hle.launcher.assist.ActivityTracker
+import com.hle.launcher.assist.AssistController
+import com.hle.launcher.assist.KeyPresser
+import com.hle.launcher.assist.LogCollector
+import com.hle.launcher.assist.ScreenCapturer
 import com.hle.launcher.branding.MediaCache
 import com.hle.launcher.commands.AndroidDeviceControls
 import com.hle.launcher.commands.CommandExecutor
@@ -37,6 +42,7 @@ class HotelLauncherApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        registerActivityLifecycleCallbacks(container.activityTracker)
         ServerHealthWorker.schedule(this)
     }
 }
@@ -59,6 +65,15 @@ class AppContainer(app: Application) {
     val wallpaperLoader = WallpaperLoader(apiClientFactory.http, app.cacheDir)
     val deviceControls = AndroidDeviceControls(app)
     val commandExecutor = CommandExecutor(deviceControls) { guestConfig.refresh() }
+    val activityTracker = ActivityTracker()
+    val assist = AssistController(
+        context = app,
+        scope = appScope,
+        tracker = activityTracker,
+        capturer = ScreenCapturer(activityTracker),
+        keys = KeyPresser(app, activityTracker, deviceControls),
+        logs = LogCollector(),
+    )
     val fleetConnection = FleetConnection(
         scope = appScope,
         store = credentials,
@@ -66,6 +81,7 @@ class AppContainer(app: Application) {
         json = apiClientFactory.json,
         onConfigChanged = { guestConfig.refresh() },
         commands = commandExecutor,
+        assist = assist,
         managementMode = { runCatching { deviceControls.managementMode().wire }.getOrNull() },
     )
 

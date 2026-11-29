@@ -8,9 +8,12 @@ import { startFleetJobs } from './jobs/fleet.job.js';
 import { startMaintenanceJobs } from './jobs/maintenance.job.js';
 import { createSocketServer } from './socket/index.js';
 import { notificationService } from './services/notification.service.js';
+import { assistService } from './services/assist.service.js';
 
 async function main(): Promise<void> {
   await prepareDatabase();
+  const stale = await assistService.closeAll();
+  if (stale) logger.info({ sessions: stale }, 'Ended remote assistance sessions left open by the previous run');
   const app = createApp();
   const httpServer = createServer(app);
   const sockets = createSocketServer(httpServer);

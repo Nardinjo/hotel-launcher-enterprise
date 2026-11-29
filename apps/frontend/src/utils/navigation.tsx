@@ -14,6 +14,7 @@ import LiveTvOutlined from '@mui/icons-material/LiveTvOutlined';
 import AppsOutlined from '@mui/icons-material/AppsOutlined';
 import SystemUpdateOutlined from '@mui/icons-material/SystemUpdateOutlined';
 import MonitorHeartOutlined from '@mui/icons-material/MonitorHeartOutlined';
+import SupportAgentOutlined from '@mui/icons-material/SupportAgentOutlined';
 
 export interface NavItem {
   label: string;
@@ -35,6 +36,7 @@ export const NAVIGATION: NavSection[] = [
       { label: 'Hotels', path: '/fleet/hotels', icon: <ApartmentOutlined />, permissions: ['hotels.read'] },
       { label: 'TV fleet', path: '/fleet/devices', icon: <TvOutlined />, permissions: ['devices.read'] },
       { label: 'Remote commands', path: '/fleet/commands', icon: <SettingsRemoteOutlined />, permissions: ['devices.read'] },
+      { label: 'Remote assistance', path: '/assist', icon: <SupportAgentOutlined />, permissions: ['remote.assist'] },
       { label: 'Monitoring', path: '/monitoring', icon: <MonitorHeartOutlined />, permissions: ['monitoring.read'] },
       { label: 'Alerts', path: '/fleet/alerts', icon: <NotificationsActiveOutlined />, permissions: ['monitoring.read'] },
       { label: 'Launcher updates', path: '/ota', icon: <SystemUpdateOutlined />, permissions: ['ota.read'] },

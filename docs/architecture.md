@@ -23,6 +23,7 @@ routes → controllers → services → repositories → database (Knex)
 - **Launcher updates** (`services/ota.service.ts`): `launcher_builds` are launcher APKs stored like app releases (folder `launcher`); `ota_campaigns` point at a build (`RESTRICT`), with `ota_campaign_hotels` and `ota_device_states` (each TV's last report). Who a campaign reaches is computed, not stored: hotel, tags, then a fixed per-TV bucket under `rollout_percent`. Status changes are conditional updates (`transition`), so an automatic pause or completion never races an admin's action. Completion is checked on each TV report and when a heartbeat brings a new launcher version code.
 - **Monitoring** (`services/monitoring.service.ts`, `services/notification.service.ts`): `alert_rules` hold the default rule set (scope `default`) and per-hotel overrides; `services/alert-rules.ts` caches them and the active `maintenance_windows` for 15 s, because every heartbeat reads them. Heartbeats evaluate the health rules; `evaluate()` in the 30 s fleet job raises offline and hotel-outage alerts. `AlertService` emits `alert.raised` and `alert.resolved`; the notification service, started with the server, sends them to matching `notification_channels` (signed webhooks, or email through nodemailer) and records each `notification_deliveries` row.
 - **Remote commands** (`services/command.service.ts`): a command is stored as a batch plus one row per TV. The socket layer delivers queued rows to each connected TV one at a time; a row is claimed (`queued` → `sent`) with a conditional update before it is sent, so concurrent triggers never deliver it twice, and a TV that does not acknowledge within 20 s gets it marked failed rather than resent. Delivery runs in the API process holding the TV's socket; running several API processes needs the Socket.IO Redis adapter (Phase 20). `jobs/fleet.job.ts` expires rows past their TTL every 30 s.
+- **Remote assistance** (`services/assist.service.ts`, `realtime/device-gateway.ts`): the device gateway knows which TVs have a socket in this process and sends them requests that wait for an answer. A session row in `assist_sessions` moves from `waiting_consent` (occupied rooms) to `active` to `ended`; the service keeps the open session per TV in memory so frames, which arrive about once a second, are checked without a database read and relayed through the event bus to the admin sockets in the session's room. Frames are never stored. The fleet job ends sessions past their consent or time limit, and startup ends any left open. Like command delivery, assistance needs the TV's socket in the same process; several API processes need the Socket.IO Redis adapter (Phase 20).
 - **jobs/** contains periodic work: marking silent TVs offline and evaluating offline and outage alerts every 30 s, fleet snapshots every 5 minutes, and an hourly purge of stale refresh tokens and device history past retention (health readings 14 days, connection events 90 days, notification deliveries 30 days). Heartbeats are stored as health readings at most once per TV per 5-minute slot, enforced by a unique index so several API processes never store duplicates.
 
 ### Database portability
@@ -54,6 +55,11 @@ src/pages      feature pages
 ```
 
 ## Android launcher (`apps/android-launcher`)
+
+Remote assistance lives in `assist/`: `AssistController` answers the session events on the fleet
+socket, `ConsentActivity` asks a checked-in guest, `ScreenCapturer` sends JPEG frames,
+`KeyPresser` carries out keys and `AssistAccessibilityService` (optional) extends both to other apps.
+`AssistPlan` holds the pure rules (key routes, reach, frame size, log trimming) and is unit-tested.
 
 Single `app` module organised by feature package (`launcher`, `settings`, `network`, `database`,
 `device`, `boot`, `enrollment`, `fleet`, `security`).

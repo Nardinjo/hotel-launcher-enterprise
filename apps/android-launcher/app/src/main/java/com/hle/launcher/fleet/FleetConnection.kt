@@ -1,6 +1,7 @@
 package com.hle.launcher.fleet
 
 import android.util.Log
+import com.hle.launcher.assist.AssistController
 import com.hle.launcher.commands.CommandExecutor
 import com.hle.launcher.commands.CommandResult
 import com.hle.launcher.commands.CommandWire
@@ -46,6 +47,8 @@ class FleetConnection(
     /** Called when the server confirms the connection and whenever it says the configuration changed. */
     private val onConfigChanged: suspend () -> Unit,
     private val commands: CommandExecutor,
+    /** Remote assistance sessions run over this connection. */
+    private val assist: AssistController,
     /** Reported in heartbeats; see ManagementMode. */
     private val managementMode: () -> String?,
 ) {
@@ -113,8 +116,11 @@ class FleetConnection(
                 }
             }
         }
+        assist.attach(socket)
         socket.on(Socket.EVENT_DISCONNECT) { args ->
             heartbeatJob?.cancel()
+            // The server ends any assistance session when the TV disconnects.
+            assist.stop()
             _state.value = FleetState.Disconnected(c.hotelName, args.firstOrNull()?.toString() ?: "disconnected")
         }
         socket.on(Socket.EVENT_CONNECT_ERROR) { args ->
@@ -146,6 +152,7 @@ class FleetConnection(
         } finally {
             heartbeatJob?.cancel()
             retryJob?.cancel()
+            assist.detach(socket)
             socket.off()
             socket.close()
         }

@@ -41,3 +41,18 @@ Helmet (strict CSP for the JSON API, frame-ancestors none), CORS allow-list from
   out after 10 seconds. Restricting the reachable addresses is part of security hardening (Phase 17).
 - Staff limited to some hotels only see and change channels that are only for their hotels, and
   cannot create channels for every hotel.
+
+## Remote assistance
+
+- Only staff with `remote.assist` can start or watch a session, and only on TVs in their hotels.
+  Front desk staff do not have it by default.
+- When the TV's room has a checked-in guest, the TV asks the guest first. The prompt has Decline
+  focused, so a stray OK press does not grant access, and it declines on its own after 60 seconds.
+- While a session is live the TV shows a notice naming the staff member, over every app when the
+  accessibility service is on, otherwise on the hotel's own screens (the only ones staff can see
+  then). Sessions end after 60 minutes.
+- Frames go from the TV to the people watching through the server and are never written to disk.
+  Logs are Hotel Launcher's own process log only; Android does not let an app read others' logs.
+- Starting, the guest's answer, log collection and staff ending a session are recorded in the audit log; the session history keeps every session with its end reason and number of keys pressed.
+- The accessibility service is off unless the hotel turns it on during provisioning, and does
+  nothing outside a session.

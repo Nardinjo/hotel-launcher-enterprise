@@ -86,7 +86,7 @@ export const PERMISSION_GROUPS = {
   },
   remote: {
     label: 'Remote assistance',
-    permissions: { 'remote.assist': 'Live screen, remote control, logs and file browser' },
+    permissions: { 'remote.assist': 'See a TV screen, use its remote and collect its logs' },
   },
   media: {
     label: 'Media & signage',

@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type { Alert, AuditLogEntry, CommandStatus, Device } from '@hle/shared';
+import type { Alert, AssistFrameEvent, AssistSession, AuditLogEntry, CommandStatus, Device } from '@hle/shared';
 
 export interface DomainEvents {
   'audit.created': [AuditLogEntry];
@@ -19,6 +19,9 @@ export interface DomainEvents {
   'device.config_changed': [{ hotelId?: string; deviceId?: string }];
   /** New commands are queued for these TVs; connected ones should get them now. */
   'command.dispatch': [{ deviceIds: string[] }];
+  /** To the viewers of a remote assistance session. */
+  'assist.session': [AssistSession];
+  'assist.frame': [AssistFrameEvent];
   'command.updated': [{ batchId: string; commandId: string; deviceId: string; hotelId: string | null; status: CommandStatus }];
 }
 

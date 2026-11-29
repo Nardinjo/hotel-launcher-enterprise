@@ -1,6 +1,7 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Namespace, type Socket } from 'socket.io';
 import {
+  ASSIST_KEYS,
   COMMAND_ACK_TIMEOUT_SECONDS,
   DEVICE_HEARTBEAT_INTERVAL_SECONDS,
   SOCKET_NAMESPACES,
@@ -11,7 +12,9 @@ import {
 } from '@hle/shared';
 import { z } from 'zod';
 import { realtimeStats } from '../realtime/stats.js';
+import { assistService } from '../services/assist.service.js';
 import { commandService, type CommandSender } from '../services/command.service.js';
+import { deviceGateway } from '../realtime/device-gateway.js';
 import { deviceService } from '../services/device.service.js';
 import { corsOrigins } from '../config/env.js';
 import { logger } from '../config/logger.js';
@@ -36,6 +39,10 @@ const deviceRoom = (id: string) => `device:${id}`;
 const deviceHotelRoom = (id: string) => `hotel:${id}`;
 const userRoom = (id: string) => `user:${id}`;
 const sessionRoom = (id: string) => `session:${id}`;
+const assistRoom = (id: string) => `assist:${id}`;
+
+const assistJoinSchema = z.object({ sessionId: z.uuid() });
+const assistKeySchema = z.object({ sessionId: z.uuid(), key: z.enum(ASSIST_KEYS) });
 
 function setupAdminNamespace(nsp: AdminNamespace): () => void {
   nsp.use(async (socket, next) => {
@@ -69,6 +76,39 @@ function setupAdminNamespace(nsp: AdminNamespace): () => void {
       ack({ ok: true });
     });
 
+    socket.on('assist:join', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const parsed = assistJoinSchema.safeParse(payload);
+      if (!parsed.success) return ack({ ok: false, error: 'Invalid session' });
+      const { permissions, hotelScope } = socket.data.principal;
+      if (!permissions.has('remote.assist')) return ack({ ok: false, error: 'Missing permission: remote.assist' });
+      assistService
+        .get(hotelScope, parsed.data.sessionId)
+        .then((session) => {
+          void socket.join(assistRoom(session.id));
+          ack({ ok: true });
+          socket.emit('assist:session', session);
+        })
+        .catch(() => ack({ ok: false, error: 'Assistance session not found' }));
+    });
+
+    socket.on('assist:leave', (payload) => {
+      const parsed = assistJoinSchema.safeParse(payload);
+      if (parsed.success) void socket.leave(assistRoom(parsed.data.sessionId));
+    });
+
+    socket.on('assist:key', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const parsed = assistKeySchema.safeParse(payload);
+      if (!parsed.success) return ack({ ok: false, error: 'Invalid key' });
+      const { permissions, hotelScope } = socket.data.principal;
+      if (!permissions.has('remote.assist')) return ack({ ok: false, error: 'Missing permission: remote.assist' });
+      assistService
+        .key(hotelScope, parsed.data.sessionId, parsed.data.key)
+        .then(ack)
+        .catch(() => ack({ ok: false, error: 'Assistance session not found' }));
+    });
+
     socket.on('subscribe:audit', (ack) => {
       if (typeof ack !== 'function') return;
       if (!socket.data.principal.permissions.has('audit.read')) return ack({ ok: false, error: 'Missing permission: audit.read' });
@@ -89,6 +129,8 @@ function setupAdminNamespace(nsp: AdminNamespace): () => void {
     eventBus.on('device.updated', (d) => fleetTargets(d.hotelId).emit('deviceUpdate', d)),
     eventBus.on('alert.changed', (a) => fleetTargets(a.hotelId).emit('alerts', a)),
     eventBus.on('command.updated', (c) => fleetTargets(c.hotelId).emit('commandUpdate', c)),
+    eventBus.on('assist.session', (a) => nsp.to(assistRoom(a.id)).emit('assist:session', a)),
+    eventBus.on('assist.frame', (f) => nsp.to(assistRoom(f.sessionId)).emit('assist:frame', f)),
   ];
 
   const offRevoked = eventBus.on('session.revoked', ({ userId, familyId, reason }) => {
@@ -104,6 +146,7 @@ function setupAdminNamespace(nsp: AdminNamespace): () => void {
           const principal = await principalService.resolve(userId, socket.data.sessionId);
           socket.data.principal = principal;
           if (!principal.permissions.has('audit.read')) socket.leave(AUDIT_ROOM);
+          if (!principal.permissions.has('remote.assist')) for (const room of socket.rooms) if (room.startsWith('assist:')) socket.leave(room);
           // Hotel scope may have changed: drop fleet rooms; the client re-subscribes on reconnect.
           for (const room of socket.rooms) if (room.startsWith('fleet:')) socket.leave(room);
           if (principal.permissions.has('dashboard.read') || principal.permissions.has('devices.read')) {
@@ -136,6 +179,12 @@ const commandSender =
   (message) =>
     socket.timeout(COMMAND_ACK_TIMEOUT_SECONDS * 1000).emitWithAck('command', message);
 
+const assistConsentSchema = z.object({ sessionId: z.uuid(), granted: z.boolean() });
+const assistReach = z.enum(['full', 'launcher', 'none']);
+const assistStateSchema = z.object({ sessionId: z.uuid(), screen: assistReach, keys: assistReach, foregroundApp: z.string().max(255).nullable() });
+const assistFrameSchema = z.object({ sessionId: z.uuid(), image: z.instanceof(Buffer), width: z.number().int().min(1).max(8192), height: z.number().int().min(1).max(8192) });
+const assistEndedSchema = z.object({ sessionId: z.uuid() });
+
 const heartbeatSchema = z.object({
   launcherVersion: z.string().max(32).optional(),
   launcherVersionCode: z.number().int().min(0).max(2_147_483_647).optional(),
@@ -159,8 +208,6 @@ const heartbeatSchema = z.object({
 
 /** TVs authenticate with the id and secret issued at enrolment and report heartbeats. */
 function setupDeviceNamespace(nsp: DeviceNamespace): () => void {
-  /** This process's sockets per TV, for delivering commands. */
-  const connected = new Map<string, DeviceSocket>();
   nsp.use(async (socket, next) => {
     const { deviceId, secret } = (socket.handshake.auth ?? {}) as { deviceId?: unknown; secret?: unknown };
     let device: Awaited<ReturnType<typeof deviceService.authenticate>> = null;
@@ -193,7 +240,7 @@ function setupDeviceNamespace(nsp: DeviceNamespace): () => void {
       .then((d) => {
         if (d.hotelId) void socket.join(deviceHotelRoom(d.hotelId));
         socket.emit('registered', { deviceId, hotelId: d.hotelId, roomId: d.roomId, heartbeatIntervalSeconds: DEVICE_HEARTBEAT_INTERVAL_SECONDS });
-        connected.set(deviceId, socket);
+        deviceGateway.register(deviceId, socket);
         void commandService.deliverPending(deviceId, commandSender(socket));
       })
       .catch(() => socket.disconnect(true));
@@ -213,10 +260,21 @@ function setupDeviceNamespace(nsp: DeviceNamespace): () => void {
         });
     });
 
+    const onAssist = <T>(schema: z.ZodType<T>, handle: (p: T) => Promise<void> | void) => (payload: unknown) => {
+      const parsed = schema.safeParse(payload);
+      if (!parsed.success) return;
+      Promise.resolve(handle(parsed.data)).catch((err: unknown) => logger.warn({ err, deviceId }, 'Remote assistance message failed'));
+    };
+    socket.on('assistConsent', onAssist(assistConsentSchema, (p) => assistService.consent(deviceId, p.sessionId, p.granted)));
+    socket.on('assistState', onAssist(assistStateSchema, (p) => assistService.state(deviceId, p)));
+    socket.on('assistFrame', onAssist(assistFrameSchema, (p) => void assistService.frame(deviceId, p.sessionId, p.image, p.width, p.height)));
+    socket.on('assistEnded', onAssist(assistEndedSchema, (p) => assistService.endedOnTv(deviceId, p.sessionId)));
+
     socket.on('disconnect', () => {
-      if (connected.get(deviceId) === socket) connected.delete(deviceId);
+      deviceGateway.unregister(deviceId, socket);
       if (realtimeStats.deviceDisconnected(deviceId) === 0) {
         deviceService.markOffline(deviceId).catch((err: unknown) => logger.error({ err, deviceId }, 'Failed to mark device offline'));
+        assistService.deviceDisconnected(deviceId).catch((err: unknown) => logger.error({ err, deviceId }, 'Failed to end remote assistance'));
       }
     });
   });
@@ -230,8 +288,8 @@ function setupDeviceNamespace(nsp: DeviceNamespace): () => void {
   });
   const offDispatch = eventBus.on('command.dispatch', ({ deviceIds }) => {
     for (const id of deviceIds) {
-      const socket = connected.get(id);
-      if (socket?.connected) void commandService.deliverPending(id, commandSender(socket));
+      const socket = deviceGateway.socket(id) as DeviceSocket | null;
+      if (socket) void commandService.deliverPending(id, commandSender(socket));
     }
   });
   return () => {
