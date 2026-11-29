@@ -12,6 +12,8 @@ export interface DomainEvents {
   /** A device was removed or re-keyed; its socket must be dropped. */
   'device.revoked': [{ deviceId: string }];
   'alert.changed': [Alert];
+  /** TVs of a hotel, or one TV, must reload their configuration. */
+  'device.config_changed': [{ hotelId?: string; deviceId?: string }];
 }
 
 class TypedEventBus {

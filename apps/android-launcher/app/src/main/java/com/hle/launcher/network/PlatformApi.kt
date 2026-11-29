@@ -3,6 +3,7 @@ package com.hle.launcher.network
 import kotlinx.serialization.Serializable
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 
 /** Endpoints of the Hotel Launcher Enterprise REST API (v1) used by the launcher. */
@@ -13,6 +14,41 @@ interface PlatformApi {
     /** Public endpoint: the enrollment code is the credential. */
     @POST("api/v1/devices/register")
     suspend fun register(@Body body: RegistrationRequest): RegistrationResponse
+
+    /** Guest home screen configuration. `authorization` is "Device <deviceId>:<secret>". */
+    @GET("api/v1/device/config")
+    suspend fun deviceConfig(@Header("Authorization") authorization: String): DeviceConfig
+}
+
+@Serializable
+data class DeviceConfig(
+    val device: Device,
+    val hotel: Hotel? = null,
+    val room: Room? = null,
+    val generatedAt: String,
+) {
+    @Serializable
+    data class Device(val id: String, val name: String)
+
+    @Serializable
+    data class Hotel(
+        val id: String,
+        val name: String,
+        val timezone: String,
+        val phone: String = "",
+        val defaultLanguage: String,
+        val guestLanguages: List<String> = emptyList(),
+        val welcomeMessages: Map<String, String> = emptyMap(),
+        val checkInTime: String,
+        val checkOutTime: String,
+        val wifiSsid: String = "",
+        val wifiPassword: String = "",
+        val logoUrl: String? = null,
+        val accentColor: String,
+    )
+
+    @Serializable
+    data class Room(val id: String, val number: String, val floor: String = "")
 }
 
 @Serializable

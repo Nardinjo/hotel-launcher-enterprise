@@ -11,7 +11,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 class ApiClientFactory(userAgent: String) {
     val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
-    private val http: OkHttpClient = OkHttpClient.Builder()
+    val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)

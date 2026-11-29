@@ -4,7 +4,7 @@ import request from 'supertest';
 import { io as ioClient } from 'socket.io-client';
 import type { Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { csvCell } from '../src/controllers/audit.controller.js';
+import { csvCell } from '../src/utils/csv.js';
 import { createSocketServer } from '../src/socket/index.js';
 import { ADMIN, auth, login, setupApp } from './helpers.js';
 

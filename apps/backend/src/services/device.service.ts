@@ -3,6 +3,7 @@ import {
   DEVICE_OFFLINE_AFTER_SECONDS,
   DEVICE_WARNING_THRESHOLDS,
   type Device,
+  type DeviceConfig,
   type DeviceHeartbeat,
   type DeviceMetrics,
   type DeviceRegistrationRequest,
@@ -11,14 +12,14 @@ import {
   type Paginated,
 } from '@hle/shared';
 import { db } from '../database/knex.js';
-import { toDevice, type DeviceRow } from '../models/fleet.model.js';
+import { hotelGuestLanguages, hotelLogoUrl, toDevice, type DeviceRow } from '../models/fleet.model.js';
 import { DeviceRepository, type DEVICE_SORT_COLUMNS, type DeviceListFilter } from '../repositories/device.repository.js';
 import { EnrollmentRepository } from '../repositories/enrollment.repository.js';
 import { HotelRepository } from '../repositories/hotel.repository.js';
 import { RoomRepository } from '../repositories/room.repository.js';
 import { eventBus } from '../realtime/event-bus.js';
 import { Errors } from '../utils/errors.js';
-import { nowIso } from '../utils/time.js';
+import { nowIso, parseJson } from '../utils/time.js';
 import { alertService, type AlertService } from './alert.service.js';
 import { auditService } from './audit.service.js';
 import { hashEnrollmentCode } from './enrollment.service.js';
@@ -204,6 +205,36 @@ export class DeviceService {
     return toDevice(row);
   }
 
+  /** Everything the TV needs to render its guest home screen. */
+  async config(deviceId: string): Promise<DeviceConfig> {
+    const device = await this.devices.findById(deviceId);
+    if (!device) throw Errors.notFound('Device');
+    const hotel = device.hotel_id ? await new HotelRepository().findById(device.hotel_id) : undefined;
+    const room = device.room_id ? await new RoomRepository().findById(device.room_id) : undefined;
+    return {
+      device: { id: device.id, name: device.name },
+      hotel: hotel
+        ? {
+            id: hotel.id,
+            name: hotel.name,
+            timezone: hotel.timezone,
+            phone: hotel.phone,
+            defaultLanguage: hotel.default_language,
+            guestLanguages: hotelGuestLanguages(hotel),
+            welcomeMessages: parseJson<Record<string, string>>(hotel.welcome_messages) ?? {},
+            checkInTime: hotel.check_in_time,
+            checkOutTime: hotel.check_out_time,
+            wifiSsid: hotel.wifi_ssid,
+            wifiPassword: hotel.wifi_password,
+            logoUrl: hotelLogoUrl(hotel),
+            accentColor: hotel.accent_color,
+          }
+        : null,
+      room: room ? { id: room.id, number: room.number, floor: room.floor } : null,
+      generatedAt: nowIso(),
+    };
+  }
+
   async update(actor: Actor, id: string, input: { name?: string; roomId?: string | null }): Promise<Device> {
     const existing = await this.devices.findById(id);
     if (!existing) throw Errors.notFound('Device');
@@ -228,6 +259,7 @@ export class DeviceService {
         await auditService.record(actor.ctx, { action: 'device.update', entityType: 'device', entityId: id, metadata: { changes } }, trx);
       });
       await this.publish(id);
+      eventBus.emit('device.config_changed', { deviceId: id });
     }
     return this.get(actor.hotelScope, id);
   }

@@ -22,6 +22,7 @@
             android:textSize="56sp" />
 
         <TextClock
+            android:id="@+id/date"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:format12Hour="EEEE, d MMMM"
@@ -30,15 +31,71 @@
             android:textSize="20sp" />
     </LinearLayout>
 
+    <View
+        android:id="@+id/accentBar"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_gravity="top"
+        android:layout_marginHorizontal="-48dp"
+        android:layout_marginTop="-48dp"
+        android:background="@color/primary" />
+
+    <ImageView
+        android:id="@+id/logo"
+        android:layout_width="wrap_content"
+        android:layout_height="72dp"
+        android:layout_gravity="top|start"
+        android:adjustViewBounds="true"
+        android:contentDescription="@null"
+        android:maxWidth="480dp"
+        android:scaleType="fitStart"
+        android:visibility="gone" />
+
     <TextView
-        android:id="@+id/welcome"
+        android:id="@+id/hotelName"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:textColor="@color/text_primary"
+        android:textSize="28sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical|start"
-        android:text="@string/app_name"
-        android:textColor="@color/text_primary"
-        android:textSize="48sp"
-        android:textStyle="bold" />
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/roomLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/primary"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/welcome"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxWidth="900dp"
+            android:text="@string/app_name"
+            android:textColor="@color/text_primary"
+            android:textDirection="anyRtl"
+            android:textSize="48sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/stayInfo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:textColor="@color/text_secondary"
+            android:textSize="20sp"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"

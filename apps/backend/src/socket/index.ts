@@ -31,6 +31,7 @@ const AUDIT_ROOM = 'audit';
 const FLEET_ALL_ROOM = 'fleet:all';
 const fleetHotelRoom = (id: string) => `fleet:hotel:${id}`;
 const deviceRoom = (id: string) => `device:${id}`;
+const deviceHotelRoom = (id: string) => `hotel:${id}`;
 const userRoom = (id: string) => `user:${id}`;
 const sessionRoom = (id: string) => `session:${id}`;
 
@@ -176,7 +177,10 @@ function setupDeviceNamespace(nsp: DeviceNamespace): () => void {
 
     void deviceService
       .get({ all: true }, deviceId)
-      .then((d) => socket.emit('registered', { deviceId, hotelId: d.hotelId, roomId: d.roomId, heartbeatIntervalSeconds: DEVICE_HEARTBEAT_INTERVAL_SECONDS }))
+      .then((d) => {
+        if (d.hotelId) void socket.join(deviceHotelRoom(d.hotelId));
+        socket.emit('registered', { deviceId, hotelId: d.hotelId, roomId: d.roomId, heartbeatIntervalSeconds: DEVICE_HEARTBEAT_INTERVAL_SECONDS });
+      })
       .catch(() => socket.disconnect(true));
 
     socket.on('heartbeat', (payload, ack) => {
@@ -204,7 +208,14 @@ function setupDeviceNamespace(nsp: DeviceNamespace): () => void {
   const offRevoked = eventBus.on('device.revoked', ({ deviceId }) => {
     nsp.in(deviceRoom(deviceId)).disconnectSockets(true);
   });
-  return offRevoked;
+  const offConfig = eventBus.on('device.config_changed', ({ hotelId, deviceId }) => {
+    if (hotelId) nsp.to(deviceHotelRoom(hotelId)).emit('configChanged');
+    if (deviceId) nsp.to(deviceRoom(deviceId)).emit('configChanged');
+  });
+  return () => {
+    offRevoked();
+    offConfig();
+  };
 }
 
 export function createSocketServer(httpServer: HttpServer): { io: Server; close: () => Promise<void> } {

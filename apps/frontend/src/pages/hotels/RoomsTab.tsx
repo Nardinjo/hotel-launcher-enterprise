@@ -17,14 +17,18 @@ import {
   TableRow,
   TextField,
   Tooltip,
+  Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
+import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
+import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import type { Room } from '@hle/shared';
 import { ROOM_STATUSES } from '@hle/shared';
-import type { RoomListParams } from '../../api/fleet';
+import { errorMessage } from '../../api/client';
+import { roomsApi, type RoomListParams } from '../../api/fleet';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { QueryState } from '../../components/QueryState';
 import { SortableHeader } from '../../components/SortableHeader';
@@ -32,8 +36,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useRoomList, useRoomMutations } from '../../hooks/fleetQueries';
 import { useDebounce } from '../../hooks/useDebounce';
 import { ROOM_STATUS_LABEL, RoomFormDialog } from './RoomFormDialog';
+import { RoomImportDialog } from './RoomImportDialog';
 
-export function RoomsTab({ hotelId }: { hotelId: string }) {
+export function RoomsTab({ hotelId, hotelCode }: { hotelId: string; hotelCode?: string }) {
   const { can } = useAuth();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<'' | Room['status']>('');
@@ -44,6 +49,20 @@ export function RoomsTab({ hotelId }: { hotelId: string }) {
   const [editing, setEditing] = useState<Room | null>(null);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Room | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const exportRooms = async () => {
+    setExportError(null);
+    try {
+      const blob = await roomsApi.exportCsv(hotelId);
+      const href = URL.createObjectURL(blob);
+      Object.assign(document.createElement('a'), { href, download: `rooms-${hotelCode ?? hotelId.slice(0, 8)}.csv` }).click();
+      URL.revokeObjectURL(href);
+    } catch (err) {
+      setExportError(errorMessage(err));
+    }
+  };
   const debounced = useDebounce(search);
   const list = useRoomList(hotelId, { page: page + 1, pageSize, sort, order, search: debounced || undefined, status: status || undefined });
   const { remove } = useRoomMutations(hotelId);
@@ -65,8 +84,13 @@ export function RoomsTab({ hotelId }: { hotelId: string }) {
           <MenuItem value="">All</MenuItem>
           {ROOM_STATUSES.map((s) => <MenuItem key={s} value={s}>{ROOM_STATUS_LABEL[s]}</MenuItem>)}
         </TextField>
+        <Button variant="outlined" startIcon={<FileDownloadOutlined />} onClick={() => void exportRooms()} sx={{ flexShrink: 0 }}>Export</Button>
+        {can('rooms.create') && can('rooms.update') && (
+          <Button variant="outlined" startIcon={<UploadFileOutlined />} onClick={() => setImporting(true)} sx={{ flexShrink: 0 }}>Import</Button>
+        )}
         {can('rooms.create') && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)} sx={{ flexShrink: 0 }}>Add room</Button>}
       </Stack>
+      {exportError && <Box sx={{ px: 2, pb: 1, color: 'error.main' }}><Typography variant="body2">{exportError}</Typography></Box>}
       <QueryState isLoading={list.isLoading} error={list.error} onRetry={() => void list.refetch()}>
         <TableContainer>
           <Table size="small">
@@ -112,6 +136,7 @@ export function RoomsTab({ hotelId }: { hotelId: string }) {
         </TableContainer>
         <TablePagination component="div" count={list.data?.meta.total ?? 0} page={page} rowsPerPage={pageSize} rowsPerPageOptions={[25, 50, 100, 200]} onPageChange={(_e, p) => setPage(p)} onRowsPerPageChange={(e) => { setPageSize(Number(e.target.value)); setPage(0); }} />
       </QueryState>
+      <RoomImportDialog hotelId={hotelId} open={importing} onClose={() => setImporting(false)} />
       <RoomFormDialog hotelId={hotelId} open={creating || !!editing} room={editing} onClose={() => { setCreating(false); setEditing(null); }} />
       <ConfirmDialog
         open={!!deleting}

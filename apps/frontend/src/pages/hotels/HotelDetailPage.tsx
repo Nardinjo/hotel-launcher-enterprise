@@ -11,10 +11,11 @@ import { useHotel, useHotelMutations } from '../../hooks/fleetQueries';
 import { useFleetRealtime } from '../../hooks/useFleetRealtime';
 import { DeviceTable } from '../devices/DeviceTable';
 import { EnrollmentTab } from './EnrollmentTab';
+import { GuestExperienceTab } from './GuestExperienceTab';
 import { HotelFormDialog } from './HotelFormDialog';
 import { RoomsTab } from './RoomsTab';
 
-const TABS = ['rooms', 'tvs', 'enrollment'] as const;
+const TABS = ['rooms', 'tvs', 'guest', 'enrollment'] as const;
 type TabKey = (typeof TABS)[number];
 
 export function HotelDetailPage() {
@@ -74,9 +75,11 @@ export function HotelDetailPage() {
           <Tabs value={tab} onChange={(_e, v: TabKey) => setParams({ tab: v }, { replace: true })} sx={{ mb: 2 }}>
             <Tab value="rooms" label="Rooms" />
             <Tab value="tvs" label="TVs" />
+            <Tab value="guest" label="Guest experience" />
             {can('devices.update') && <Tab value="enrollment" label="Enrollment codes" />}
           </Tabs>
-          {tab === 'rooms' && <RoomsTab hotelId={h.id} />}
+          {tab === 'rooms' && <RoomsTab hotelId={h.id} hotelCode={h.code} />}
+          {tab === 'guest' && <GuestExperienceTab hotel={h} canEdit={can('hotels.update')} />}
           {tab === 'tvs' && <DeviceTable hotelId={h.id} />}
           {tab === 'enrollment' && can('devices.update') && <EnrollmentTab hotelId={h.id} canManage />}
           <HotelFormDialog open={editing} hotel={h} onClose={() => setEditing(false)} />

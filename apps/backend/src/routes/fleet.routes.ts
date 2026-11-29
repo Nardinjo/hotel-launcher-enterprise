@@ -3,6 +3,8 @@ import { deviceController } from '../controllers/device.controller.js';
 import { alertController, dashboardController } from '../controllers/dashboard.controller.js';
 import { hotelController } from '../controllers/hotel.controller.js';
 import { requirePermission } from '../middleware/auth.js';
+import { singleFile } from '../middleware/upload.js';
+import { IMAGE_MIME_TYPES, LOGO_MAX_BYTES } from '../services/media.service.js';
 
 export const hotelRouter = Router();
 hotelRouter.get('/', requirePermission('hotels.read'), hotelController.list);
@@ -10,7 +12,11 @@ hotelRouter.post('/', requirePermission('hotels.create'), hotelController.create
 hotelRouter.get('/:hotelId', requirePermission('hotels.read'), hotelController.get);
 hotelRouter.patch('/:hotelId', requirePermission('hotels.update'), hotelController.update);
 hotelRouter.delete('/:hotelId', requirePermission('hotels.delete'), hotelController.remove);
+hotelRouter.post('/:hotelId/logo', requirePermission('hotels.update'), singleFile('logo', LOGO_MAX_BYTES, IMAGE_MIME_TYPES), hotelController.uploadLogo);
+hotelRouter.delete('/:hotelId/logo', requirePermission('hotels.update'), hotelController.removeLogo);
 hotelRouter.get('/:hotelId/rooms', requirePermission('rooms.read'), hotelController.listRooms);
+hotelRouter.get('/:hotelId/rooms/export', requirePermission('rooms.read'), hotelController.exportRooms);
+hotelRouter.post('/:hotelId/rooms/import', requirePermission('rooms.create', 'rooms.update'), singleFile('file', 2 * 1024 * 1024), hotelController.importRooms);
 hotelRouter.post('/:hotelId/rooms', requirePermission('rooms.create'), hotelController.createRoom);
 hotelRouter.get('/:hotelId/rooms/:roomId', requirePermission('rooms.read'), hotelController.getRoom);
 hotelRouter.patch('/:hotelId/rooms/:roomId', requirePermission('rooms.update'), hotelController.updateRoom);

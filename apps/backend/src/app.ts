@@ -11,6 +11,7 @@ import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { apiLimiter } from './middleware/rate-limit.js';
 import { requestContext } from './middleware/request-context.js';
 import { apiRouter } from './routes/index.js';
+import { MEDIA_ROOT } from './services/media.service.js';
 
 export function createApp(): Express {
   const app = express();
@@ -43,6 +44,11 @@ export function createApp(): Express {
   app.use(compression());
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
+  // Uploaded media is public and content-addressed (file names change with content), so it can be cached forever.
+  app.use(
+    '/media',
+    express.static(MEDIA_ROOT, { immutable: true, maxAge: '365d', index: false, dotfiles: 'deny', fallthrough: true, redirect: false }),
+  );
   app.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();

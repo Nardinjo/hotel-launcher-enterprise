@@ -29,6 +29,9 @@ const schema = z
     LOGIN_MAX_FAILED_ATTEMPTS: z.coerce.number().int().min(1).default(5),
     LOGIN_LOCKOUT_MINUTES: z.coerce.number().int().min(1).default(15),
 
+    /** Directory for uploaded media (hotel logos, later branding and content). Served under /media. */
+    MEDIA_DIR: z.string().default('./data/media'),
+
     BOOTSTRAP_ADMIN_EMAIL: z.string().optional(),
     BOOTSTRAP_ADMIN_PASSWORD: z.string().optional(),
     BOOTSTRAP_ADMIN_NAME: z.string().default('Platform Administrator'),

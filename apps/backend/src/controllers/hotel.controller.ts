@@ -5,6 +5,7 @@ import { HOTEL_SORT_COLUMNS } from '../repositories/hotel.repository.js';
 import { ROOM_SORT_COLUMNS } from '../repositories/room.repository.js';
 import { enrollmentService } from '../services/enrollment.service.js';
 import { hotelService } from '../services/hotel.service.js';
+import { roomImportService } from '../services/room-import.service.js';
 import { roomService } from '../services/room.service.js';
 import { listQuerySchema } from '../utils/pagination.js';
 import { parse } from '../utils/validation.js';
@@ -16,6 +17,9 @@ const hotelId = z.object({ hotelId: z.uuid() });
 const roomParams = z.object({ hotelId: z.uuid(), roomId: z.uuid() });
 const tokenParams = z.object({ hotelId: z.uuid(), tokenId: z.uuid() });
 
+const language = z.string().trim().regex(/^[a-z]{2}(-[A-Z]{2})?$/, 'Use a language code such as en or en-GB');
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a 24-hour time such as 14:00');
+
 const hotelFields = {
   code: z.string().trim().regex(/^[A-Za-z0-9_-]{2,32}$/, 'Use 2-32 letters, digits, dashes or underscores'),
   name: z.string().trim().min(1).max(160),
@@ -25,9 +29,17 @@ const hotelFields = {
   country: z.string().trim().regex(/^[A-Z]{2}$/, 'Use a two-letter ISO country code').nullable(),
   phone: z.string().trim().max(40),
   email: z.union([z.email().max(254), z.literal('')]),
-  defaultLanguage: z.string().trim().regex(/^[a-z]{2}(-[A-Z]{2})?$/, 'Use a language code such as en or en-GB'),
+  defaultLanguage: language,
   status: z.enum(['active', 'inactive']),
   notes: z.string().max(5000),
+  guestLanguages: z.array(language).min(1).max(20),
+  welcomeMessages: z.record(language, z.string().max(500)),
+  checkInTime: time,
+  checkOutTime: time,
+  // SSIDs are at most 32 bytes and WPA passphrases 63 characters.
+  wifiSsid: z.string().max(32).refine((v) => Buffer.byteLength(v) <= 32, 'Wi-Fi names are at most 32 bytes'),
+  wifiPassword: z.string().max(63),
+  accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Use a colour such as #2563EB').transform((v) => v.toUpperCase()),
 };
 const createHotel = z.object(hotelFields).partial().required({ code: true, name: true, timezone: true });
 const updateHotel = z.object(hotelFields).partial().strict();
@@ -47,6 +59,11 @@ const listRooms = listQuerySchema(keys(ROOM_SORT_COLUMNS), 'number').extend({
   status: z.enum(ROOM_STATUSES).optional(),
   occupied: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   floor: z.string().max(16).optional(),
+});
+
+const importOptions = z.object({
+  mode: z.enum(['upsert', 'create']).default('upsert'),
+  dryRun: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 
 const createEnrollment = z.object({
@@ -72,6 +89,28 @@ export const hotelController = {
   async remove(req: Request, res: Response) {
     await hotelService.delete(actorOf(req), parse(hotelId, req.params).hotelId);
     res.status(204).end();
+  },
+
+  async uploadLogo(req: Request, res: Response) {
+    res.json(await hotelService.setLogo(actorOf(req), parse(hotelId, req.params).hotelId, req.file!.buffer));
+  },
+  async removeLogo(req: Request, res: Response) {
+    res.json(await hotelService.removeLogo(actorOf(req), parse(hotelId, req.params).hotelId));
+  },
+
+  async importRooms(req: Request, res: Response) {
+    const { hotelId: id } = parse(hotelId, req.params);
+    const options = parse(importOptions, req.body ?? {});
+    const text = new TextDecoder('utf-8', { fatal: false }).decode(req.file!.buffer);
+    const result = await roomImportService.import(actorOf(req), id, text, options);
+    res.status(result.errors.length ? 422 : 200).json(result);
+  },
+  async exportRooms(req: Request, res: Response) {
+    const { hotelId: id } = parse(hotelId, req.params);
+    const csv = await roomImportService.export(actorOf(req).hotelScope, id);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="rooms-${id.slice(0, 8)}.csv"`);
+    res.send('\uFEFF' + csv);
   },
 
   async listRooms(req: Request, res: Response) {

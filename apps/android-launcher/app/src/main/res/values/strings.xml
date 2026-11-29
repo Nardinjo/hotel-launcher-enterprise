@@ -34,4 +34,9 @@
     <string name="fleet_disconnected">%1$s · fleet connection lost, retrying (%2$s)</string>
     <string name="fleet_channel_name">Fleet management</string>
     <string name="fleet_notification_title">Connected to hotel management</string>
+    <string name="welcome_default">Welcome to %1$s</string>
+    <string name="room_label">Room %1$s</string>
+    <string name="stay_wifi">Wi-Fi %1$s · password %2$s</string>
+    <string name="stay_wifi_open">Wi-Fi %1$s</string>
+    <string name="stay_checkout">Check-out by %1$s</string>
 </resources>

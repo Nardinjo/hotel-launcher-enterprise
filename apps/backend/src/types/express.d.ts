@@ -7,6 +7,8 @@ declare global {
       requestId: string;
       ctx: RequestContext;
       auth?: Principal;
+      /** Set by authenticateDevice for requests made by a TV. */
+      deviceId?: string;
     }
   }
 }

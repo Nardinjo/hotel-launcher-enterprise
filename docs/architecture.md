@@ -59,5 +59,8 @@ Single `app` module organised by feature package (`launcher`, `settings`, `netwo
   and at boot. It hosts `FleetConnection`, which keeps a Socket.IO connection to `/device` and sends
   heartbeats built by `MetricsCollector` (memory, storage, CPU from `/proc/stat` when readable,
   SoC temperature from thermal zones, uptime, network type, Wi-Fi RSSI, LAN IP). If the server
-  rejects the credentials the TV forgets them and asks to be enrolled again. Feature packages for wallpaper, apps, remote, OTA, IPTV and player are added with
+  rejects the credentials the TV forgets them and asks to be enrolled again.
+- `guest`: `GuestConfigRepository` loads `GET /device/config` on connect and on every `configChanged`
+  push and caches it in Room, so the home screen renders straight after a reboot. `GuestContent`
+  picks the welcome message for the TV's language; `LogoLoader` caches the content-addressed logo. Feature packages for wallpaper, apps, remote, OTA, IPTV and player are added with
 the phases that implement them. Dependencies are wired in `AppContainer`.

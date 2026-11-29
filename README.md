@@ -49,7 +49,9 @@ Pass `-Phle.serverUrl=https://tv.hotel.example` to bake a default server address
 On the TV, choose **Server settings** on the home screen to enter or change it; the launcher tests
 the address against `/api/v1/health` before saving. Then choose **Enroll this TV** and type an
 enrollment code created in the web admin (Hotels → hotel → Enrollment codes). The TV keeps a
-Socket.IO connection to the server and sends a heartbeat with health metrics every 30 seconds.
+Socket.IO connection to the server and sends a heartbeat with health metrics every 30 seconds. Its
+home screen shows the hotel's logo, the welcome message in the guest's language, the room number,
+guest Wi-Fi and check-out time, and updates within seconds when they change in the web admin.
 
 ### Simulated TVs
 
@@ -81,8 +83,9 @@ Android unit tests, lint and debug APK build.
 | --- | --- | --- |
 | 1 | Authentication, JWT, refresh tokens, roles, permissions, audit log | Done |
 | 2 | Dashboard with live fleet status, plus the data behind it: hotels, rooms, TV enrollment, heartbeats and health alerts (parts of phases 3, 4, 5 and 11) | Done |
-| 3 | Hotels: branding defaults, guest languages, import | Next |
-| 4–20 | Rooms, fleet, commands, branding, IPTV, apps, OTA, monitoring, remote assistance, media, messaging, analytics, administration, security hardening, performance, testing, deployment | Planned |
+| 3 | Hotels: guest languages and welcome messages, stay times, guest Wi-Fi, logo and accent colour, room CSV import and export, TV home screen driven by the hotel's settings | Done |
+| 4 | Rooms | Next |
+| 5–20 | Fleet, commands, branding, IPTV, apps, OTA, monitoring, remote assistance, media, messaging, analytics, administration, security hardening, performance, testing, deployment | Planned |
 
 ## Documentation
 

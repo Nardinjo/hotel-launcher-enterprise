@@ -10,6 +10,15 @@ export interface HotelListFilter {
   status?: 'active' | 'inactive';
 }
 
+const JSON_COLUMNS = ['guest_languages', 'welcome_messages'] as const;
+
+/** JSON columns are written as text so SQLite and PostgreSQL store the same thing. */
+function serialize<T extends Partial<HotelRow>>(row: T): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...row };
+  for (const c of JSON_COLUMNS) if (c in row) out[c] = row[c] === null || row[c] === undefined ? null : JSON.stringify(row[c]);
+  return out;
+}
+
 export class HotelRepository {
   constructor(private readonly conn: DbOrTrx = db) {}
 
@@ -22,11 +31,11 @@ export class HotelRepository {
   }
 
   async insert(row: HotelRow): Promise<void> {
-    await this.conn('hotels').insert(row);
+    await this.conn('hotels').insert(serialize(row));
   }
 
   async update(id: string, patch: Partial<HotelRow>): Promise<void> {
-    await this.conn('hotels').where({ id }).update(patch);
+    await this.conn('hotels').where({ id }).update(serialize(patch));
   }
 
   async delete(id: string): Promise<number> {

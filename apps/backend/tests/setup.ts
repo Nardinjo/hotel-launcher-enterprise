@@ -1,3 +1,7 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 process.env.NODE_ENV = 'test';
 if (process.env.TEST_DATABASE_URL) {
   // Each test file runs in its own process and gets its own schema.
@@ -15,3 +19,4 @@ process.env.LOGIN_MAX_FAILED_ATTEMPTS = '3';
 process.env.LOGIN_LOCKOUT_MINUTES = '15';
 process.env.BOOTSTRAP_ADMIN_EMAIL = '';
 process.env.BOOTSTRAP_ADMIN_PASSWORD = '';
+process.env.MEDIA_DIR = mkdtempSync(path.join(tmpdir(), 'hle-media-'));
