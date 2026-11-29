@@ -111,6 +111,8 @@ export interface DeviceConfig {
     accentColor: string;
   } | null;
   room: { id: string; number: string; floor: string } | null;
+  /** The checked-in guest of the TV's room; null when the room is vacant. */
+  guest: { name: string; language: string | null; departureDate: string | null } | null;
   generatedAt: string;
 }
 
@@ -127,8 +129,41 @@ export interface Room {
   occupied: boolean;
   notes: string;
   deviceCount: number;
+  /** TVs in the room that are reachable (online or warning). */
+  onlineDeviceCount: number;
+  /** The guest currently checked in, if any. */
+  currentStay: RoomStay | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface RoomStay {
+  id: string;
+  hotelId: string;
+  roomId: string;
+  guestName: string;
+  /** Guest's preferred language for the TV, or null to use the hotel default. */
+  language: string | null;
+  /** Hotel-local dates, YYYY-MM-DD. */
+  arrivalDate: string;
+  departureDate: string | null;
+  notes: string;
+  checkedInAt: string;
+  checkedInBy: string | null;
+  checkedOutAt: string | null;
+  checkedOutBy: string | null;
+}
+
+export interface CheckInRequest {
+  guestName: string;
+  language?: string | null;
+  departureDate?: string | null;
+  notes?: string;
+}
+
+export interface BulkRoomStatusRequest {
+  roomIds: string[];
+  status: RoomStatus;
 }
 
 export interface RoomInput {

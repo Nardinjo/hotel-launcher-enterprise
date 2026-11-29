@@ -62,5 +62,6 @@ Single `app` module organised by feature package (`launcher`, `settings`, `netwo
   rejects the credentials the TV forgets them and asks to be enrolled again.
 - `guest`: `GuestConfigRepository` loads `GET /device/config` on connect and on every `configChanged`
   push and caches it in Room, so the home screen renders straight after a reboot. `GuestContent`
-  picks the welcome message for the TV's language; `LogoLoader` caches the content-addressed logo. Feature packages for wallpaper, apps, remote, OTA, IPTV and player are added with
+  picks the welcome message for the checked-in guest's language, then the TV's, and adds a personal
+  greeting (`GuestGreeting`) when a guest is checked in; `LogoLoader` caches the content-addressed logo. Feature packages for wallpaper, apps, remote, OTA, IPTV and player are added with
 the phases that implement them. Dependencies are wired in `AppContainer`.

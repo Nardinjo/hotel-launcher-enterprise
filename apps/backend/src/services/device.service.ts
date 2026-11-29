@@ -16,6 +16,7 @@ import { hotelGuestLanguages, hotelLogoUrl, toDevice, type DeviceRow } from '../
 import { DeviceRepository, type DEVICE_SORT_COLUMNS, type DeviceListFilter } from '../repositories/device.repository.js';
 import { EnrollmentRepository } from '../repositories/enrollment.repository.js';
 import { HotelRepository } from '../repositories/hotel.repository.js';
+import { StayRepository } from '../repositories/stay.repository.js';
 import { RoomRepository } from '../repositories/room.repository.js';
 import { eventBus } from '../realtime/event-bus.js';
 import { Errors } from '../utils/errors.js';
@@ -211,6 +212,7 @@ export class DeviceService {
     if (!device) throw Errors.notFound('Device');
     const hotel = device.hotel_id ? await new HotelRepository().findById(device.hotel_id) : undefined;
     const room = device.room_id ? await new RoomRepository().findById(device.room_id) : undefined;
+    const stay = room ? await new StayRepository().findOpen(room.id) : undefined;
     return {
       device: { id: device.id, name: device.name },
       hotel: hotel
@@ -231,6 +233,7 @@ export class DeviceService {
           }
         : null,
       room: room ? { id: room.id, number: room.number, floor: room.floor } : null,
+      guest: stay ? { name: stay.guest_name, language: stay.language, departureDate: stay.departure_date } : null,
       generatedAt: nowIso(),
     };
   }

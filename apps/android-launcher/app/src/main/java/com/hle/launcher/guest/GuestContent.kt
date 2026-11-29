@@ -8,6 +8,10 @@ data class GuestContent(
     /** IANA zone of the hotel, so the clock is right even if the TV's own zone is not set. */
     val timezone: String,
     val welcome: String,
+    /** "Welcome, Anna Müller" in the guest's language, when a guest is checked in. */
+    val guestGreeting: String?,
+    /** Guest's departure date (YYYY-MM-DD), when known. */
+    val departureDate: String?,
     val roomNumber: String?,
     val wifiSsid: String?,
     val wifiPassword: String?,
@@ -17,17 +21,22 @@ data class GuestContent(
 ) {
     companion object {
         /**
-         * Picks the welcome message in the TV's language when the hotel offers it (matching "en-GB"
-         * to "en"), otherwise the hotel's default language, otherwise a generic greeting.
+         * Picks the welcome message in the checked-in guest's language, else the TV's language when
+         * the hotel offers it (matching "en-GB" to "en"), else the hotel's default language, else a
+         * generic greeting.
          */
         fun from(config: DeviceConfig, serverUrl: String, locale: String, fallbackWelcome: (String) -> String): GuestContent? {
             val hotel = config.hotel ?: return null
-            val language = listOf(locale, locale.substringBefore('-'), hotel.defaultLanguage)
-                .firstOrNull { !hotel.welcomeMessages[it].isNullOrBlank() }
+            val guest = config.guest
+            val preferred = listOfNotNull(guest?.language, locale, locale.substringBefore('-'), hotel.defaultLanguage)
+            val language = preferred.firstOrNull { !hotel.welcomeMessages[it].isNullOrBlank() }
+            val greetingLanguage = guest?.language ?: preferred.firstOrNull { GuestGreeting.supports(it) } ?: hotel.defaultLanguage
             return GuestContent(
                 hotelName = hotel.name,
                 timezone = hotel.timezone,
                 welcome = language?.let { hotel.welcomeMessages[it] } ?: fallbackWelcome(hotel.name),
+                guestGreeting = guest?.name?.takeIf { it.isNotBlank() }?.let { GuestGreeting.format(greetingLanguage, it) },
+                departureDate = guest?.departureDate,
                 roomNumber = config.room?.number,
                 wifiSsid = hotel.wifiSsid.ifBlank { null },
                 wifiPassword = hotel.wifiPassword.ifBlank { null },

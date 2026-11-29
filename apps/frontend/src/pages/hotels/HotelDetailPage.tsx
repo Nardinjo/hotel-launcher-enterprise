@@ -78,7 +78,7 @@ export function HotelDetailPage() {
             <Tab value="guest" label="Guest experience" />
             {can('devices.update') && <Tab value="enrollment" label="Enrollment codes" />}
           </Tabs>
-          {tab === 'rooms' && <RoomsTab hotelId={h.id} hotelCode={h.code} />}
+          {tab === 'rooms' && <RoomsTab hotel={h} />}
           {tab === 'guest' && <GuestExperienceTab hotel={h} canEdit={can('hotels.update')} />}
           {tab === 'tvs' && <DeviceTable hotelId={h.id} />}
           {tab === 'enrollment' && can('devices.update') && <EnrollmentTab hotelId={h.id} canManage />}

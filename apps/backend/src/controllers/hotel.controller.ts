@@ -7,7 +7,7 @@ import { enrollmentService } from '../services/enrollment.service.js';
 import { hotelService } from '../services/hotel.service.js';
 import { roomImportService } from '../services/room-import.service.js';
 import { roomService } from '../services/room.service.js';
-import { listQuerySchema } from '../utils/pagination.js';
+import { listQuerySchema, pageQuerySchema } from '../utils/pagination.js';
 import { parse } from '../utils/validation.js';
 import { actorOf } from './user.controller.js';
 
@@ -60,6 +60,16 @@ const listRooms = listQuerySchema(keys(ROOM_SORT_COLUMNS), 'number').extend({
   occupied: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   floor: z.string().max(16).optional(),
 });
+
+const checkIn = z
+  .object({
+    guestName: z.string().trim().min(1, 'Enter the guest name').max(120),
+    language: language.nullable().optional(),
+    departureDate: z.iso.date('Use a date such as 2026-12-03').nullable().optional(),
+    notes: z.string().max(2000).optional(),
+  })
+  .strict();
+const bulkStatus = z.object({ roomIds: z.array(z.uuid()).min(1).max(500), status: z.enum(ROOM_STATUSES) }).strict();
 
 const importOptions = z.object({
   mode: z.enum(['upsert', 'create']).default('upsert'),
@@ -128,6 +138,21 @@ export const hotelController = {
   async updateRoom(req: Request, res: Response) {
     const p = parse(roomParams, req.params);
     res.json(await roomService.update(actorOf(req), p.hotelId, p.roomId, parse(updateRoom, req.body)));
+  },
+  async checkIn(req: Request, res: Response) {
+    const p = parse(roomParams, req.params);
+    res.json(await roomService.checkIn(actorOf(req), p.hotelId, p.roomId, parse(checkIn, req.body)));
+  },
+  async checkOut(req: Request, res: Response) {
+    const p = parse(roomParams, req.params);
+    res.json(await roomService.checkOut(actorOf(req), p.hotelId, p.roomId));
+  },
+  async roomStays(req: Request, res: Response) {
+    const p = parse(roomParams, req.params);
+    res.json(await roomService.stays(actorOf(req).hotelScope, p.hotelId, p.roomId, parse(pageQuerySchema, req.query)));
+  },
+  async bulkRoomStatus(req: Request, res: Response) {
+    res.json(await roomService.bulkStatus(actorOf(req), parse(hotelId, req.params).hotelId, parse(bulkStatus, req.body)));
   },
   async removeRoom(req: Request, res: Response) {
     const p = parse(roomParams, req.params);

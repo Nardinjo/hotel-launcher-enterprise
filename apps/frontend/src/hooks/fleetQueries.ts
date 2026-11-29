@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { HotelInput, RoomInput } from '@hle/shared';
+import type { BulkRoomStatusRequest, CheckInRequest, HotelInput, RoomInput } from '@hle/shared';
 import {
   alertsApi,
   dashboardApi,
@@ -19,6 +19,8 @@ export const fleetKeys = {
   hotel: (id: string) => ['hotels', 'detail', id] as const,
   rooms: (hotelId: string) => ['rooms', hotelId] as const,
   roomList: (hotelId: string, p: RoomListParams) => ['rooms', hotelId, p] as const,
+  room: (hotelId: string, roomId: string) => ['rooms', hotelId, 'detail', roomId] as const,
+  roomStays: (hotelId: string, roomId: string, page: number) => ['rooms', hotelId, 'stays', roomId, page] as const,
   enrollment: (hotelId: string) => ['enrollment', hotelId] as const,
   devices: ['devices'] as const,
   deviceList: (p: DeviceListParams) => ['devices', 'list', p] as const,
@@ -67,6 +69,17 @@ export function useHotelMutations() {
   };
 }
 
+export const useRoom = (hotelId: string, roomId: string | null) =>
+  useQuery({ queryKey: fleetKeys.room(hotelId, roomId ?? ''), queryFn: () => roomsApi.get(hotelId, roomId!), enabled: !!roomId });
+
+export const useRoomStays = (hotelId: string, roomId: string | null, page: number, pageSize = 10) =>
+  useQuery({
+    queryKey: fleetKeys.roomStays(hotelId, roomId ?? '', page),
+    queryFn: () => roomsApi.stays(hotelId, roomId!, { page, pageSize }),
+    placeholderData: keepPreviousData,
+    enabled: !!roomId,
+  });
+
 export function useRoomMutations(hotelId: string) {
   const invalidate = useInvalidate();
   const done = () => invalidate(fleetKeys.rooms(hotelId), fleetKeys.hotels, fleetKeys.dashboard);
@@ -74,6 +87,9 @@ export function useRoomMutations(hotelId: string) {
     create: useMutation({ mutationFn: (b: RoomInput) => roomsApi.create(hotelId, b), onSuccess: done }),
     update: useMutation({ mutationFn: ({ id, body }: { id: string; body: Partial<RoomInput> }) => roomsApi.update(hotelId, id, body), onSuccess: done }),
     remove: useMutation({ mutationFn: (id: string) => roomsApi.remove(hotelId, id), onSuccess: done }),
+    checkIn: useMutation({ mutationFn: ({ id, body }: { id: string; body: CheckInRequest }) => roomsApi.checkIn(hotelId, id, body), onSuccess: done }),
+    checkOut: useMutation({ mutationFn: (id: string) => roomsApi.checkOut(hotelId, id), onSuccess: done }),
+    bulkStatus: useMutation({ mutationFn: (b: BulkRoomStatusRequest) => roomsApi.bulkStatus(hotelId, b), onSuccess: done }),
     importCsv: useMutation({
       mutationFn: ({ file, mode, dryRun }: { file: File; mode: 'upsert' | 'create'; dryRun: boolean }) => roomsApi.importCsv(hotelId, file, { mode, dryRun }),
       onSuccess: (r) => (r.applied ? done() : undefined),

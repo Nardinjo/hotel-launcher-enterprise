@@ -4,10 +4,13 @@ import type { Paginated } from '@hle/shared';
 
 export const MAX_PAGE_SIZE = 200;
 
+export const pageQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(25),
+});
+
 export function listQuerySchema<const S extends readonly [string, ...string[]]>(sortable: S, defaultSort: S[number]) {
-  return z.object({
-    page: z.coerce.number().int().min(1).default(1),
-    pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(25),
+  return pageQuerySchema.extend({
     sort: z.enum(sortable).default(defaultSort),
     order: z.enum(['asc', 'desc']).default('asc'),
     search: z.string().trim().max(200).optional(),
