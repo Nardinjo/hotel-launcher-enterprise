@@ -1,8 +1,10 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import {
+  ALARM_LIMITS,
   GUEST_LANGUAGES,
   INTRO_MODES,
+  PACKAGE_NAME_PATTERN,
   TEMPERATURE_UNITS,
   WELCOME_LIMITS as LIMITS,
   WELCOME_SHOW_ON,
@@ -21,6 +23,9 @@ const language = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/, 'Unknown l
 const translations = (max: number) => z.record(language, z.string().trim().max(max)).default({});
 const localId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, 'Invalid id');
 const assetId = z.uuid().nullable();
+
+const packageName = z.string().trim().max(150).regex(PACKAGE_NAME_PATTERN, 'Use an Android package name like com.netflix.ninja');
+const meal = z.object({ enabled: z.boolean(), startTime: time, endTime: time, note: translations(LIMITS.itemDescription) }).strict();
 
 const tileSchema = z
   .object({
@@ -74,7 +79,9 @@ export const settingsSchema = z
       .refine((w) => (w.latitude === null) === (w.longitude === null), { message: 'Set both latitude and longitude', path: ['latitude'] })
       .refine((w) => !w.enabled || w.latitude !== null, { message: 'Choose a location for the weather', path: ['latitude'] }),
     checkOut: z.object({ enabled: z.boolean() }).strict(),
-    breakfast: z.object({ enabled: z.boolean(), startTime: time, endTime: time, note: translations(LIMITS.itemDescription) }).strict(),
+    breakfast: meal,
+    lunch: meal,
+    dinner: meal,
     reception: z
       .object({
         enabled: z.boolean(),
@@ -101,6 +108,26 @@ export const settingsSchema = z
       .refine((i) => i.mode !== 'video' || i.videoAssetId, { message: 'Choose a video', path: ['videoAssetId'] })
       .refine((i) => i.mode !== 'music' || i.musicAssetId, { message: 'Choose a music file', path: ['musicAssetId'] }),
     languageSwitcher: z.object({ enabled: z.boolean() }).strict(),
+    alarm: z
+      .object({
+        enabled: z.boolean(),
+        soundAssetId: assetId,
+        volumePercent: z.number().int().min(0).max(100),
+        snoozeMinutes: z.number().int().min(ALARM_LIMITS.snoozeMinutes.min).max(ALARM_LIMITS.snoozeMinutes.max),
+        ringMinutes: z.number().int().min(ALARM_LIMITS.ringMinutes.min).max(ALARM_LIMITS.ringMinutes.max),
+      })
+      .strict(),
+    streaming: z
+      .object({
+        enabled: z.boolean(),
+        apps: z
+          .array(z.object({ packageName, label: z.string().trim().max(LIMITS.title) }).strict())
+          .max(40)
+          .refine((a) => new Set(a.map((x) => x.packageName)).size === a.length, 'Each app only once'),
+        showOtherApps: z.boolean(),
+        hiddenPackages: z.array(packageName).max(100).transform((p) => [...new Set(p)]),
+      })
+      .strict(),
   })
   .strict() satisfies z.ZodType<WelcomeScreenSettings, unknown>;
 

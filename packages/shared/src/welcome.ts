@@ -4,15 +4,17 @@
  * languages, logo and theme) and adds the photo, weather, tiles, promotions and power-on media.
  */
 import type { LocalClock } from './media.js';
+import { addDays } from './analytics.js';
 import { minuteOfDay } from './media.js';
 
 /** Text in each guest language, keyed by language code ("en", "de"). */
 export type Translations = Record<string, string>;
 
-export const WELCOME_SHOW_ON = ['every_power_on', 'new_guest'] as const;
+export const WELCOME_SHOW_ON = ['every_power_on', 'new_guest', 'never'] as const;
 /**
  * `every_power_on`: whenever the TV is switched on (and after a restart).
  * `new_guest`: once per stay, the first time the TV is switched on after check-in.
+ * `never`: no welcome screen at power-on; the guest menu on the home screen still uses these settings.
  */
 export type WelcomeShowOn = (typeof WELCOME_SHOW_ON)[number];
 
@@ -22,7 +24,8 @@ export type WifiSecurity = (typeof WIFI_SECURITY)[number];
 export const TEMPERATURE_UNITS = ['celsius', 'fahrenheit'] as const;
 export type TemperatureUnit = (typeof TEMPERATURE_UNITS)[number];
 
-export const WELCOME_TILE_KINDS = ['hotel_info', 'dining', 'spa', 'nearby', 'custom'] as const;
+/** `about`: about the hotel. `hotel_info`: practical information. `dining`: the restaurant menu. */
+export const WELCOME_TILE_KINDS = ['about', 'hotel_info', 'dining', 'spa', 'nearby', 'custom'] as const;
 export type WelcomeTileKind = (typeof WELCOME_TILE_KINDS)[number];
 
 export const INTRO_MODES = ['none', 'video', 'music'] as const;
@@ -30,7 +33,7 @@ export const INTRO_MODES = ['none', 'video', 'music'] as const;
 export type IntroMode = (typeof INTRO_MODES)[number];
 
 export const WELCOME_LIMITS = {
-  tiles: 8,
+  tiles: 10,
   tileItems: 60,
   promotions: 20,
   title: 80,
@@ -91,18 +94,77 @@ export interface WelcomeScreenSettings {
   clock: { enabled: boolean };
   weather: { enabled: boolean; latitude: number | null; longitude: number | null; locationName: string; unit: TemperatureUnit };
   checkOut: { enabled: boolean };
-  breakfast: { enabled: boolean; startTime: string; endTime: string; note: Translations };
+  breakfast: MealHours;
+  lunch: MealHours;
+  dinner: MealHours;
   /** Phone defaults to the hotel's phone when empty. The call button asks reception to call the room. */
   reception: { enabled: boolean; phone: string; extension: string; callButton: boolean };
   tiles: WelcomeTile[];
   promotions: WelcomePromotion[];
   intro: { mode: IntroMode; videoAssetId: string | null; musicAssetId: string | null; volumePercent: number; maxSeconds: number };
   languageSwitcher: { enabled: boolean };
+  /** Wake-up alarm guests set on the TV (and staff set for a room). */
+  alarm: AlarmSettings;
+  /** The Streaming card: apps installed on the TV, such as Netflix or YouTube. */
+  streaming: StreamingSettings;
 }
+
+/** An Android app by its package name; the label is what guests see (empty uses the TV's own name). */
+export interface StreamingApp {
+  packageName: string;
+  label: string;
+}
+
+export interface StreamingSettings {
+  enabled: boolean;
+  /** Shown first, in this order, on TVs that have them installed. */
+  apps: StreamingApp[];
+  /** Also show every other app installed on the TV, by name. */
+  showOtherApps: boolean;
+  /** Never shown, e.g. a service app. */
+  hiddenPackages: string[];
+}
+
+/** Streaming apps hotels often have on their TVs, offered in the web admin. */
+export const KNOWN_STREAMING_APPS: StreamingApp[] = [
+  { packageName: 'com.netflix.ninja', label: 'Netflix' },
+  { packageName: 'com.google.android.youtube.tv', label: 'YouTube' },
+  { packageName: 'antik.sk.tvklan', label: 'Klani Im' },
+  { packageName: 'com.morescreens.digitalb', label: 'DigitAlb' },
+  { packageName: 'antik.sk.rtshstb', label: 'RTSH Tani' },
+  { packageName: 'com.amazon.amazonvideo.livingroom', label: 'Prime Video' },
+  { packageName: 'com.disney.disneyplus', label: 'Disney+' },
+  { packageName: 'com.spotify.tv.android', label: 'Spotify' },
+];
+
+
+/** Opening hours of a meal; `note` says where, e.g. "Restaurant, ground floor". */
+export interface MealHours {
+  enabled: boolean;
+  startTime: string;
+  endTime: string;
+  note: Translations;
+}
+
+export const MEALS = ['breakfast', 'lunch', 'dinner'] as const;
+export type Meal = (typeof MEALS)[number];
+
+export interface AlarmSettings {
+  enabled: boolean;
+  /** Music file from the media library; null uses the TV's own alarm sound. */
+  soundAssetId: string | null;
+  /** Loudest volume; the alarm starts quietly and rises to it. */
+  volumePercent: number;
+  snoozeMinutes: number;
+  /** The alarm stops by itself after this long. */
+  ringMinutes: number;
+}
+
+export const ALARM_LIMITS = { snoozeMinutes: { min: 1, max: 30 }, ringMinutes: { min: 1, max: 30 } } as const;
 
 export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 
-export const DEFAULT_WELCOME_TILES: WelcomeTile[] = (['hotel_info', 'dining', 'spa', 'nearby'] as const).map((kind) => ({
+export const DEFAULT_WELCOME_TILES: WelcomeTile[] = (['about', 'hotel_info', 'dining', 'spa', 'nearby'] as const).map((kind) => ({
   id: kind,
   kind,
   enabled: true,
@@ -123,11 +185,15 @@ export const DEFAULT_WELCOME_SETTINGS: WelcomeScreenSettings = {
   weather: { enabled: false, latitude: null, longitude: null, locationName: '', unit: 'celsius' },
   checkOut: { enabled: true },
   breakfast: { enabled: false, startTime: '07:00', endTime: '10:30', note: {} },
+  lunch: { enabled: false, startTime: '12:30', endTime: '15:00', note: {} },
+  dinner: { enabled: false, startTime: '19:00', endTime: '22:30', note: {} },
   reception: { enabled: true, phone: '', extension: '', callButton: true },
   tiles: DEFAULT_WELCOME_TILES,
   promotions: [],
   intro: { mode: 'none', videoAssetId: null, musicAssetId: null, volumePercent: 30, maxSeconds: 60 },
   languageSwitcher: { enabled: true },
+  alarm: { enabled: true, soundAssetId: null, volumePercent: 60, snoozeMinutes: 9, ringMinutes: 10 },
+  streaming: { enabled: true, apps: KNOWN_STREAMING_APPS.slice(0, 5), showOtherApps: true, hiddenPackages: [] },
 };
 
 /** A media file the welcome screen uses, as the web admin shows it. */
@@ -216,7 +282,9 @@ export interface DeviceWelcome {
   weather: { unit: TemperatureUnit; locationName: string } | null;
   /** Hotel-local HH:mm; null when switched off. */
   checkOutTime: string | null;
-  breakfast: { startTime: string; endTime: string; note: Translations } | null;
+  breakfast: DeviceMeal | null;
+  lunch: DeviceMeal | null;
+  dinner: DeviceMeal | null;
   reception: { phone: string; extension: string; callButton: boolean } | null;
   tiles: DeviceWelcomeTile[];
   /** Promotions that have not ended; the TV shows the ones for today (promotionsForDay). */
@@ -227,6 +295,63 @@ export interface DeviceWelcome {
   languageSwitcher: boolean;
   /** Built-in words of the screen in each offered language (see WELCOME_LABELS). */
   labels: Record<string, WelcomeLabels>;
+  /** Null when guests cannot set a wake-up alarm. The room's alarm itself is DeviceConfig.wakeUpAlarm. */
+  alarm: { soundUrl: string | null; volumePercent: number; snoozeMinutes: number; ringMinutes: number } | null;
+  /** Null when the Streaming card is off. */
+  streaming: { apps: StreamingApp[]; showOtherApps: boolean; hiddenPackages: string[] } | null;
+}
+
+export interface DeviceMeal {
+  startTime: string;
+  endTime: string;
+  note: Translations;
+}
+
+// ---- Wake-up alarms ----
+
+/** Who set a room's wake-up alarm: the guest on the TV, or staff in the web admin. */
+export type WakeUpAlarmSource = 'guest' | 'staff';
+
+/** A room's wake-up alarm. One per room; every TV in the room rings. */
+export interface WakeUpAlarm {
+  id: string;
+  hotelId: string;
+  roomId: string;
+  roomNumber: string;
+  /** Guest checked in to the room, if any. */
+  guestName: string | null;
+  /** Hotel-local HH:mm. */
+  time: string;
+  /** Hotel-local YYYY-MM-DD of the next ring. */
+  date: string;
+  repeatDaily: boolean;
+  setBy: WakeUpAlarmSource;
+  setByEmail: string | null;
+  lastRangAt: string | null;
+  updatedAt: string;
+}
+
+export interface WakeUpAlarmInput {
+  time: string;
+  repeatDaily: boolean;
+}
+
+/** The room's alarm as its TVs get it. */
+export interface DeviceWakeUpAlarm {
+  id: string;
+  time: string;
+  date: string;
+  repeatDaily: boolean;
+  /** Changes whenever the alarm is set again, so a TV re-arms it. */
+  updatedAt: string;
+}
+
+/**
+ * Hotel-local date of the next ring of an alarm at `time`: today while that time is still ahead
+ * (`now` is the hotel's local date and HH:mm), else tomorrow.
+ */
+export function nextAlarmDate(time: string, now: { date: string; time: string }): string {
+  return time > now.time ? now.date : addDays(now.date, 1);
 }
 
 /** Reply to POST /device/reception-call. */
@@ -276,7 +401,7 @@ export function translate(t: Translations | undefined, language: string, fallbac
 
 // ---- Built-in words ----
 
-export interface WelcomeLabels {
+export interface WelcomeLabels extends MenuLabels {
   welcome: string;
   room: string;
   wifi: string;
@@ -311,6 +436,50 @@ export interface WelcomeLabels {
   weather_thunderstorm: string;
 }
 
+export interface MenuLabels {
+  tile_about: string;
+  lunch: string;
+  dinner: string;
+  mealTimes: string;
+  watchTv: string;
+  apps: string;
+  messages: string;
+  weather: string;
+  wakeUp: string;
+  noAlarm: string;
+  alarmSetFor: string;
+  setAlarm: string;
+  cancelAlarm: string;
+  everyDay: string;
+  once: string;
+  today: string;
+  tomorrow: string;
+  goodMorning: string;
+  snooze: string;
+  stop: string;
+  setByReception: string;
+  streaming: string;
+}
+
+/** Words of the guest menu and wake-up alarm, in the same languages. */
+const MENU_LABELS: Record<string, MenuLabels> = {
+  en: { tile_about: "About the hotel", lunch: "Lunch", dinner: "Dinner", mealTimes: "Restaurant hours", watchTv: "Watch TV", apps: "Apps", messages: "Messages", weather: "Weather", wakeUp: "Wake-up alarm", noAlarm: "No alarm set", alarmSetFor: "Alarm set for", setAlarm: "Set alarm", cancelAlarm: "Turn off alarm", everyDay: "Every day", once: "Once", today: "Today", tomorrow: "Tomorrow", goodMorning: "Good morning", snooze: "Snooze", stop: "Stop", setByReception: "Set by reception", streaming: "Streaming" },
+  ar: { tile_about: "عن الفندق", lunch: "الغداء", dinner: "العشاء", mealTimes: "مواعيد المطعم", watchTv: "مشاهدة التلفاز", apps: "التطبيقات", messages: "الرسائل", weather: "الطقس", wakeUp: "منبه الاستيقاظ", noAlarm: "لا يوجد منبه", alarmSetFor: "المنبه مضبوط على", setAlarm: "ضبط المنبه", cancelAlarm: "إيقاف المنبه", everyDay: "كل يوم", once: "مرة واحدة", today: "اليوم", tomorrow: "غداً", goodMorning: "صباح الخير", snooze: "غفوة", stop: "إيقاف", setByReception: "ضبطه الاستقبال", streaming: "البث" },
+  it: { tile_about: "L'hotel", lunch: "Pranzo", dinner: "Cena", mealTimes: "Orari del ristorante", watchTv: "Guarda la TV", apps: "App", messages: "Messaggi", weather: "Meteo", wakeUp: "Sveglia", noAlarm: "Nessuna sveglia", alarmSetFor: "Sveglia impostata alle", setAlarm: "Imposta sveglia", cancelAlarm: "Disattiva sveglia", everyDay: "Ogni giorno", once: "Una volta", today: "Oggi", tomorrow: "Domani", goodMorning: "Buongiorno", snooze: "Posticipa", stop: "Ferma", setByReception: "Impostata dalla reception", streaming: "Streaming" },
+  fr: { tile_about: "L'hôtel", lunch: "Déjeuner", dinner: "Dîner", mealTimes: "Horaires du restaurant", watchTv: "Regarder la TV", apps: "Applications", messages: "Messages", weather: "Météo", wakeUp: "Réveil", noAlarm: "Aucun réveil", alarmSetFor: "Réveil réglé à", setAlarm: "Régler le réveil", cancelAlarm: "Désactiver le réveil", everyDay: "Tous les jours", once: "Une fois", today: "Aujourd'hui", tomorrow: "Demain", goodMorning: "Bonjour", snooze: "Répéter", stop: "Arrêter", setByReception: "Réglé par la réception", streaming: "Streaming" },
+  de: { tile_about: "Über das Hotel", lunch: "Mittagessen", dinner: "Abendessen", mealTimes: "Restaurantzeiten", watchTv: "Fernsehen", apps: "Apps", messages: "Nachrichten", weather: "Wetter", wakeUp: "Weckruf", noAlarm: "Kein Wecker gestellt", alarmSetFor: "Wecker gestellt auf", setAlarm: "Wecker stellen", cancelAlarm: "Wecker ausschalten", everyDay: "Jeden Tag", once: "Einmal", today: "Heute", tomorrow: "Morgen", goodMorning: "Guten Morgen", snooze: "Schlummern", stop: "Aus", setByReception: "Von der Rezeption gestellt", streaming: "Streaming" },
+  es: { tile_about: "Sobre el hotel", lunch: "Almuerzo", dinner: "Cena", mealTimes: "Horario del restaurante", watchTv: "Ver TV", apps: "Aplicaciones", messages: "Mensajes", weather: "Tiempo", wakeUp: "Despertador", noAlarm: "Sin alarma", alarmSetFor: "Alarma a las", setAlarm: "Poner alarma", cancelAlarm: "Apagar alarma", everyDay: "Todos los días", once: "Una vez", today: "Hoy", tomorrow: "Mañana", goodMorning: "Buenos días", snooze: "Posponer", stop: "Detener", setByReception: "Puesta por recepción", streaming: "Streaming" },
+  sq: { tile_about: "Rreth hotelit", lunch: "Dreka", dinner: "Darka", mealTimes: "Oraret e restorantit", watchTv: "Shiko TV", apps: "Aplikacionet", messages: "Mesazhet", weather: "Moti", wakeUp: "Alarmi i zgjimit", noAlarm: "Asnjë alarm", alarmSetFor: "Alarmi në", setAlarm: "Vendos alarmin", cancelAlarm: "Fik alarmin", everyDay: "Çdo ditë", once: "Një herë", today: "Sot", tomorrow: "Nesër", goodMorning: "Mirëmëngjes", snooze: "Shtyje", stop: "Ndalo", setByReception: "Vendosur nga recepsioni", streaming: "Streaming" },
+  tr: { tile_about: "Otel hakkında", lunch: "Öğle yemeği", dinner: "Akşam yemeği", mealTimes: "Restoran saatleri", watchTv: "TV izle", apps: "Uygulamalar", messages: "Mesajlar", weather: "Hava durumu", wakeUp: "Uyandırma alarmı", noAlarm: "Alarm kurulmadı", alarmSetFor: "Alarm saati", setAlarm: "Alarm kur", cancelAlarm: "Alarmı kapat", everyDay: "Her gün", once: "Bir kez", today: "Bugün", tomorrow: "Yarın", goodMorning: "Günaydın", snooze: "Ertele", stop: "Durdur", setByReception: "Resepsiyon tarafından kuruldu", streaming: "Dijital yayın" },
+  ru: { tile_about: "Об отеле", lunch: "Обед", dinner: "Ужин", mealTimes: "Часы работы ресторана", watchTv: "Смотреть ТВ", apps: "Приложения", messages: "Сообщения", weather: "Погода", wakeUp: "Будильник", noAlarm: "Будильник не установлен", alarmSetFor: "Будильник на", setAlarm: "Установить будильник", cancelAlarm: "Выключить будильник", everyDay: "Каждый день", once: "Один раз", today: "Сегодня", tomorrow: "Завтра", goodMorning: "Доброе утро", snooze: "Отложить", stop: "Стоп", setByReception: "Установлен ресепшн", streaming: "Стриминг" },
+  zh: { tile_about: "关于酒店", lunch: "午餐", dinner: "晚餐", mealTimes: "餐厅营业时间", watchTv: "看电视", apps: "应用", messages: "消息", weather: "天气", wakeUp: "叫醒闹钟", noAlarm: "未设闹钟", alarmSetFor: "闹钟时间", setAlarm: "设置闹钟", cancelAlarm: "关闭闹钟", everyDay: "每天", once: "一次", today: "今天", tomorrow: "明天", goodMorning: "早上好", snooze: "稍后提醒", stop: "停止", setByReception: "由前台设置", streaming: "流媒体" },
+  pt: { tile_about: "Sobre o hotel", lunch: "Almoço", dinner: "Jantar", mealTimes: "Horário do restaurante", watchTv: "Ver TV", apps: "Aplicativos", messages: "Mensagens", weather: "Tempo", wakeUp: "Despertador", noAlarm: "Nenhum alarme", alarmSetFor: "Alarme às", setAlarm: "Definir alarme", cancelAlarm: "Desligar alarme", everyDay: "Todos os dias", once: "Uma vez", today: "Hoje", tomorrow: "Amanhã", goodMorning: "Bom dia", snooze: "Soneca", stop: "Parar", setByReception: "Definido pela recepção", streaming: "Streaming" },
+  nl: { tile_about: "Over het hotel", lunch: "Lunch", dinner: "Diner", mealTimes: "Openingstijden restaurant", watchTv: "Tv kijken", apps: "Apps", messages: "Berichten", weather: "Weer", wakeUp: "Wekker", noAlarm: "Geen wekker", alarmSetFor: "Wekker om", setAlarm: "Wekker zetten", cancelAlarm: "Wekker uitzetten", everyDay: "Elke dag", once: "Eenmalig", today: "Vandaag", tomorrow: "Morgen", goodMorning: "Goedemorgen", snooze: "Sluimeren", stop: "Stop", setByReception: "Gezet door de receptie", streaming: "Streaming" },
+  el: { tile_about: "Το ξενοδοχείο", lunch: "Μεσημεριανό", dinner: "Δείπνο", mealTimes: "Ώρες εστιατορίου", watchTv: "Τηλεόραση", apps: "Εφαρμογές", messages: "Μηνύματα", weather: "Καιρός", wakeUp: "Ξυπνητήρι", noAlarm: "Χωρίς ξυπνητήρι", alarmSetFor: "Ξυπνητήρι στις", setAlarm: "Ορισμός ξυπνητηριού", cancelAlarm: "Απενεργοποίηση", everyDay: "Κάθε μέρα", once: "Μία φορά", today: "Σήμερα", tomorrow: "Αύριο", goodMorning: "Καλημέρα", snooze: "Αναβολή", stop: "Διακοπή", setByReception: "Από τη ρεσεψιόν", streaming: "Streaming" },
+  ja: { tile_about: "ホテルについて", lunch: "昼食", dinner: "夕食", mealTimes: "レストラン営業時間", watchTv: "テレビを見る", apps: "アプリ", messages: "メッセージ", weather: "天気", wakeUp: "目覚まし", noAlarm: "アラームなし", alarmSetFor: "アラーム", setAlarm: "アラームを設定", cancelAlarm: "アラームをオフ", everyDay: "毎日", once: "1回のみ", today: "今日", tomorrow: "明日", goodMorning: "おはようございます", snooze: "スヌーズ", stop: "停止", setByReception: "フロントが設定", streaming: "ストリーミング" },
+  ko: { tile_about: "호텔 소개", lunch: "점심", dinner: "저녁", mealTimes: "레스토랑 운영 시간", watchTv: "TV 보기", apps: "앱", messages: "메시지", weather: "날씨", wakeUp: "모닝콜 알람", noAlarm: "알람 없음", alarmSetFor: "알람 시각", setAlarm: "알람 설정", cancelAlarm: "알람 끄기", everyDay: "매일", once: "한 번", today: "오늘", tomorrow: "내일", goodMorning: "좋은 아침입니다", snooze: "다시 알림", stop: "정지", setByReception: "프런트에서 설정", streaming: "스트리밍" },
+};
+
 const L = (
   welcome: string, room: string, wifi: string, network: string, password: string, scanToConnect: string, checkOut: string, breakfast: string,
   reception: string, dial: string, extension: string, callReception: string, callRequested: string, callPending: string, todaysOffers: string,
@@ -321,10 +490,10 @@ const L = (
   todaysOffers, language, continue: cont, hotelGuide, back, tile_hotel_info: info, tile_dining: dining, tile_spa: spa, tile_nearby: nearby,
   weather_clear: weather[0], weather_partly_cloudy: weather[1], weather_cloudy: weather[2], weather_fog: weather[3], weather_drizzle: weather[4],
   weather_rain: weather[5], weather_snow: weather[6], weather_showers: weather[7], weather_thunderstorm: weather[8],
+  ...MENU_LABELS.en!,
 });
 
-/** The screen's own words in every guest language the platform offers (GUEST_LANGUAGES). */
-export const WELCOME_LABELS: Record<string, WelcomeLabels> = {
+const WELCOME_BASE: Record<string, WelcomeLabels> = {
   en: L('Welcome', 'Room', 'Wi-Fi', 'Network', 'Password', 'Scan to connect', 'Check-out', 'Breakfast', 'Reception', 'Dial', 'ext.', 'Call reception', 'Reception will call you shortly', 'Reception already has your request', "Today's offers", 'Language', 'Continue', 'Hotel guide', 'Back', 'Hotel info', 'Restaurant & room service', 'Spa', 'Things to do nearby',
     ['Clear', 'Partly cloudy', 'Cloudy', 'Fog', 'Drizzle', 'Rain', 'Snow', 'Showers', 'Thunderstorm']),
   ar: L('أهلاً بكم', 'الغرفة', 'واي فاي', 'الشبكة', 'كلمة المرور', 'امسح للاتصال', 'المغادرة', 'الإفطار', 'الاستقبال', 'اتصل', 'تحويلة', 'اتصل بالاستقبال', 'سيتصل بك الاستقبال قريباً', 'طلبك لدى الاستقبال بالفعل', 'عروض اليوم', 'اللغة', 'متابعة', 'دليل الفندق', 'رجوع', 'معلومات الفندق', 'المطعم وخدمة الغرف', 'سبا', 'أماكن قريبة',
@@ -356,6 +525,11 @@ export const WELCOME_LABELS: Record<string, WelcomeLabels> = {
   ko: L('환영합니다', '객실', 'Wi-Fi', '네트워크', '비밀번호', '스캔하여 연결', '체크아웃', '조식', '프런트', '다이얼', '내선', '프런트에 전화', '프런트에서 곧 연락드립니다', '프런트에서 이미 요청을 받았습니다', '오늘의 혜택', '언어', '계속', '호텔 안내', '뒤로', '호텔 정보', '레스토랑 및 룸서비스', '스파', '주변 즐길 거리',
     ['맑음', '구름 조금', '흐림', '안개', '이슬비', '비', '눈', '소나기', '뇌우']),
 };
+
+/** The screen's own words in every guest language the platform offers (GUEST_LANGUAGES). */
+export const WELCOME_LABELS: Record<string, WelcomeLabels> = Object.fromEntries(
+  Object.entries(WELCOME_BASE).map(([l, base]) => [l, { ...base, ...(MENU_LABELS[l] ?? MENU_LABELS.en!) }]),
+);
 
 /** Built-in words in a language ("de" or "de-AT"), falling back to English. */
 export const welcomeLabels = (language: string): WelcomeLabels => WELCOME_LABELS[language.split('-')[0]!] ?? WELCOME_LABELS.en!;

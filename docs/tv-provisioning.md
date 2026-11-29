@@ -29,6 +29,23 @@ hotel's apps only where they are already installed and reports `needs_device_own
 
 To remove the device owner, factory-reset the TV.
 
+## Home screen at power-on
+
+On a device-owner TV the launcher makes itself the home app, so the TV opens on it after power-on
+and the Home key returns to it. On other TVs, set it once with adb, and allow it to come to the front
+when the TV wakes:
+
+```bash
+adb shell cmd package set-home-activity com.hle.launcher/.launcher.LauncherActivity
+adb shell appops set com.hle.launcher SYSTEM_ALERT_WINDOW allow
+```
+
+Some TVs, like many Changhong and TCL models, also have a **Settings → Apps → Default apps → Home**
+or **Boot app** setting; choose Hotel Launcher there.
+
+Once the TV has connected to the server, guests no longer see the server address or settings. Staff
+open them by pressing **Up Up Down Down Left Right Left Right** on the remote on the home screen.
+
 ## Device admin only
 
 Open **Settings → Security → Device admin apps** on the TV and enable Hotel Launcher. This is
@@ -83,6 +100,19 @@ back until the hotel ends them.
 
 The welcome screen needs no setup on the TV. Switch it on and fill it in under **Hotels > Welcome
 screen**; TVs pick up changes within a minute. It opens when a TV is switched on (or, if you choose,
-only for each new guest) and is always reachable from **Hotel guide** on the home screen. Power-on
+only for each new guest, or never) and is followed by the guest menu: TV, streaming apps, about
+the hotel, weather, reception, restaurant hours and menu, and the wake-up alarm, each editable on the
+same page. Power-on
 videos and music stream from the server, so keep them short. The weather needs the server to reach
 `api.open-meteo.com` (no account or key).
+
+## Wake-up alarm and streaming apps
+
+Guests set the alarm from the **Wake-up alarm** card; reception can set or clear any room's alarm
+under **Hotels > Welcome screen > Wake-up alarms**. The TV wakes its screen and plays the hotel's alarm
+music (or a chime), starting softly, with Snooze and Stop. A TV that is unplugged at the alarm time
+cannot ring, so remind guests that the TV must stay on standby.
+
+The **Streaming** card lists the apps installed on the TV, such as Netflix, YouTube, Klani Im,
+DigitAlb or an IPTV player. The hotel's chosen apps come first, in its order; their package names are
+listed on each TV's **Apps** tab in the TV fleet.

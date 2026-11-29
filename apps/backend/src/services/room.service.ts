@@ -12,6 +12,7 @@ import { eventBus } from '../realtime/event-bus.js';
 import { auditService } from './audit.service.js';
 import { assertHotelAccess, type HotelScope } from './hotel-scope.js';
 import type { Actor } from './user.service.js';
+import { wakeUpService } from './wake-up.service.js';
 
 export class RoomService {
   constructor(
@@ -101,6 +102,8 @@ export class RoomService {
         trx,
       );
     });
+    // The next guest must not be woken at the last one's time.
+    await wakeUpService.clearOnCheckOut(roomId);
     this.notifyRoomTvs(hotelId);
     return this.get(actor.hotelScope, hotelId, roomId);
   }

@@ -71,4 +71,11 @@
     <string name="action_hotel_guide">Hotel guide</string>
     <string name="welcome_wifi_qr">QR code to join the guest Wi-Fi</string>
     <string name="welcome_call_failed">Reception could not be reached from the TV. Please call instead.</string>
+    <!-- Home screen: hidden staff panel (arrows Up Up Down Down Left Right Left Right). -->
+    <string name="staff_panel_title">TV settings for hotel staff</string>
+    <string name="streaming_none">No streaming apps are installed on this TV yet.</string>
+    <!-- Wake-up alarm. Guest-facing words come from the server in the guest's language. -->
+    <string name="alarm_separator" translatable="false">:</string>
+    <string name="alarm_hint">▲ ▼</string>
+    <string name="alarm_failed">The alarm could not be saved. Please try again, or call reception.</string>
 </resources>

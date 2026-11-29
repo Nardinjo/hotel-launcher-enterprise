@@ -20,6 +20,7 @@ import com.hle.launcher.fleet.DeviceIdentity
 import com.hle.launcher.fleet.FleetConnection
 import com.hle.launcher.fleet.MetricsCollector
 import com.hle.launcher.guest.GuestConfigRepository
+import com.hle.launcher.home.HomeKeeper
 import com.hle.launcher.branding.WallpaperLoader
 import com.hle.launcher.guest.LogoLoader
 import com.hle.launcher.iptv.IptvRepository
@@ -32,6 +33,8 @@ import com.hle.launcher.security.KeystoreSecretProtector
 import com.hle.launcher.settings.ServerConfigRepository
 import com.hle.launcher.signage.SignageController
 import com.hle.launcher.signage.SignageLibrary
+import com.hle.launcher.alarm.WakeUpAlarms
+import com.hle.launcher.welcome.WeatherSource
 import com.hle.launcher.welcome.WelcomeTrigger
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +56,8 @@ class HotelLauncherApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         registerActivityLifecycleCallbacks(container.activityTracker)
+        HomeKeeper.claimHome(this)
+        HomeKeeper.watchPowerOn(this, container.activityTracker)
         ServerHealthWorker.schedule(this)
     }
 }
@@ -130,6 +135,12 @@ class AppContainer(app: Application) {
     val welcomeTrigger = WelcomeTrigger(app)
     val welcomeImages = MediaCache(apiClientFactory.http, app.cacheDir, "welcome")
 
+    /** The hotel's weather for the welcome screen, the menu and the alarm. */
+    val weather = WeatherSource(appScope, credentials, apiClientFactory, guestConfig.config)
+
+    /** Arms the room's wake-up alarm on this TV and rings it. */
+    val wakeUp = WakeUpAlarms(app, appScope, credentials, apiClientFactory, guestConfig.config)
+
     /** What guests watch and open, uploaded for the hotel's analytics. */
     val usage = UsageRecorder(appScope, database.usageDao(), credentials, apiClientFactory)
 
@@ -139,6 +150,8 @@ class AppContainer(app: Application) {
         usage.start()
         signageLibrary.start()
         signage.start()
+        weather.start()
+        wakeUp.start()
         // Keep the live TV channels and guide in step with the hotel's configuration.
         appScope.launch { guestConfig.config.map { it?.iptv }.distinctUntilChanged().collect { iptv.sync(it) } }
         // Install the hotel's apps and report what this TV has.

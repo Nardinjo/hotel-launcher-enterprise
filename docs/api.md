@@ -555,28 +555,50 @@ Reading needs `hotels.read`, changing `hotels.update`; hotels outside the user's
 
 `WelcomeScreenSettings`, each part with its own switch:
 
-- `enabled`; `showOn`: `every_power_on` or `new_guest` (once per stay, at the first power-on after check-in).
+- `enabled`; `showOn`: `every_power_on`, `new_guest` (once per stay, at the first power-on after check-in) or `never` (TVs open on the guest menu).
 - `photoAssetId`: library image behind the screen (null for the theme wallpaper); `showGuestName`, `showRoomNumber`.
 - `wifi`: `{ enabled, showQr, security: WPA | WEP | nopass }`, for the hotel's guest Wi-Fi. The QR code joins phones to the network.
 - `clock`: `{ enabled }`; `weather`: `{ enabled, latitude, longitude, locationName, unit }`.
-- `checkOut`: `{ enabled }` (the hotel's check-out time); `breakfast`: `{ enabled, startTime, endTime, note }`.
+- `checkOut`: `{ enabled }` (the hotel's check-out time); `breakfast`, `lunch`, `dinner`: `{ enabled, startTime, endTime, note }`.
 - `reception`: `{ enabled, phone (empty for the hotel's phone), extension, callButton }`.
-- `tiles`: up to 8 of `{ id, kind (hotel_info, dining, spa, nearby, custom), enabled, title, body, imageAssetId, items: [{ name, description, price }] }`. Empty titles of built-in kinds use the kind's name in each language.
+- `tiles`: up to 10 of `{ id, kind (about, hotel_info, dining, spa, nearby, custom), enabled, title, body, imageAssetId, items: [{ name, description, price }] }`. Empty titles of built-in kinds use the kind's name in each language.
 - `promotions`: up to 20 of `{ id, enabled, title, body, imageAssetId, startDate, endDate, daysOfWeek, startTime, endTime }`, shown on their days until their end time.
 - `intro`: `{ mode: none | video | music, videoAssetId, musicAssetId, volumePercent, maxSeconds (5–600) }`: a video before the screen, or music under it.
 - `languageSwitcher`: `{ enabled }`, among the hotel's guest languages.
+- `alarm`: `{ enabled, soundAssetId (library music, null for the TV's chime), volumePercent, snoozeMinutes (1–30), ringMinutes (1–30) }`: lets guests set a wake-up alarm on the TV.
+- `streaming`: `{ enabled, apps: up to 40 of { packageName, label }, showOtherApps, hiddenPackages }`: the guest menu's Streaming card lists the listed apps installed on the TV first, in order, then (with `showOtherApps`) every other installed app except `hiddenPackages`.
 
 Text fields (`title`, `body`, `note`, `name`, `description`) are objects by language code, e.g.
 `{ "en": "Spa", "de": "Wellness" }`; a missing language falls back to the hotel's default language.
 
 `DeviceWelcome` in `DeviceConfig.welcome` is what the TV renders: `photoUrl`, `wifi` (`ssid`,
 `password`, `security`, `showQr`, `qrPayload`), `showClock`, `weather` (`unit`, `locationName`; fetch
-`GET /device/weather`), `checkOutTime`, `breakfast`, `reception`, enabled `tiles` with `imageUrl` and
+`GET /device/weather`), `checkOutTime`, `breakfast`, `lunch`, `dinner` (null when off), `reception`, enabled `tiles` with `imageUrl` and
 titles in every offered language, `promotions` that have not ended (the TV shows today's), `intro`
 (`mode`, `url`, `volumePercent`, `maxSeconds`), `languages`, `languageSwitcher`, and `labels`: the
-screen's own words in each offered language.
+screen's own words in each offered language, `alarm` (`soundUrl`, `volumePercent`, `snoozeMinutes`,
+`ringMinutes`, or null when guests cannot set alarms) and `streaming` (`apps`, `showOtherApps`,
+`hiddenPackages`, or null when off).
 
 Recorded action: `welcome.update`.
+
+### Wake-up alarms
+
+One alarm per room, set by the guest on the TV or by staff. Every TV in the room rings at the
+hotel-local `time`; one-time alarms are removed after ringing, daily ones move to the next day, and
+all are removed at check-out. `DeviceConfig.wakeUpAlarm` is the room's alarm (`id`, `time`, `date`,
+`repeatDaily`, `updatedAt`), or null when there is none or the hotel's alarm is off.
+
+| Method | Path | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/hotels/:hotelId/wake-up-alarms` | `rooms.read` | `WakeUpAlarm[]` by time: `roomId`, `roomNumber`, `guestName`, `time`, `date` (next ring), `repeatDaily`, `setBy` (`guest` or `staff`), `setByEmail`, `lastRangAt` |
+| PUT | `/hotels/:hotelId/rooms/:roomId/wake-up-alarm` | `rooms.update` | Body: `time` (HH:MM), `repeatDaily`. Replaces the room's alarm; the next `time` from now in the hotel's time zone. Tells the room's TVs |
+| DELETE | `/hotels/:hotelId/rooms/:roomId/wake-up-alarm` | `rooms.update` | 204 |
+| PUT | `/device/alarm` | Device | The guest set the alarm on the TV. Same body; 409 when the TV has no room or the hotel's alarm is off |
+| DELETE | `/device/alarm` | Device | The guest turned it off. 204 |
+| POST | `/device/alarm/rang` | Device | Body: `alarmId`. The TV rang it: a one-time alarm is removed, a daily one moves on. 204 |
+
+Recorded actions: `room.wake_up_set`, `room.wake_up_clear`.
 
 ## Realtime (Socket.IO)
 

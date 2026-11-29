@@ -5,6 +5,7 @@ import {
   wifiQrPayload,
   type DeviceWelcome,
   type MediaKind,
+  type MealHours,
   type ReceptionCallResult,
   type Translations,
   type WelcomeAssetRef,
@@ -49,6 +50,10 @@ export function readWelcomeSettings(raw: unknown): WelcomeScreenSettings {
     weather: obj(d.weather, s.weather),
     checkOut: obj(d.checkOut, s.checkOut),
     breakfast: obj(d.breakfast, s.breakfast),
+    lunch: obj(d.lunch, s.lunch),
+    dinner: obj(d.dinner, s.dinner),
+    alarm: obj(d.alarm, s.alarm),
+    streaming: obj(d.streaming, s.streaming),
     reception: obj(d.reception, s.reception),
     intro: obj(d.intro, s.intro),
     languageSwitcher: obj(d.languageSwitcher, s.languageSwitcher),
@@ -65,6 +70,7 @@ export function referencedAssets(s: WelcomeScreenSettings): { id: string; kind: 
   s.promotions.forEach((p, i) => p.imageAssetId && out.push({ id: p.imageAssetId, kind: 'image', path: `promotions.${i}.imageAssetId` }));
   if (s.intro.videoAssetId) out.push({ id: s.intro.videoAssetId, kind: 'video', path: 'intro.videoAssetId' });
   if (s.intro.musicAssetId) out.push({ id: s.intro.musicAssetId, kind: 'audio', path: 'intro.musicAssetId' });
+  if (s.alarm.soundAssetId) out.push({ id: s.alarm.soundAssetId, kind: 'audio', path: 'alarm.soundAssetId' });
   return out;
 }
 
@@ -154,6 +160,7 @@ export class WelcomeService {
     const password = secretBox.open(hotel.wifi_password);
     const phone = s.reception.phone.trim() || hotel.phone.trim();
     const today = localDate(hotel.timezone);
+    const meal = (m: MealHours) => (m.enabled ? { startTime: m.startTime, endTime: m.endTime, note: offeredOnly(m.note, languages) } : null);
     const introUrl = s.intro.mode === 'video' ? url(s.intro.videoAssetId) : s.intro.mode === 'music' ? url(s.intro.musicAssetId) : null;
     return {
       showOn: s.showOn,
@@ -164,7 +171,9 @@ export class WelcomeService {
       showClock: s.clock.enabled,
       weather: s.weather.enabled && s.weather.latitude !== null && s.weather.longitude !== null ? { unit: s.weather.unit, locationName: s.weather.locationName } : null,
       checkOutTime: s.checkOut.enabled ? hotel.check_out_time : null,
-      breakfast: s.breakfast.enabled ? { startTime: s.breakfast.startTime, endTime: s.breakfast.endTime, note: offeredOnly(s.breakfast.note, languages) } : null,
+      breakfast: meal(s.breakfast),
+      lunch: meal(s.lunch),
+      dinner: meal(s.dinner),
       reception: s.reception.enabled && (phone || s.reception.callButton) ? { phone, extension: s.reception.extension.trim(), callButton: s.reception.callButton } : null,
       tiles: s.tiles
         .filter((t) => t.enabled)
@@ -194,6 +203,10 @@ export class WelcomeService {
       languages,
       languageSwitcher: s.languageSwitcher.enabled && languages.length > 1,
       labels: Object.fromEntries(languages.map((l) => [l, welcomeLabels(l)])),
+      alarm: s.alarm.enabled
+        ? { soundUrl: url(s.alarm.soundAssetId), volumePercent: s.alarm.volumePercent, snoozeMinutes: s.alarm.snoozeMinutes, ringMinutes: s.alarm.ringMinutes }
+        : null,
+      streaming: s.streaming.enabled ? { apps: s.streaming.apps, showOtherApps: s.streaming.showOtherApps, hiddenPackages: s.streaming.hiddenPackages } : null,
     };
   }
 

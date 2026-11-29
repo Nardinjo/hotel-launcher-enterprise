@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import {
   GUEST_LANGUAGES,
   localClock,
+  MEALS,
   promotionsForDay,
   tileTitle,
   translate,
@@ -74,7 +75,7 @@ export function WelcomePreview({ settings: s, assets, hotel, theme, themeMediaPa
   const tiles = s.tiles.filter((x) => x.enabled).map((x) => ({ ...x, label: tileTitle(x, language, fallback) })).filter((x) => x.label);
   const promotions = promotionsForDay(s.promotions, localClock(timeZone, now)).filter((p) => translate(p.title, language, fallback));
   const open = tiles.find((x) => x.id === openTileId) ?? null;
-  const breakfastNote = translate(s.breakfast.note, language, fallback);
+  const meals = MEALS.filter((m) => s[m].enabled).map((m) => ({ key: m, startTime: s[m].startTime, endTime: s[m].endTime, note: translate(s[m].note, language, fallback) }));
   const imageOf = (id: string | null) => (id && assets[id] ? assets[id] : undefined);
   const intro = s.intro.mode === 'video' ? imageOf(s.intro.videoAssetId) : s.intro.mode === 'music' ? imageOf(s.intro.musicAssetId) : undefined;
 
@@ -127,14 +128,14 @@ export function WelcomePreview({ settings: s, assets, hotel, theme, themeMediaPa
             {s.showRoomNumber && guest && <Box sx={{ fontSize: dp(18), fontWeight: 700, color: accent }}>{t.room} {guest.roomNumber}</Box>}
             {s.showGuestName && guest && <Box sx={{ fontSize: dp(24), mt: dp(2) }}>{t.welcome}, {guest.name}</Box>}
             <Box sx={{ fontSize: dp(30), fontWeight: font.weight === 300 ? 300 : 700, mt: dp(4), whiteSpace: 'pre-line', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', flexShrink: 0 }}>{welcome}</Box>
-            {(s.checkOut.enabled || s.breakfast.enabled) && (
+            {(s.checkOut.enabled || meals.length > 0) && (
               <Box sx={{ display: 'flex', gap: dp(10), mt: dp(12), flexWrap: 'wrap', fontSize: dp(14) }}>
                 {s.checkOut.enabled && <Box sx={{ bgcolor: card, borderRadius: dp(8), px: dp(12), py: dp(6) }}>{t.checkOut} · <b>{hotel.checkOutTime}</b></Box>}
-                {s.breakfast.enabled && (
-                  <Box sx={{ bgcolor: card, borderRadius: dp(8), px: dp(12), py: dp(6) }}>
-                    {t.breakfast} · <b>{s.breakfast.startTime}–{s.breakfast.endTime}</b>{breakfastNote ? ` · ${breakfastNote}` : ''}
+                {meals.map((m) => (
+                  <Box key={m.key} sx={{ bgcolor: card, borderRadius: dp(8), px: dp(12), py: dp(6) }}>
+                    {t[m.key]} · <b>{m.startTime}–{m.endTime}</b>{m.note ? ` · ${m.note}` : ''}
                   </Box>
-                )}
+                ))}
               </Box>
             )}
             {promotions.length > 0 && (

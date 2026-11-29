@@ -129,6 +129,7 @@ describe('shared rules', () => {
     expect(translate({ it: 'Terme' }, 'fr', 'en')).toBe('Terme');
     expect(translate({}, 'fr', 'en')).toBe('');
     expect(tileTitle({ kind: 'spa', title: {} }, 'de', 'en')).toBe('Spa');
+    expect(tileTitle({ kind: 'about', title: {} }, 'sq', 'en')).toBe('Rreth hotelit');
     expect(tileTitle({ kind: 'dining', title: {} }, 'fr-CA', 'en')).toBe('Restaurant et room service');
     expect(tileTitle({ kind: 'nearby', title: { en: 'Explore Tirana' } }, 'en', 'en')).toBe('Explore Tirana');
     expect(tileTitle({ kind: 'custom', title: {} }, 'en', 'en')).toBe('');
@@ -161,7 +162,9 @@ describe('shared rules', () => {
     const s = readWelcomeSettings(JSON.stringify({ enabled: true, wifi: { enabled: false } }));
     expect(s.enabled).toBe(true);
     expect(s.wifi).toEqual({ enabled: false, showQr: true, security: 'WPA' });
-    expect(s.tiles.map((t) => t.kind)).toEqual(['hotel_info', 'dining', 'spa', 'nearby']);
+    expect(s.tiles.map((t) => t.kind)).toEqual(['about', 'hotel_info', 'dining', 'spa', 'nearby']);
+    expect(s.lunch).toEqual(DEFAULT_WELCOME_SETTINGS.lunch);
+    expect(s.alarm).toEqual(DEFAULT_WELCOME_SETTINGS.alarm);
     expect(readWelcomeSettings(null)).toEqual(DEFAULT_WELCOME_SETTINGS);
   });
 });
@@ -212,6 +215,13 @@ describe('welcome screen settings', () => {
     for (const body of bad) expect((await api().put(welcomeUrl()).set(auth(token)).send(body as object)).status, JSON.stringify(body).slice(0, 200)).toBe(422);
   });
 
+  it('checks streaming apps are Android package names', async () => {
+    const bad = await api().put(welcomeUrl()).set(auth(token)).send(settings({ streaming: { enabled: true, apps: [{ packageName: 'Netflix', label: '' }], showOtherApps: false, hiddenPackages: [] } }));
+    expect(bad.status).toBe(422);
+    const twice = await api().put(welcomeUrl()).set(auth(token)).send(settings({ streaming: { enabled: true, apps: [{ packageName: 'com.netflix.ninja', label: '' }, { packageName: 'com.netflix.ninja', label: 'N' }], showOtherApps: false, hiddenPackages: [] } }));
+    expect(twice.status).toBe(422);
+  });
+
   it('refuses media files that are missing or of the wrong kind', async () => {
     const wrongKind = await api().put(welcomeUrl()).set(auth(token)).send(settings({ photoAssetId: music.id }));
     expect(wrongKind.status).toBe(422);
@@ -228,6 +238,8 @@ describe('welcome screen settings', () => {
       photoAssetId: photo.id,
       weather: { enabled: true, latitude: 41.3275, longitude: 19.8187, locationName: 'Tirana', unit: 'celsius' },
       breakfast: { enabled: true, startTime: '07:00', endTime: '10:30', note: { en: 'Restaurant, ground floor', de: 'Restaurant, Erdgeschoss', fr: 'not offered' } },
+      dinner: { enabled: true, startTime: '19:00', endTime: '22:00', note: { en: 'Terrace' } },
+      alarm: { enabled: true, soundAssetId: music.id, volumePercent: 40, snoozeMinutes: 5, ringMinutes: 15 },
       reception: { enabled: true, phone: '', extension: '9', callButton: true },
       tiles: [
         { id: 'hotel_info', kind: 'hotel_info', enabled: true, title: {}, body: { en: 'Pool open 8–20' }, imageAssetId: null, items: [] },
@@ -258,6 +270,10 @@ describe('welcome screen settings', () => {
     expect(w.checkOutTime).toBe('11:00');
     expect(w.breakfast).toEqual({ startTime: '07:00', endTime: '10:30', note: { en: 'Restaurant, ground floor', de: 'Restaurant, Erdgeschoss' } });
     expect(w.reception).toEqual({ phone: '+355 4 222 3333', extension: '9', callButton: true });
+    expect(w.lunch).toBeNull();
+    expect(w.dinner).toEqual({ startTime: '19:00', endTime: '22:00', note: { en: 'Terrace' } });
+    expect(w.alarm).toEqual({ soundUrl: music.url, volumePercent: 40, snoozeMinutes: 5, ringMinutes: 15 });
+    expect(w.streaming).toEqual({ apps: DEFAULT_WELCOME_SETTINGS.streaming.apps, showOtherApps: true, hiddenPackages: [] });
     expect(w.tiles.map((t) => t.id)).toEqual(['hotel_info', 'dining', 'golf']);
     expect(w.tiles[0]!.title).toEqual({ en: 'Hotel info', de: 'Hotelinfo' });
     expect(w.tiles[1]).toMatchObject({ title: { en: 'Room service', de: 'Room service' }, imageUrl: photo.url, items: [{ name: { en: 'Club sandwich', de: 'Club-Sandwich' }, description: {}, price: '€12' }] });

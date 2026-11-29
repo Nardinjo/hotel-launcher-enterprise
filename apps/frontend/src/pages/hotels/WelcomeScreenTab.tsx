@@ -20,11 +20,14 @@ import {
   Typography,
 } from '@mui/material';
 import {
+  ALARM_LIMITS,
   DEFAULT_THEME_SETTINGS,
+  MEALS,
   WELCOME_LIMITS,
   type GeocodeResult,
   type Hotel,
   type IntroMode,
+  type Meal,
   type MediaAsset,
   type Translations,
   type WelcomeAssetRef,
@@ -42,8 +45,10 @@ import { useGeocode, useWeather, useWelcomeMutation, useWelcomeScreen } from '..
 import { languageName } from '../../utils/languages';
 import { MediaField, toRef } from './welcome/MediaField';
 import { PromotionsEditor } from './welcome/PromotionsEditor';
+import { StreamingEditor } from './welcome/StreamingEditor';
 import { TilesEditor } from './welcome/TilesEditor';
 import { TranslationField } from './welcome/TranslationField';
+import { WakeUpAlarmsCard } from './welcome/WakeUpAlarmsCard';
 
 /** The hotel's own guest settings the welcome screen shows, edited here too. */
 interface HotelPart {
@@ -52,6 +57,8 @@ interface HotelPart {
   wifiPassword: string;
   checkOutTime: string;
 }
+const MEAL_NAMES: Record<Meal, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' };
+
 const hotelPart = (h: Hotel): HotelPart => ({ welcomeMessages: h.welcomeMessages, wifiSsid: h.wifiSsid, wifiPassword: h.wifiPassword, checkOutTime: h.checkOutTime });
 
 function Section({ title, subheader, on, onToggle, disabled, children }: { title: string; subheader?: string; on?: boolean; onToggle?: (on: boolean) => void; disabled?: boolean; children?: ReactNode }) {
@@ -173,6 +180,7 @@ export function WelcomeScreenTab({ hotel, canEdit }: { hotel: Hotel; canEdit: bo
               <TextField select label="When" value={s.showOn} disabled={disabled} onChange={(e) => set({ showOn: e.target.value as WelcomeScreenSettings['showOn'] })}>
                 <MenuItem value="every_power_on">Every time the TV is switched on</MenuItem>
                 <MenuItem value="new_guest">Once per stay, the first time after check-in</MenuItem>
+                <MenuItem value="never">Never: TVs open straight on the guest menu</MenuItem>
               </TextField>
               <Box>
                 <Typography variant="subtitle2" sx={{ mb: 1 }}>Editing language</Typography>
@@ -237,23 +245,31 @@ export function WelcomeScreenTab({ hotel, canEdit }: { hotel: Hotel; canEdit: bo
           </Stack>
         </Section>
 
-        <Section title="Check-out and breakfast">
+        <Section title="Check-out and restaurant hours" subheader="Shown on the welcome screen and in the guest menu under Restaurant hours.">
           <Stack spacing={2}>
             <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
               <FormControlLabel control={<Switch checked={s.checkOut.enabled} disabled={disabled} onChange={(e) => set({ checkOut: { enabled: e.target.checked } })} />} label="Check-out time" sx={{ flex: 1 }} />
               <TextField label="Check-out by" type="time" size="small" value={own.checkOutTime} disabled={disabled} onChange={(e) => setOwnField('checkOutTime', e.target.value)} />
             </Stack>
-            <FormControlLabel control={<Switch checked={s.breakfast.enabled} disabled={disabled} onChange={(e) => set({ breakfast: { ...s.breakfast, enabled: e.target.checked } })} />} label="Breakfast hours" />
-            {s.breakfast.enabled && (
-              <>
-                <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: '1fr 1fr' }}>
-                  <TextField label="Breakfast from" type="time" value={s.breakfast.startTime} disabled={disabled} onChange={(e) => set({ breakfast: { ...s.breakfast, startTime: e.target.value } })} />
-                  <TextField label="Breakfast until" type="time" value={s.breakfast.endTime} disabled={disabled} onChange={(e) => set({ breakfast: { ...s.breakfast, endTime: e.target.value } })} />
-                </Box>
-                <TranslationField label="Where" placeholder="e.g. Restaurant, ground floor" value={s.breakfast.note} language={language} fallback={fallback} maxLength={WELCOME_LIMITS.itemDescription} disabled={disabled}
-                  onChange={(note) => set({ breakfast: { ...s.breakfast, note } })} />
-              </>
-            )}
+            {MEALS.map((m) => {
+              const meal = s[m];
+              const setMeal = (patch: Partial<typeof meal>) => set({ [m]: { ...meal, ...patch } } as Partial<WelcomeScreenSettings>);
+              return (
+                <Stack key={m} spacing={2}>
+                  <FormControlLabel control={<Switch checked={meal.enabled} disabled={disabled} onChange={(e) => setMeal({ enabled: e.target.checked })} />} label={`${MEAL_NAMES[m]} hours`} />
+                  {meal.enabled && (
+                    <>
+                      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: '1fr 1fr' }}>
+                        <TextField label={`${MEAL_NAMES[m]} from`} type="time" value={meal.startTime} disabled={disabled} onChange={(e) => setMeal({ startTime: e.target.value })} />
+                        <TextField label={`${MEAL_NAMES[m]} until`} type="time" value={meal.endTime} disabled={disabled} onChange={(e) => setMeal({ endTime: e.target.value })} />
+                      </Box>
+                      <TranslationField label="Where" placeholder="e.g. Restaurant, ground floor" value={meal.note} language={language} fallback={fallback} maxLength={WELCOME_LIMITS.itemDescription} disabled={disabled}
+                        onChange={(note) => setMeal({ note })} />
+                    </>
+                  )}
+                </Stack>
+              );
+            })}
           </Stack>
         </Section>
 
@@ -275,6 +291,29 @@ export function WelcomeScreenTab({ hotel, canEdit }: { hotel: Hotel; canEdit: bo
 
         <Section title="Quick tiles" subheader="Hotel info, restaurant and room service menu, spa, things to do nearby, or your own. Guests open them with the remote.">
           <TilesEditor tiles={s.tiles} language={language} fallback={fallback} assets={assets} disabled={disabled} onChange={(tiles) => set({ tiles })} onAsset={addAsset} onPreview={setOpenTile} />
+        </Section>
+
+        <Section title="Streaming apps" subheader="Netflix, YouTube, Klani Im… The Streaming card lists the apps installed on each TV, yours first." on={s.streaming.enabled} disabled={disabled} onToggle={(on) => set({ streaming: { ...s.streaming, enabled: on } })}>
+          <StreamingEditor value={s.streaming} disabled={disabled} onChange={(streaming) => set({ streaming })} />
+        </Section>
+
+        <Section title="Wake-up alarm" subheader="Guests set an alarm on the TV; it switches the TV on and plays music, getting louder." on={s.alarm.enabled} disabled={disabled} onToggle={(on) => set({ alarm: { ...s.alarm, enabled: on } })}>
+          <Stack spacing={2}>
+            <MediaField label="Alarm music" kind="audio" value={s.alarm.soundAssetId} assets={assets} disabled={disabled} helperText="Without one, TVs play a gentle chime."
+              onChange={(id, a) => { if (a) addAsset(a); set({ alarm: { ...s.alarm, soundAssetId: id } }); }} />
+            <Box>
+              <Typography variant="body2" id="alarm-volume">Loudest volume {s.alarm.volumePercent}%</Typography>
+              <Slider value={s.alarm.volumePercent} min={10} max={100} step={5} disabled={disabled} onChange={(_e, v) => set({ alarm: { ...s.alarm, volumePercent: v as number } })} aria-labelledby="alarm-volume" />
+            </Box>
+            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
+              <TextField label="Snooze (minutes)" type="number" value={s.alarm.snoozeMinutes} disabled={disabled} onChange={(e) => set({ alarm: { ...s.alarm, snoozeMinutes: Number(e.target.value) } })}
+                slotProps={{ htmlInput: { min: ALARM_LIMITS.snoozeMinutes.min, max: ALARM_LIMITS.snoozeMinutes.max } }}
+                error={s.alarm.snoozeMinutes < ALARM_LIMITS.snoozeMinutes.min || s.alarm.snoozeMinutes > ALARM_LIMITS.snoozeMinutes.max} />
+              <TextField label="Stops by itself after (minutes)" type="number" value={s.alarm.ringMinutes} disabled={disabled} onChange={(e) => set({ alarm: { ...s.alarm, ringMinutes: Number(e.target.value) } })}
+                slotProps={{ htmlInput: { min: ALARM_LIMITS.ringMinutes.min, max: ALARM_LIMITS.ringMinutes.max } }}
+                error={s.alarm.ringMinutes < ALARM_LIMITS.ringMinutes.min || s.alarm.ringMinutes > ALARM_LIMITS.ringMinutes.max} />
+            </Box>
+          </Stack>
         </Section>
 
         <Section title="Today's promotions" subheader="A dinner offer, a happy hour: shown on their days until their end time.">
@@ -316,6 +355,8 @@ export function WelcomeScreenTab({ hotel, canEdit }: { hotel: Hotel; canEdit: bo
           disabled={disabled}
           onToggle={(on) => set({ languageSwitcher: { enabled: on } })}
         />
+
+        {can('rooms.read') && <WakeUpAlarmsCard hotelId={hotel.id} timeZone={hotel.timezone} canEdit={canEdit && can('rooms.update')} alarmsOn={initial.s.alarm.enabled} />}
 
         {canEdit && (
           <Card sx={{ position: 'sticky', bottom: 8, zIndex: 2 }}>

@@ -3,9 +3,11 @@ package com.hle.launcher.network
 import kotlinx.serialization.Serializable
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -54,10 +56,25 @@ interface PlatformApi {
     @POST("api/v1/device/reception-call")
     suspend fun receptionCall(@Header("Authorization") authorization: String): ReceptionCallResult
 
+    @PUT("api/v1/device/alarm")
+    suspend fun setAlarm(@Header("Authorization") authorization: String, @Body body: AlarmRequest): DeviceConfig.WakeUpAlarm
+
+    @DELETE("api/v1/device/alarm")
+    suspend fun clearAlarm(@Header("Authorization") authorization: String): Response<Unit>
+
+    @POST("api/v1/device/alarm/rang")
+    suspend fun alarmRang(@Header("Authorization") authorization: String, @Body body: AlarmRang): Response<Unit>
+
     /** Viewing sessions and app launches recorded on this TV; repeats are recognised by id. */
     @POST("api/v1/device/usage")
     suspend fun uploadUsage(@Header("Authorization") authorization: String, @Body body: UsageUpload): Response<Unit>
 }
+
+@Serializable
+data class AlarmRequest(val time: String, val repeatDaily: Boolean)
+
+@Serializable
+data class AlarmRang(val alarmId: String)
 
 @Serializable
 data class WeatherReport(
@@ -172,12 +189,25 @@ data class DeviceConfig(
     val messages: List<Message> = emptyList(),
     /** The hotel's welcome screen; null while it is off (or on servers before the welcome screen). */
     val welcome: Welcome? = null,
+    /** The room's wake-up alarm; null when none is set or the hotel does not offer alarms. */
+    val wakeUpAlarm: WakeUpAlarm? = null,
     val generatedAt: String,
 ) {
+    /** A room's wake-up alarm: rings at [time] (hotel-local HH:mm) on [date] (YYYY-MM-DD). */
+    @Serializable
+    data class WakeUpAlarm(
+        val id: String,
+        val time: String,
+        val date: String,
+        val repeatDaily: Boolean = false,
+        /** Changes whenever the alarm is set again. */
+        val updatedAt: String = "",
+    )
+
     /** The power-on welcome screen, resolved by the server. Texts are maps of language code to text. */
     @Serializable
     data class Welcome(
-        /** every_power_on or new_guest. */
+        /** every_power_on, new_guest or never (guest menu only). */
         val showOn: String = "every_power_on",
         val photoUrl: String? = null,
         val showGuestName: Boolean = true,
@@ -186,7 +216,9 @@ data class DeviceConfig(
         val showClock: Boolean = true,
         val weather: Weather? = null,
         val checkOutTime: String? = null,
-        val breakfast: Breakfast? = null,
+        val breakfast: Meal? = null,
+        val lunch: Meal? = null,
+        val dinner: Meal? = null,
         val reception: Reception? = null,
         val tiles: List<Tile> = emptyList(),
         /** Not yet ended; the TV shows today's (WelcomePlan.promotionsForDay). */
@@ -197,7 +229,32 @@ data class DeviceConfig(
         val languageSwitcher: Boolean = false,
         /** The screen's own words per language: welcome, room, wifi, checkOut, callReception, weather_clear… */
         val labels: Map<String, Map<String, String>> = emptyMap(),
+        /** Null when guests cannot set a wake-up alarm on the TV. */
+        val alarm: Alarm? = null,
+        /** Null when the hotel switched the Streaming card off. */
+        val streaming: Streaming? = null,
     ) {
+        @Serializable
+        data class Streaming(
+            /** Shown first, in this order, when installed. */
+            val apps: List<StreamingApp> = emptyList(),
+            val showOtherApps: Boolean = true,
+            val hiddenPackages: List<String> = emptyList(),
+        )
+
+        /** An empty label uses the app's own name on the TV. */
+        @Serializable
+        data class StreamingApp(val packageName: String, val label: String = "")
+
+        @Serializable
+        data class Alarm(
+            /** Hotel's alarm music; null uses the TV's own alarm sound. */
+            val soundUrl: String? = null,
+            val volumePercent: Int = 60,
+            val snoozeMinutes: Int = 9,
+            val ringMinutes: Int = 10,
+        )
+
         @Serializable
         data class Wifi(val ssid: String, val password: String = "", val security: String = "WPA", val showQr: Boolean = true, val qrPayload: String)
 
@@ -205,7 +262,7 @@ data class DeviceConfig(
         data class Weather(val unit: String = "celsius", val locationName: String = "")
 
         @Serializable
-        data class Breakfast(val startTime: String, val endTime: String, val note: Map<String, String> = emptyMap())
+        data class Meal(val startTime: String, val endTime: String, val note: Map<String, String> = emptyMap())
 
         @Serializable
         data class Reception(val phone: String = "", val extension: String = "", val callButton: Boolean = false)
@@ -213,7 +270,7 @@ data class DeviceConfig(
         @Serializable
         data class Tile(
             val id: String,
-            /** hotel_info, dining, spa, nearby or custom. */
+            /** about, hotel_info, dining, spa, nearby or custom. */
             val kind: String,
             val title: Map<String, String> = emptyMap(),
             val body: Map<String, String> = emptyMap(),

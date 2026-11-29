@@ -28,7 +28,7 @@ describe('content that reaches the TVs', () => {
     expect(config.welcome?.wifi?.ssid).toBe('Harbour-Guest');
     expect(config.welcome?.reception).toMatchObject({ extension: '9', callButton: true });
     expect(config.welcome?.promotions.map((p) => p.title.en)).toEqual(['Happy hour']);
-    expect(config.welcome?.tiles.map((t) => t.kind)).toEqual(['hotel_info', 'dining', 'nearby']);
+    expect(config.welcome?.tiles.map((t) => t.kind)).toEqual(['about', 'hotel_info', 'dining', 'nearby']);
   });
 
   it('builds a theme, publishes it, gives it to a hotel, and the hotel’s TV gets its colours', async () => {

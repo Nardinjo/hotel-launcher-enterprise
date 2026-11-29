@@ -1,19 +1,24 @@
 package com.hle.launcher.welcome
 
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
+import android.util.TypedValue
 import android.view.KeyEvent
-import android.view.LayoutInflater
 import android.view.View
-import android.widget.ImageView
+import android.view.animation.LinearInterpolator
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -27,13 +32,13 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.hle.launcher.R
 import com.hle.launcher.container
 import com.hle.launcher.databinding.ActivityWelcomeBinding
-import com.hle.launcher.databinding.ItemWelcomeMenuBinding
-import com.hle.launcher.databinding.ItemWelcomePromotionBinding
-import com.hle.launcher.databinding.ItemWelcomeTileBinding
 import com.hle.launcher.guest.GuestGreeting
+import com.hle.launcher.home.HomeMenu
 import com.hle.launcher.network.DeviceConfig
 import com.hle.launcher.network.WeatherReport
-import com.hle.launcher.signage.MediaPlan
+import com.hle.launcher.ui.MenuIcon
+import com.hle.launcher.ui.goFullScreen
+import com.hle.launcher.ui.revealInOrder
 import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -47,10 +52,10 @@ import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
 /**
- * The hotel's welcome screen: shown when the TV is switched on, and from "Hotel guide" on the home
- * screen. Photo, greeting, Wi-Fi with a QR code, clock and weather, check-out and breakfast,
- * reception, quick tiles, today's offers and a language switcher; all set in the dashboard. On power-on
- * it can play the hotel's short video (any key skips it) or music (stops when the guest continues).
+ * The hotel's welcome screen, shown when the TV is switched on: the hotel photo filling the screen,
+ * the guest's name, the Wi-Fi with a QR code to join, the clock and weather, check-out and meal
+ * times, and Continue to the guest menu. All of it is set in the dashboard. On power-on it can play
+ * the hotel's short video (any key skips it) or music (stops when the guest continues).
  */
 class WelcomeActivity : AppCompatActivity() {
     private lateinit var binding: ActivityWelcomeBinding
@@ -61,7 +66,8 @@ class WelcomeActivity : AppCompatActivity() {
     private var serverUrl: String = ""
     private var language: String = "en"
     private var weather: WeatherReport? = null
-    private var openTile: DeviceConfig.Welcome.Tile? = null
+    private var shownPhoto: String? = null
+    private var revealed = false
 
     private var player: ExoPlayer? = null
     private var introStop: Job? = null
@@ -71,19 +77,16 @@ class WelcomeActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityWelcomeBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        goFullScreen()
         playIntro = savedInstanceState == null && intent.getBooleanExtra(EXTRA_POWER_ON, false)
 
         binding.continueButton.setOnClickListener { finish() }
-        binding.detailBack.setOnClickListener { closeTile() }
         binding.languageButton.setOnClickListener { pickLanguage() }
         binding.callButton.setOnClickListener { callReception() }
+        binding.wifiIcon.setImageDrawable(MenuIcon(MenuIcon.Glyph.WIFI, Color.WHITE))
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                when {
-                    binding.detail.visibility == View.VISIBLE -> closeTile()
-                    player != null -> stopIntro()
-                    else -> finish()
-                }
+                if (player != null) stopIntro() else finish()
             }
         })
 
@@ -102,7 +105,12 @@ class WelcomeActivity : AppCompatActivity() {
                         }
                     }
                 }
-                launch { refreshWeather() }
+                launch {
+                    container.weather.report.collect {
+                        weather = it
+                        renderWeather()
+                    }
+                }
             }
         }
         if (playIntro) {
@@ -117,6 +125,7 @@ class WelcomeActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        goFullScreen()
         // The TV switched on with this screen already in front: nothing more to open.
         container.welcomeTrigger.consumePowerOn()
     }
@@ -147,9 +156,7 @@ class WelcomeActivity : AppCompatActivity() {
         val fallback = welcome.languages.firstOrNull() ?: hotel?.defaultLanguage ?: "en"
         val label = { key: String -> WelcomePlan.label(welcome, language, key) }
 
-        // Photo behind everything, darkened so the text reads.
-        loadImage(binding.photo, WelcomePlan.absolute(serverUrl, welcome.photoUrl), full = true)
-        binding.scrim.visibility = if (welcome.photoUrl != null) View.VISIBLE else View.GONE
+        showPhoto(WelcomePlan.absolute(serverUrl, welcome.photoUrl))
 
         // Top bar.
         binding.hotelName.text = hotel?.name.orEmpty()
@@ -159,17 +166,20 @@ class WelcomeActivity : AppCompatActivity() {
                 val bitmap = container.logoLoader.load(logoUrl)
                 binding.logo.setImageBitmap(bitmap)
                 binding.logo.visibility = if (bitmap != null) View.VISIBLE else View.GONE
+                binding.hotelName.visibility = if (bitmap != null) View.GONE else View.VISIBLE
             }
         } else {
             binding.logo.visibility = View.GONE
+            binding.hotelName.visibility = View.VISIBLE
         }
         binding.clock.timeZone = hotel?.timezone
-        binding.clock.visibility = if (welcome.showClock) View.VISIBLE else View.GONE
+        binding.date.timeZone = hotel?.timezone
+        binding.clockBlock.visibility = if (welcome.showClock) View.VISIBLE else View.GONE
         renderWeather()
         binding.languageButton.visibility = if (welcome.languageSwitcher) View.VISIBLE else View.GONE
-        binding.languageButton.text = "${label("language")}: ${languageName(language)}"
+        binding.languageButton.text = languageName(language)
 
-        // Greeting.
+        // Greeting: the guest's name, large.
         val room = cfg.room?.number?.takeIf { welcome.showRoomNumber }
         binding.roomLabel.text = room?.let { "${label("room")} $it" }
         binding.roomLabel.visibility = if (room != null) View.VISIBLE else View.GONE
@@ -179,33 +189,44 @@ class WelcomeActivity : AppCompatActivity() {
         binding.message.text = message
         binding.message.visibility = if (message.isNotEmpty()) View.VISIBLE else View.GONE
 
-        // Check-out and breakfast.
-        val details = listOfNotNull(
-            welcome.checkOutTime?.let { "${label("checkOut")}: $it" },
-            welcome.breakfast?.let { b ->
-                val note = WelcomePlan.translate(b.note, language, fallback)
-                "${label("breakfast")}: ${b.startTime}–${b.endTime}" + if (note.isNotEmpty()) " · $note" else ""
-            },
-        )
-        binding.stayDetails.text = details.joinToString("\n")
-        binding.stayDetails.visibility = if (details.isEmpty()) View.GONE else View.VISIBLE
-
-        // Reception.
-        val reception = welcome.reception
-        val line = reception?.let { WelcomePlan.receptionLine(it, label("dial"), label("extension")) }
-        binding.receptionLine.text = line?.let { "${label("reception")}: $it" }
-        binding.receptionLine.visibility = if (line != null) View.VISIBLE else View.GONE
-        binding.callButton.text = label("callReception")
-        binding.callButton.visibility = if (reception?.callButton == true) View.VISIBLE else View.GONE
-
+        renderChips(welcome, label, fallback)
         renderWifi(welcome, label)
-        renderOffers(welcome, fallback, label, hotel?.timezone)
-        renderTiles(welcome)
 
+        binding.callButton.text = label("callReception")
+        binding.callButton.visibility = if (welcome.reception?.callButton == true) View.VISIBLE else View.GONE
         binding.continueButton.text = label("continue")
-        binding.detailBack.text = label("back")
-        openTile?.let { open -> welcome.tiles.firstOrNull { it.id == open.id }?.let(::showTile) ?: closeTile() }
         if (currentFocus == null) binding.continueButton.requestFocus()
+        if (!revealed) {
+            revealed = true
+            revealInOrder(listOf(binding.topBar, binding.roomLabel, binding.greeting, binding.message, binding.chips, binding.wifiPanel, binding.bottomBar))
+        }
+    }
+
+    /** Check-out and meal times as small frosted chips under the greeting. */
+    private fun renderChips(welcome: DeviceConfig.Welcome, label: (String) -> String, fallback: String) {
+        binding.chips.removeAllViews()
+        val chips = buildList {
+            welcome.checkOutTime?.let { add("${label("checkOut")}  $it") }
+            for ((key, meal) in HomeMenu.meals(welcome)) {
+                val note = WelcomePlan.translate(meal.note, language, fallback)
+                add("${label(key)}  ${meal.startTime}–${meal.endTime}" + if (note.isNotEmpty()) "  ·  $note" else "")
+            }
+        }
+        for (text in chips.take(MAX_CHIPS)) {
+            binding.chips.addView(
+                TextView(this).apply {
+                    this.text = text
+                    setTextColor(Color.WHITE)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                    background = ContextCompat.getDrawable(this@WelcomeActivity, R.drawable.glass_card)
+                    val padH = dp(18)
+                    val padV = dp(10)
+                    setPadding(padH, padV, padH, padV)
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(12) }
+                },
+            )
+        }
+        binding.chips.visibility = if (chips.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun renderWifi(welcome: DeviceConfig.Welcome, label: (String) -> String) {
@@ -219,108 +240,43 @@ class WelcomeActivity : AppCompatActivity() {
         ).joinToString("\n")
         val qr = if (wifi.showQr) qrBitmap(wifi.qrPayload) else null
         binding.wifiQr.setImageBitmap(qr)
-        binding.wifiQr.visibility = if (qr != null) View.VISIBLE else View.GONE
+        binding.wifiQrFrame.visibility = if (qr != null) View.VISIBLE else View.GONE
         binding.wifiScan.text = label("scanToConnect")
         binding.wifiScan.visibility = if (qr != null) View.VISIBLE else View.GONE
     }
 
-    private fun renderOffers(welcome: DeviceConfig.Welcome, fallback: String, label: (String) -> String, timezone: String?) {
-        val clock = MediaPlan.clock(timezone ?: java.util.TimeZone.getDefault().id, System.currentTimeMillis())
-        val today = WelcomePlan.promotionsForDay(welcome.promotions, clock).take(MAX_OFFERS)
-        binding.offersTitle.text = label("todaysOffers")
-        binding.offersTitle.visibility = if (today.isEmpty()) View.GONE else View.VISIBLE
-        binding.offers.removeAllViews()
-        val inflater = LayoutInflater.from(this)
-        for (p in today) {
-            val item = ItemWelcomePromotionBinding.inflate(inflater, binding.offers, false)
-            val hours = WelcomePlan.hours(p.startTime, p.endTime)
-            item.title.text = WelcomePlan.translate(p.title, language, fallback) + (hours?.let { "  ·  $it" } ?: "")
-            val body = WelcomePlan.translate(p.body, language, fallback)
-            item.body.text = body
-            item.body.visibility = if (body.isEmpty()) View.GONE else View.VISIBLE
-            loadImage(item.image, WelcomePlan.absolute(serverUrl, p.imageUrl), full = false)
-            binding.offers.addView(item.root)
+    /** The hotel photo over the whole screen, drifting slowly so the screen feels alive. */
+    private fun showPhoto(url: String?) {
+        if (url == shownPhoto) return
+        shownPhoto = url
+        if (url == null) {
+            binding.photo.setImageDrawable(null)
+            return
         }
-    }
-
-    private fun renderTiles(welcome: DeviceConfig.Welcome) {
-        val hadFocus = binding.tiles.hasFocus()
-        binding.tiles.removeAllViews()
-        val inflater = LayoutInflater.from(this)
-        for (tile in welcome.tiles) {
-            val item = ItemWelcomeTileBinding.inflate(inflater, binding.tiles, false)
-            val title = tileTitle(tile)
-            item.title.text = title
-            item.root.contentDescription = title
-            loadImage(item.image, WelcomePlan.absolute(serverUrl, tile.imageUrl), full = false)
-            item.root.setOnClickListener { showTile(tile) }
-            binding.tiles.addView(item.root)
+        lifecycleScope.launch {
+            val file = images.file(url)
+            val metrics = resources.displayMetrics
+            val bitmap = file?.let { container.wallpaperLoader.decode(it, metrics.widthPixels, metrics.heightPixels) }
+            binding.photo.setImageBitmap(bitmap)
+            if (bitmap != null) {
+                binding.photo.alpha = 0f
+                binding.photo.scaleX = 1f
+                binding.photo.scaleY = 1f
+                binding.photo.animate().alpha(1f).setDuration(900L).start()
+                ObjectAnimator.ofPropertyValuesHolder(
+                    binding.photo,
+                    PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, PHOTO_DRIFT),
+                    PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, PHOTO_DRIFT),
+                ).apply {
+                    duration = PHOTO_DRIFT_MS
+                    interpolator = LinearInterpolator()
+                    start()
+                }
+            }
         }
-        if (hadFocus) binding.continueButton.requestFocus()
-    }
-
-    private fun tileTitle(tile: DeviceConfig.Welcome.Tile): String =
-        WelcomePlan.translate(tile.title, language, config?.welcome?.languages?.firstOrNull() ?: language)
-
-    private fun showTile(tile: DeviceConfig.Welcome.Tile) {
-        openTile = tile
-        val fallback = config?.welcome?.languages?.firstOrNull() ?: language
-        binding.detailTitle.text = tileTitle(tile)
-        val body = WelcomePlan.translate(tile.body, language, fallback)
-        binding.detailBody.text = body
-        binding.detailBody.visibility = if (body.isEmpty()) View.GONE else View.VISIBLE
-        loadImage(binding.detailImage, WelcomePlan.absolute(serverUrl, tile.imageUrl), full = false)
-        binding.detailItems.removeAllViews()
-        val inflater = LayoutInflater.from(this)
-        for (i in tile.items) {
-            val row = ItemWelcomeMenuBinding.inflate(inflater, binding.detailItems, false)
-            row.name.text = WelcomePlan.translate(i.name, language, fallback)
-            val description = WelcomePlan.translate(i.description, language, fallback)
-            row.description.text = description
-            row.description.visibility = if (description.isEmpty()) View.GONE else View.VISIBLE
-            row.price.text = i.price
-            binding.detailItems.addView(row.root)
-        }
-        if (binding.detail.visibility != View.VISIBLE) {
-            binding.detail.visibility = View.VISIBLE
-            binding.detailBack.requestFocus()
-        }
-    }
-
-    private fun closeTile() {
-        val closed = openTile
-        openTile = null
-        binding.detail.visibility = View.GONE
-        val index = config?.welcome?.tiles?.indexOfFirst { it.id == closed?.id } ?: -1
-        (if (index >= 0) binding.tiles.getChildAt(index) else null)?.requestFocus() ?: binding.continueButton.requestFocus()
     }
 
     // ---- Weather ----
-
-    /** Every half hour while the screen shows; the server caches the forecast for all of the hotel's TVs. */
-    private suspend fun refreshWeather() {
-        while (true) {
-            weather = fetchWeather() ?: weather
-            renderWeather()
-            delay(WEATHER_REFRESH_MS)
-        }
-    }
-
-    private suspend fun fetchWeather(): WeatherReport? {
-        val c = container.credentials.current() ?: return null
-        return try {
-            val response = container.apiClientFactory.platformApi(c.serverUrl).deviceWeather("Device ${c.deviceId}:${c.secret}")
-            if (response.isSuccessful) response.body() else null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            Log.w(TAG, "Weather request failed: ${e.message}")
-            null
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "Weather response could not be read", e)
-            null
-        }
-    }
 
     private fun renderWeather() {
         val welcome = config?.welcome
@@ -330,10 +286,10 @@ class WelcomeActivity : AppCompatActivity() {
             binding.weather.visibility = View.GONE
             return
         }
-        val unit = if (report.unit == "fahrenheit") "°F" else "°C"
+        val unit = if (report.unit == "fahrenheit") "°F" else "°"
         val condition = WelcomePlan.label(welcome, language, "weather_${report.condition}")
-        val place = shown.locationName.takeIf { it.isNotBlank() }
-        binding.weather.text = listOfNotNull("${WelcomePlan.weatherSymbol(report.condition)} ${report.temperature}$unit", condition, place).joinToString("  ·  ")
+        binding.weather.text = "${WelcomePlan.weatherSymbol(report.condition)}  ${report.temperature}$unit"
+        binding.weather.contentDescription = listOfNotNull(condition, shown.locationName.ifBlank { null }).joinToString(", ")
         binding.weather.visibility = View.VISIBLE
     }
 
@@ -356,23 +312,7 @@ class WelcomeActivity : AppCompatActivity() {
         val welcome = config?.welcome ?: return
         binding.callButton.isEnabled = false
         lifecycleScope.launch {
-            val message = try {
-                val c = container.credentials.current() ?: throw IOException("Not enrolled")
-                val result = container.apiClientFactory.platformApi(c.serverUrl).receptionCall("Device ${c.deviceId}:${c.secret}")
-                WelcomePlan.label(welcome, language, if (result.status == "pending") "callPending" else "callRequested")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: IOException) {
-                Log.w(TAG, "Reception call request failed: ${e.message}")
-                getString(R.string.welcome_call_failed)
-            } catch (e: HttpException) {
-                Log.w(TAG, "Reception call request refused with HTTP ${e.code()}")
-                getString(R.string.welcome_call_failed)
-            } catch (e: RuntimeException) {
-                Log.w(TAG, "Reception call response could not be read", e)
-                getString(R.string.welcome_call_failed)
-            }
-            Toast.makeText(this@WelcomeActivity, message, Toast.LENGTH_LONG).show()
+            Toast.makeText(this@WelcomeActivity, requestReceptionCall(this@WelcomeActivity, welcome, language), Toast.LENGTH_LONG).show()
             // Guests press buttons twice; the server keeps one request open anyway.
             delay(CALL_COOLDOWN_MS)
             binding.callButton.isEnabled = true
@@ -422,23 +362,7 @@ class WelcomeActivity : AppCompatActivity() {
 
     // ---- Helpers ----
 
-    private fun loadImage(view: ImageView, url: String?, full: Boolean) {
-        if (url == null) {
-            view.setImageDrawable(null)
-            view.visibility = if (full) View.VISIBLE else View.GONE
-            return
-        }
-        lifecycleScope.launch {
-            val file = images.file(url)
-            val metrics = resources.displayMetrics
-            val bitmap = file?.let {
-                if (full) container.wallpaperLoader.decode(it, metrics.widthPixels, metrics.heightPixels)
-                else container.wallpaperLoader.decode(it, metrics.widthPixels / 3, metrics.heightPixels / 3)
-            }
-            view.setImageBitmap(bitmap)
-            view.visibility = if (bitmap != null || full) View.VISIBLE else View.GONE
-        }
-    }
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun qrBitmap(payload: String): Bitmap? = runCatching {
         val size = resources.getDimensionPixelSize(R.dimen.welcome_qr_size)
@@ -456,12 +380,37 @@ class WelcomeActivity : AppCompatActivity() {
         /** Opened because the TV was switched on: plays the power-on video or music. */
         const val EXTRA_POWER_ON = "power_on"
         private const val TAG = "WelcomeActivity"
-        private const val WEATHER_REFRESH_MS = 30 * 60_000L
         private const val CALL_COOLDOWN_MS = 10_000L
-        private const val MAX_OFFERS = 3
+        private const val MAX_CHIPS = 4
+        private const val PHOTO_DRIFT = 1.08f
+        private const val PHOTO_DRIFT_MS = 30_000L
         private val VOLUME_KEYS = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
 
         fun intent(context: Context, powerOn: Boolean): Intent =
             Intent(context, WelcomeActivity::class.java).putExtra(EXTRA_POWER_ON, powerOn)
+    }
+}
+
+/**
+ * Asks reception to call the room back. Returns what to tell the guest, in their language where
+ * the server has the words.
+ */
+suspend fun requestReceptionCall(context: Context, welcome: DeviceConfig.Welcome, language: String): String {
+    val container = (context.applicationContext as android.app.Application).container
+    return try {
+        val c = container.credentials.current() ?: throw IOException("Not enrolled")
+        val result = container.apiClientFactory.platformApi(c.serverUrl).receptionCall("Device ${c.deviceId}:${c.secret}")
+        WelcomePlan.label(welcome, language, if (result.status == "pending") "callPending" else "callRequested")
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        Log.w("ReceptionCall", "Reception call request failed: ${e.message}")
+        context.getString(R.string.welcome_call_failed)
+    } catch (e: HttpException) {
+        Log.w("ReceptionCall", "Reception call request refused with HTTP ${e.code()}")
+        context.getString(R.string.welcome_call_failed)
+    } catch (e: RuntimeException) {
+        Log.w("ReceptionCall", "Reception call response could not be read", e)
+        context.getString(R.string.welcome_call_failed)
     }
 }
