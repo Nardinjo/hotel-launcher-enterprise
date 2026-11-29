@@ -1,3 +1,4 @@
+import type { DeviceBranding } from './branding.js';
 import type { ManagementMode } from './commands.js';
 export type HotelStatus = 'active' | 'inactive';
 
@@ -27,6 +28,9 @@ export interface Hotel {
   logoUrl: string | null;
   /** Brand colour used on TV screens, #RRGGBB. */
   accentColor: string;
+  /** Brand theme the hotel's TVs use; null for the built-in look. */
+  themeId: string | null;
+  themeName: string | null;
   roomCount: number;
   deviceCount: number;
   onlineCount: number;
@@ -114,6 +118,7 @@ export interface DeviceConfig {
   room: { id: string; number: string; floor: string } | null;
   /** The checked-in guest of the TV's room; null when the room is vacant. */
   guest: { name: string; language: string | null; departureDate: string | null } | null;
+  branding: DeviceBranding;
   generatedAt: string;
 }
 

@@ -8,6 +8,7 @@ import {
   CardContent,
   CardHeader,
   Chip,
+  Link,
   MenuItem,
   Stack,
   TextField,
@@ -15,11 +16,15 @@ import {
 } from '@mui/material';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
-import WifiIcon from '@mui/icons-material/Wifi';
-import { GUEST_LANGUAGES, type Hotel } from '@hle/shared';
+import { Link as RouterLink } from 'react-router-dom';
+import { DEFAULT_THEME_SETTINGS, GUEST_LANGUAGES, type Hotel } from '@hle/shared';
 import { languageName } from '../../utils/languages';
 import { errorMessage } from '../../api/client';
+import { ColorField } from '../../components/ColorField';
 import { PasswordField } from '../../components/PasswordField';
+import { TvPreview } from '../../components/fleet/TvPreview';
+import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../hooks/themeQueries';
 import { useHotelMutations } from '../../hooks/fleetQueries';
 
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -47,52 +52,10 @@ const fromHotel = (h: Hotel): FormState => ({
   accentColor: h.accentColor,
 });
 
-/** Approximation of the TV home screen so staff can see what guests will see. */
-function TvPreview({ hotel, form }: { hotel: Hotel; form: FormState }) {
-  const welcome = form.welcomeMessages[form.defaultLanguage] || `Welcome to ${hotel.name}`;
-  return (
-    <Box
-      aria-label="TV home screen preview"
-      sx={{
-        aspectRatio: '16 / 9',
-        borderRadius: 2,
-        bgcolor: '#0B1220',
-        color: '#E2E8F0',
-        p: 2.5,
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        borderTop: `4px solid ${form.accentColor}`,
-        overflow: 'hidden',
-      }}
-    >
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        {hotel.logoUrl ? (
-          <Box component="img" src={hotel.logoUrl} alt="" sx={{ maxHeight: 40, maxWidth: '45%', objectFit: 'contain' }} />
-        ) : (
-          <Typography sx={{ fontWeight: 700 }}>{hotel.name}</Typography>
-        )}
-        <Typography sx={{ fontSize: 22, fontWeight: 300, fontVariantNumeric: 'tabular-nums' }}>20:30</Typography>
-      </Stack>
-      <Box>
-        <Typography sx={{ fontSize: 13, color: form.accentColor, fontWeight: 600 }}>Room 101</Typography>
-        <Typography sx={{ fontSize: 20, fontWeight: 700, lineHeight: 1.2 }} dir="auto">{welcome}</Typography>
-      </Box>
-      <Stack direction="row" spacing={2} sx={{ fontSize: 11, color: '#94A3B8' }}>
-        {form.wifiSsid && (
-          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-            <WifiIcon sx={{ fontSize: 14 }} />
-            <span>{form.wifiSsid}{form.wifiPassword ? ` · ${form.wifiPassword}` : ''}</span>
-          </Stack>
-        )}
-        <span>Check-out {form.checkOutTime}</span>
-      </Stack>
-    </Box>
-  );
-}
-
 export function GuestExperienceTab({ hotel, canEdit }: { hotel: Hotel; canEdit: boolean }) {
   const { update, uploadLogo, removeLogo } = useHotelMutations();
+  const { can } = useAuth();
+  const theme = useTheme(hotel.themeId ?? '', !!hotel.themeId && can('branding.read')).data;
   // Keyed by content, so a refetch caused by something else (a logo upload, a TV coming online)
   // does not throw away edits in progress.
   const initialKey = JSON.stringify(fromHotel(hotel));
@@ -201,26 +164,18 @@ export function GuestExperienceTab({ hotel, canEdit }: { hotel: Hotel; canEdit: 
           <CardHeader title="Look" />
           <CardContent sx={{ pt: 0 }}>
             <Stack spacing={2}>
-              <TvPreview hotel={hotel} form={form} />
-              <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-                <Box
-                  component="input"
-                  type="color"
-                  value={form.accentColor}
-                  disabled={!canEdit}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('accentColor', e.target.value.toUpperCase())}
-                  aria-label="Pick accent colour"
-                  sx={{ width: 48, height: 40, p: 0, border: 0, bgcolor: 'transparent', cursor: canEdit ? 'pointer' : 'default' }}
-                />
-                <TextField
-                  label="Accent colour"
-                  value={form.accentColor}
-                  disabled={!canEdit}
-                  onChange={(e) => set('accentColor', e.target.value)}
-                  error={!/^#[0-9A-Fa-f]{6}$/.test(form.accentColor)}
-                  sx={{ flex: 1 }}
-                />
-              </Stack>
+              <TvPreview settings={theme?.published ?? DEFAULT_THEME_SETTINGS} mediaPath={theme?.mediaPath ?? ''} hotel={{ ...hotel, ...form }} roomNumber={null} />
+              <Typography variant="body2" color="text.secondary">
+                {hotel.themeName ? <>Wallpaper, colours and layout come from the <strong>{hotel.themeName}</strong> theme. </> : 'TVs use the built-in look. '}
+                {can('branding.read') && <Link component={RouterLink} to={hotel.themeId ? `/branding/${hotel.themeId}` : '/branding'}>{hotel.themeId ? 'Open theme' : 'Choose a theme under Branding'}</Link>}
+              </Typography>
+              <ColorField
+                label="Accent colour"
+                value={form.accentColor}
+                disabled={!canEdit}
+                onChange={(v) => set('accentColor', v)}
+                helperText={theme?.published?.accentColor ? `The ${theme.name} theme sets its own accent colour, so this one is not shown on TVs` : 'Room number and highlights on the TV'}
+              />
               <Box>
                 <Typography variant="subtitle2" sx={{ mb: 1 }}>Logo</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>

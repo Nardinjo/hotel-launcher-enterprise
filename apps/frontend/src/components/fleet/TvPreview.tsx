@@ -1,0 +1,93 @@
+import { useEffect, useState } from 'react';
+import { Box } from '@mui/material';
+import { SLIDESHOW_MIN_SECONDS, type Hotel, type ThemeFont, type ThemeSettings } from '@hle/shared';
+
+/** CSS stacks matching the Android font families the launcher uses for each option. */
+export const FONT_STACK: Record<ThemeFont, { family: string; weight: number }> = {
+  sans: { family: 'Roboto, "Helvetica Neue", Arial, sans-serif', weight: 400 },
+  serif: { family: '"Noto Serif", Georgia, "Times New Roman", serif', weight: 400 },
+  condensed: { family: '"Roboto Condensed", "Arial Narrow", sans-serif', weight: 400 },
+  light: { family: 'Roboto, "Helvetica Neue", Arial, sans-serif', weight: 300 },
+};
+
+/** A 1080p TV is 960 dp wide, so 1 dp is 100/960 of the preview width. */
+const dp = (n: number) => `${(n * 100) / 960}cqw`;
+
+function useNow(intervalMs = 15_000) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return now;
+}
+
+/** Index of the wallpaper on screen, advancing like the TV slideshow. */
+function useSlide(count: number, seconds: number) {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    setIndex(0);
+    if (count < 2 || seconds === 0) return;
+    const t = setInterval(() => setIndex((i) => (i + 1) % count), Math.max(SLIDESHOW_MIN_SECONDS, seconds) * 1000);
+    return () => clearInterval(t);
+  }, [count, seconds]);
+  return index;
+}
+
+interface Props {
+  settings: ThemeSettings;
+  mediaPath: string;
+  /** The hotel whose name, logo, welcome text and Wi-Fi are shown; null shows the theme alone. */
+  hotel: Hotel | null;
+  roomNumber: string | null;
+}
+
+/** The TV home screen as the launcher draws it, scaled to the width of its container. */
+export function TvPreview({ settings: s, mediaPath, hotel, roomNumber }: Props) {
+  const now = useNow();
+  const slide = useSlide(s.wallpapers.length, s.slideshowSeconds);
+  const font = FONT_STACK[s.font];
+  const accent = s.accentColor ?? hotel?.accentColor ?? '#2563EB';
+  const secondary = `color-mix(in srgb, ${s.textColor} 72%, transparent)`;
+  const timeZone = hotel?.timezone;
+  const time = new Intl.DateTimeFormat(s.clockFormat === '12h' ? 'en-US' : 'en-GB', { hour: s.clockFormat === '12h' ? 'numeric' : '2-digit', minute: '2-digit', hour12: s.clockFormat === '12h', timeZone }).format(now).replace(/\s?[AP]M$/i, '');
+  const date = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(now);
+  const welcome = hotel ? (hotel.welcomeMessages[hotel.defaultLanguage]?.trim() || `Welcome to ${hotel.name}`) : 'Welcome';
+  const wifi = hotel?.wifiSsid ? (hotel.wifiPassword ? `Wi-Fi ${hotel.wifiSsid} · password ${hotel.wifiPassword}` : `Wi-Fi ${hotel.wifiSsid}`) : null;
+  const stay = [s.showWifi ? wifi : null, s.showCheckout && hotel ? `Check-out by ${hotel.checkOutTime}` : null].filter(Boolean).join('    ');
+  const centered = s.layout === 'center';
+
+  return (
+    <Box
+      role="img"
+      aria-label="Preview of the TV home screen"
+      sx={{ containerType: 'inline-size', width: '100%', aspectRatio: '16 / 9', position: 'relative', overflow: 'hidden', borderRadius: 1.5, bgcolor: s.backgroundColor, color: s.textColor, fontFamily: font.family, fontWeight: font.weight, boxShadow: 3, userSelect: 'none' }}
+    >
+      {s.wallpapers.map((f, i) => (
+        <Box key={f} component="img" src={`${mediaPath}${f}`} alt="" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: i === slide ? 1 : 0, transition: 'opacity 1.2s ease' }} />
+      ))}
+      {s.wallpapers.length > 0 && <Box sx={{ position: 'absolute', inset: 0, bgcolor: '#000', opacity: s.overlayPercent / 100 }} />}
+      <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: dp(4), bgcolor: accent }} />
+      <Box sx={{ position: 'absolute', inset: 0, p: dp(48) }}>
+        <Box sx={{ position: 'absolute', top: dp(48), left: dp(48) }}>
+          {hotel?.logoUrl ? (
+            <Box component="img" src={hotel.logoUrl} alt="" sx={{ height: dp(72), maxWidth: dp(480), objectFit: 'contain', objectPosition: 'left' }} />
+          ) : (
+            <Box sx={{ fontSize: dp(28), fontWeight: 700 }}>{hotel?.name ?? ''}</Box>
+          )}
+        </Box>
+        {s.showClock && (
+          <Box sx={{ position: 'absolute', top: dp(48), right: dp(48), textAlign: 'right', lineHeight: 1.1 }}>
+            <Box sx={{ fontSize: dp(56), fontVariantNumeric: 'tabular-nums' }}>{time}</Box>
+            <Box sx={{ fontSize: dp(20), color: secondary }}>{date}</Box>
+          </Box>
+        )}
+        <Box sx={{ position: 'absolute', top: '50%', transform: 'translateY(-50%)', left: dp(48), right: dp(48), display: 'flex', flexDirection: 'column', alignItems: centered ? 'center' : 'flex-start', textAlign: centered ? 'center' : 'left' }}>
+          {s.showRoomNumber && roomNumber && <Box sx={{ fontSize: dp(22), fontWeight: 700, color: accent }}>Room {roomNumber}</Box>}
+          <Box sx={{ fontSize: dp(48), fontWeight: font.weight === 300 ? 300 : 700, maxWidth: dp(900), lineHeight: 1.2, whiteSpace: 'pre-line' }}>{welcome}</Box>
+          {stay && <Box sx={{ fontSize: dp(20), color: secondary, mt: dp(16), whiteSpace: 'pre' }}>{stay}</Box>}
+        </Box>
+      </Box>
+    </Box>
+  );
+}

@@ -38,7 +38,7 @@ export const useHotelList = (p: HotelListParams, enabled = true) =>
 /** All hotels the user can see, for pickers. */
 export const useHotelOptions = (enabled = true) =>
   useHotelList({ page: 1, pageSize: 200, sort: 'name', order: 'asc' }, enabled);
-export const useHotel = (id: string) => useQuery({ queryKey: fleetKeys.hotel(id), queryFn: () => hotelsApi.get(id) });
+export const useHotel = (id: string, enabled = true) => useQuery({ queryKey: fleetKeys.hotel(id), queryFn: () => hotelsApi.get(id), enabled: enabled && !!id });
 export const useRoomList = (hotelId: string, p: RoomListParams, enabled = true) =>
   useQuery({ queryKey: fleetKeys.roomList(hotelId, p), queryFn: () => roomsApi.list(hotelId, p), placeholderData: keepPreviousData, enabled: enabled && !!hotelId });
 export const useEnrollmentCodes = (hotelId: string) => useQuery({ queryKey: fleetKeys.enrollment(hotelId), queryFn: () => enrollmentApi.list(hotelId) });

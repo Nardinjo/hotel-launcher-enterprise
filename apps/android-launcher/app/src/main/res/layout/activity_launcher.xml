@@ -5,7 +5,36 @@
     android:background="@color/background"
     android:padding="48dp">
 
+    <!-- Theme wallpaper: two views so a new slide can fade in over the previous one. -->
+    <ImageView
+        android:id="@+id/wallpaperBack"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_margin="-48dp"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <ImageView
+        android:id="@+id/wallpaperFront"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_margin="-48dp"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <View
+        android:id="@+id/wallpaperOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_margin="-48dp"
+        android:background="#000000"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
     <LinearLayout
+        android:id="@+id/clockBlock"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
@@ -62,6 +91,7 @@
         android:visibility="gone" />
 
     <LinearLayout
+        android:id="@+id/welcomeBlock"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical|start"

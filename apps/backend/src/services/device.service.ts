@@ -30,6 +30,8 @@ import { eventBus } from '../realtime/event-bus.js';
 import { Errors } from '../utils/errors.js';
 import { nowIso, parseJson, toIsoRequired } from '../utils/time.js';
 import { alertService, type AlertService } from './alert.service.js';
+import { ThemeRepository } from '../repositories/theme.repository.js';
+import { resolveBranding } from './theme.service.js';
 import { auditService } from './audit.service.js';
 import { hashEnrollmentCode } from './enrollment.service.js';
 import { assertHotelAccess, type HotelScope } from './hotel-scope.js';
@@ -434,6 +436,7 @@ export class DeviceService {
         : null,
       room: room ? { id: room.id, number: room.number, floor: room.floor } : null,
       guest: stay ? { name: stay.guest_name, language: stay.language, departureDate: stay.departure_date } : null,
+      branding: resolveBranding(hotel ?? null, hotel ? await new ThemeRepository().publishedForHotel(hotel.id) : undefined),
       generatedAt: nowIso(),
     };
   }
