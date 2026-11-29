@@ -55,6 +55,25 @@ class VersionTests(unittest.TestCase):
         self.assertIsNone(installer.version_code_from_release_body(""))
 
 
+class UserTests(unittest.TestCase):
+    dumpsys = """Package [com.hle.launcher] (x):
+    versionCode=1010299 minSdk=24
+    User 0: ceDataInode=0 installed=false hidden=false enabled=0
+    User 10: ceDataInode=0 installed=true hidden=false enabled=0
+"""
+
+    def test_installed_for_user(self):
+        self.assertFalse(installer.installed_for_user(self.dumpsys, 0))
+        self.assertTrue(installer.installed_for_user(self.dumpsys, 10))
+        self.assertTrue(installer.installed_for_user("Package [x]\n  versionCode=5", 0))
+        self.assertFalse(installer.installed_for_user("", 0))
+
+    def test_current_user(self):
+        self.assertEqual(installer.parse_current_user("10\n"), 10)
+        self.assertEqual(installer.parse_current_user("0"), 0)
+        self.assertEqual(installer.parse_current_user("Error: unknown command"), 0)
+
+
 class MatchingTests(unittest.TestCase):
     pending = [
         {"id": "a", "ipAddress": "192.168.1.101", "pairingCode": "K7Q-2MX", "firstSeenAt": "2026-11-29T10:00:00Z", "lastSeenAt": "2026-11-29T10:05:00Z"},
@@ -144,7 +163,7 @@ class EndToEndTests(unittest.TestCase):
         with open(os.path.join(self.dir, "calls.log")) as f:
             calls = f.read()
         self.assertIn("install -r -g", calls)
-        self.assertIn("set-home-activity com.hle.launcher/.launcher.LauncherActivity", calls)
+        self.assertIn("set-home-activity --user 0 com.hle.launcher/.launcher.LauncherActivity", calls)
 
         # The same TV again, to a room that does not exist yet: it is created and the TV moves.
         code, out = self.run_installer(["102", "y"], "--ip", "192.0.2.50")
@@ -154,6 +173,18 @@ class EndToEndTests(unittest.TestCase):
         self.assertIn("Moved the TV to room 102", out)
         [device] = self.devices()
         self.assertEqual(device["roomNumber"], "102")
+
+    def test_launcher_installed_only_for_another_user_is_made_available_and_opened(self):
+        with mock.patch.dict(os.environ, {"FAKE_TV_OTHER_USER": "1"}):
+            code, out = self.run_installer(["101"], "--ip", "192.0.2.50")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Updating Hotel Launcher", out)
+        self.assertIn("Opened Hotel Launcher on the TV", out)
+        self.assertIn("Added the TV to", out)
+        with open(os.path.join(self.dir, "calls.log")) as f:
+            calls = f.read()
+        self.assertIn("pm install-existing --user 0 com.hle.launcher", calls)
+        self.assertIn("am start -W --user 0", calls)
 
     def test_scan_lists_a_waiting_tv_without_adb_and_adds_it(self):
         api("POST", "/device/pairing", {"hardwareId": "android-scan" + os.urandom(4).hex(), "model": "TV2", "ipAddress": "192.0.2.51"})

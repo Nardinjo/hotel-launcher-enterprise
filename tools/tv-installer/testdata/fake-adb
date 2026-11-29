@@ -11,7 +11,13 @@ import urllib.request
 
 state_dir = os.environ["FAKE_ADB_DIR"]
 state_file = os.path.join(state_dir, "state.json")
-st = json.load(open(state_file, encoding="utf-8")) if os.path.exists(state_file) else {"installed": False, "polls": 0}
+if os.path.exists(state_file):
+    st = json.load(open(state_file, encoding="utf-8"))
+else:
+    # FAKE_TV_OTHER_USER: like a Changhong TV, an older launcher is installed for user 10 only while
+    # user 0 is on screen, and a plain install updates it without making it available to user 0.
+    other = os.environ.get("FAKE_TV_OTHER_USER") == "1"
+    st = {"users": [10] if other else [], "version": 1000099 if other else 0, "polls": 0, "sticky_users": other}
 args = sys.argv[1:]
 if args[:1] == ["-s"]:
     args = args[2:]
@@ -26,7 +32,9 @@ elif args[0] == "devices":
     # The first look finds the TV still asking to allow debugging.
     print(f"192.0.2.50:5555\t{'unauthorized' if st['polls'] < 2 else 'device'}")
 elif args[0] == "install":
-    st["installed"] = True
+    st["version"] = 1010299
+    if not st["sticky_users"]:
+        st["users"] = [0]
     print("Performing Streamed Install\nSuccess")
 elif args[0] == "shell":
     cmd = args[1]
@@ -35,10 +43,22 @@ elif args[0] == "shell":
     elif cmd.startswith("getprop ro.product.model"):
         print("CHiQ TV")
     elif cmd.startswith("dumpsys package"):
-        print("Package [com.hle.launcher] (1a2b):\n    versionCode=1010099 minSdk=24" if st["installed"] else "")
+        if st["version"]:
+            print(f"Package [com.hle.launcher] (1a2b):\n    versionCode={st['version']} minSdk=24")
+            for u in (0, 10):
+                print(f"    User {u}: ceDataInode=0 installed={'true' if u in st['users'] else 'false'} hidden=false enabled=0")
+    elif cmd.startswith("am get-current-user"):
+        print("0")
+    elif cmd.startswith("pm install-existing"):
+        st["users"] = sorted(set(st["users"]) | {0})
+        print("Package com.hle.launcher installed for user: 0")
     elif cmd.startswith("cmd package set-home-activity"):
         print("Success")
     elif cmd.startswith("am start"):
+        if 0 not in st["users"]:
+            print("Starting: Intent { cmp=com.hle.launcher/.launcher.LauncherActivity }\nError type 3\nError: Activity class {com.hle.launcher/com.hle.launcher.launcher.LauncherActivity} does not exist.")
+            json.dump(st, open(state_file, "w"))
+            sys.exit(0)
         body = json.dumps({"hardwareId": "android-fake0123456789", "manufacturer": "Changhong", "model": "CHiQ TV", "ipAddress": "192.0.2.50"}).encode()
         req = urllib.request.Request(os.environ["HLE_SERVER"] + "/api/v1/device/pairing", data=body, headers={"content-type": "application/json"})
         urllib.request.urlopen(req).read()
