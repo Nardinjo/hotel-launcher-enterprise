@@ -16,6 +16,8 @@ export interface PendingDeviceRow {
   launcher_version: string;
   launcher_version_code: number | string | null;
   ip_address: string;
+  /** The address the TV reaches the server from (the hotel's internet address); '' when unknown. */
+  public_ip: string;
   claimed_device_id: string | null;
   claimed_at: Ts | null;
   created_at: Ts;
@@ -68,8 +70,8 @@ export class PendingDeviceRepository {
     await this.conn('pending_devices').insert(row);
   }
 
-  async touch(id: string, lastSeenAt: string): Promise<void> {
-    await this.conn('pending_devices').where({ id }).update({ last_seen_at: lastSeenAt });
+  async touch(id: string, lastSeenAt: string, publicIp?: string): Promise<void> {
+    await this.conn('pending_devices').where({ id }).update({ last_seen_at: lastSeenAt, ...(publicIp ? { public_ip: publicIp } : {}) });
   }
 
   /** Marks the TV added; false when it was added or dismissed meanwhile. */

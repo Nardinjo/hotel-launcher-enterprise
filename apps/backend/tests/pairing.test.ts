@@ -44,6 +44,13 @@ describe('Adding TVs without codes', () => {
     await request(app).post('/api/v1/device/pairing').send({ hardwareId: 'pair-tv-0010', ipAddress: '<script>' }).expect(422);
   });
 
+  it('marks TVs that reach the server from the same internet address as the viewer', async () => {
+    // Tests talk to the API over loopback, so the TV and the browser share an address here.
+    const tv = await announce('pair-tv-0011', { ipAddress: '192.168.1.101' });
+    const listed = (await pendingList()).find((p) => p.id === tv.pendingId)!;
+    expect(listed).toMatchObject({ ipAddress: '192.168.1.101', sameNetwork: true });
+  });
+
   it('refuses wrong or missing pending credentials', async () => {
     const tv = await announce('pair-tv-0002');
     expect((await poll(tv, 'wrong-secret').expect(401)).body.error.code).toBe('PAIRING_UNKNOWN');

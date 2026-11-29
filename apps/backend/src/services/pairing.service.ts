@@ -45,7 +45,13 @@ export function generatePairingCode(): string {
   return `${raw.slice(0, 3)}-${raw.slice(3)}`;
 }
 
-function toPendingDevice(row: PendingDeviceListRow, now = Date.now()): PendingDevice {
+/** "::ffff:1.2.3.4" and "1.2.3.4" are the same address. */
+export function normalizeIp(ip: string | null | undefined): string {
+  const v = (ip ?? '').trim().toLowerCase();
+  return v.startsWith('::ffff:') && v.includes('.') ? v.slice(7) : v;
+}
+
+function toPendingDevice(row: PendingDeviceListRow, now = Date.now(), viewerIp = ''): PendingDevice {
   const lastSeenAt = toIsoRequired(row.last_seen_at);
   return {
     id: row.id,
@@ -59,6 +65,7 @@ function toPendingDevice(row: PendingDeviceListRow, now = Date.now()): PendingDe
     launcherVersion: row.launcher_version,
     ipAddress: row.ip_address,
     online: now - new Date(lastSeenAt).getTime() <= PENDING_DEVICE_ONLINE_SECONDS * 1000,
+    sameNetwork: Boolean(viewerIp) && normalizeIp(row.public_ip) === viewerIp,
     firstSeenAt: toIsoRequired(row.created_at),
     lastSeenAt,
     knownDevice: row.known_device_id
@@ -100,6 +107,7 @@ export class PairingService {
       launcher_version: input.launcherVersion ?? '',
       launcher_version_code: input.launcherVersionCode ?? null,
       ip_address: input.ipAddress || ctx.ipAddress || '',
+      public_ip: normalizeIp(ctx.ipAddress),
       claimed_device_id: null,
       claimed_at: null,
       created_at: now.toISOString(),
@@ -120,10 +128,10 @@ export class PairingService {
   }
 
   /** What a waiting TV learns when it polls: still waiting, or added (and where). */
-  async status(id: string, secret: string): Promise<PairingStatus> {
+  async status(id: string, secret: string, ipAddress?: string | null): Promise<PairingStatus> {
     const row = await this.authenticate(id, secret);
     if (!row) throw unknownPairing();
-    await this.pending.touch(row.id, nowIso());
+    await this.pending.touch(row.id, nowIso(), normalizeIp(ipAddress));
     if (!row.claimed_device_id) return { status: 'pending', pairingCode: row.pairing_code };
     const device = await new DeviceRepository().findById(row.claimed_device_id);
     const hotel = device?.hotel_id ? await new HotelRepository().findById(device.hotel_id) : undefined;
@@ -131,9 +139,11 @@ export class PairingService {
     return { status: 'claimed', deviceId: device.id, hotelId: hotel.id, hotelName: hotel.name };
   }
 
-  async list(): Promise<PendingDevice[]> {
+  /** `viewerIp` is the address the staff member's browser comes from, to mark TVs on the same network. */
+  async list(viewerIp?: string | null): Promise<PendingDevice[]> {
     const now = Date.now();
-    return (await this.pending.listUnclaimed()).map((r) => toPendingDevice(r, now));
+    const viewer = normalizeIp(viewerIp);
+    return (await this.pending.listUnclaimed()).map((r) => toPendingDevice(r, now, viewer));
   }
 
   /**

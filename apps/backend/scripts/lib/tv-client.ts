@@ -37,13 +37,14 @@ export async function registerTv(server: string, code: string, prefix: string, i
 }
 
 /** A new TV announcing itself without a code, as the launcher does on first start; it then waits to be added. */
-export async function announceTv(server: string, hardwareId: string, i = 0): Promise<PairingAnnounceResponse> {
+/** `ipAddress` is the TV's own network address, as the launcher reports it. */
+export async function announceTv(server: string, hardwareId: string, i = 0, ipAddress?: string): Promise<PairingAnnounceResponse> {
   const [manufacturer, model] = MODELS[i % MODELS.length]!;
   const [androidVersion, sdkInt] = ANDROID[i % ANDROID.length]!;
   const res = await fetch(`${server}${API_PREFIX}/device/pairing`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ hardwareId, serial: `SN${(200000 + i).toString(36).toUpperCase()}`, manufacturer, model, androidVersion, sdkInt, launcherVersion: VERSIONS[i % VERSIONS.length]! }),
+    body: JSON.stringify({ hardwareId, serial: `SN${(200000 + i).toString(36).toUpperCase()}`, manufacturer, model, androidVersion, sdkInt, launcherVersion: VERSIONS[i % VERSIONS.length]!, ...(ipAddress ? { ipAddress } : {}) }),
   });
   const body = (await res.json()) as PairingAnnounceResponse & { error?: { message: string } };
   if (!res.ok) throw new Error(`Announce ${hardwareId}: ${res.status} ${body.error?.message ?? ''}`);
