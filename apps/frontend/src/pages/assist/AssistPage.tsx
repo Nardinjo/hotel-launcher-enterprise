@@ -8,8 +8,8 @@ import { errorMessage } from '../../api/client';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { QueryState } from '../../components/QueryState';
 import { useAssistLive, useAssistMutations, useAssistSession, type LiveFrame } from '../../hooks/assistQueries';
-import { formatDateTime, formatRelative } from '../../utils/format';
-import { END_REASON_LABELS, formatBytes, keyFromKeyboard, reachNotes, sessionDuration } from '../../utils/assist';
+import { formatBytes, formatDateTime, formatRelative } from '../../utils/format';
+import { END_REASON_LABELS, keyFromKeyboard, reachNotes, sessionDuration } from '../../utils/assist';
 import { AssistStatusChip } from './AssistStatusChip';
 import { RemotePad } from './RemotePad';
 

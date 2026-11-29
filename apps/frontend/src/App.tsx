@@ -16,6 +16,7 @@ import { OtaPage } from './pages/ota/OtaPage';
 import { MonitoringPage } from './pages/monitoring/MonitoringPage';
 import { AssistPage } from './pages/assist/AssistPage';
 import { AssistSessionsPage } from './pages/assist/AssistSessionsPage';
+import { MediaPage } from './pages/media/MediaPage';
 import { LineupsPage } from './pages/iptv/LineupsPage';
 import { CommandsPage } from './pages/commands/CommandsPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
@@ -83,6 +84,7 @@ export function App() {
           <Route path="/iptv/:lineupId" element={<RequirePermission permissions={['iptv.read']}><LineupPage /></RequirePermission>} />
           <Route path="/apps" element={<RequirePermission permissions={['apps.read']}><AppsPage /></RequirePermission>} />
           <Route path="/apps/:appId" element={<RequirePermission permissions={['apps.read']}><AppPage /></RequirePermission>} />
+          <Route path="/signage" element={<RequirePermission permissions={['media.read']}><MediaPage /></RequirePermission>} />
           <Route path="/ota" element={<RequirePermission permissions={['ota.read']}><OtaPage /></RequirePermission>} />
           <Route path="/ota/campaigns/:campaignId" element={<RequirePermission permissions={['ota.read']}><CampaignPage /></RequirePermission>} />
           <Route path="/admin/users" element={<RequirePermission permissions={['users.read']}><UsersPage /></RequirePermission>} />

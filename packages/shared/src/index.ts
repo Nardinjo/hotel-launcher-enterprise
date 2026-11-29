@@ -9,3 +9,4 @@ export * from './apps.js';
 export * from './ota.js';
 export * from './monitoring.js';
 export * from './assist.js';
+export * from './media.js';

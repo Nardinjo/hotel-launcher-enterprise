@@ -2,6 +2,7 @@ import type { DeviceApp } from './apps.js';
 import type { DeviceBranding } from './branding.js';
 import type { ManagementMode } from './commands.js';
 import type { DeviceOta } from './ota.js';
+import type { DeviceMediaSchedule } from './media.js';
 export type HotelStatus = 'active' | 'inactive';
 
 export interface Hotel {
@@ -130,6 +131,8 @@ export interface DeviceConfig {
   apps: DeviceApp[];
   /** A launcher update this TV should install in its window, or null. */
   ota: DeviceOta | null;
+  /** Signage and screensaver schedules for this TV, judged on the TV against the hotel's clock. */
+  media: DeviceMediaSchedule[];
   generatedAt: string;
 }
 

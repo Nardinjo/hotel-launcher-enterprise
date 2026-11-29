@@ -61,3 +61,12 @@ adb shell settings put secure accessibility_enabled 1
 or enable it under **Settings → Accessibility → Hotel Launcher** on the TV. This overwrites other
 accessibility services set the same way, so include them in the list (separated by `:`) if the TV
 uses any. In a session, the web admin shows what the TV can currently share.
+
+## Signage and screensaver
+
+TVs need no setup for signage: schedules arrive with the settings, and the files are downloaded
+in the background (keep a few GB free on TVs that play long videos). A signage schedule fills the
+screen whenever the home screen shows in its hours, which suits lobby, restaurant and spa screens; tag
+those TVs (for example `lobby`) and choose the tag in the schedule. A guest or staff member pressing a
+key returns to the home screen, and signage resumes after 2 minutes. A screensaver starts after the home
+screen has been left alone for the schedule's idle time, plays muted, and ends with any key.

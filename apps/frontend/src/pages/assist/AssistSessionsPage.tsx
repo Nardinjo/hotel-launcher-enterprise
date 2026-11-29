@@ -4,8 +4,8 @@ import { Box, Card, FormControlLabel, Stack, Switch, Table, TableBody, TableCell
 import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
 import { useAssistSessions } from '../../hooks/assistQueries';
-import { formatDateTime, formatRelative } from '../../utils/format';
-import { formatBytes, sessionDuration } from '../../utils/assist';
+import { formatBytes, formatDateTime, formatRelative } from '../../utils/format';
+import { sessionDuration } from '../../utils/assist';
 import { AssistStatusChip } from './AssistStatusChip';
 
 export function AssistSessionsPage() {

@@ -111,8 +111,41 @@ data class DeviceConfig(
     val apps: List<App> = emptyList(),
     /** A launcher update this TV should install in its window; null when there is none. */
     val ota: Ota? = null,
+    /** Signage and screensaver schedules for this TV; empty on servers before Phase 13. */
+    val media: List<MediaSchedule> = emptyList(),
     val generatedAt: String,
 ) {
+    @Serializable
+    data class MediaSchedule(
+        val id: String,
+        /** "signage" or "screensaver". */
+        val placement: String,
+        /** Hotel-local YYYY-MM-DD; null for open-ended. */
+        val startDate: String? = null,
+        val endDate: String? = null,
+        /** 0 = Sunday. */
+        val daysOfWeek: List<Int>,
+        /** Hotel-local "HH:MM"; equal means all day, start after end runs past midnight. */
+        val startTime: String,
+        val endTime: String,
+        val idleMinutes: Int = 5,
+        val priority: Int = 0,
+        val items: List<MediaItem>,
+    )
+
+    @Serializable
+    data class MediaItem(
+        val assetId: String,
+        /** "image" or "video". */
+        val kind: String,
+        /** Server-relative and public. */
+        val url: String,
+        val sha256: String,
+        val sizeBytes: Long,
+        /** Seconds an image shows; for videos their length, or 0 when unknown (they play to the end). */
+        val durationSeconds: Double,
+    )
+
     @Serializable
     data class Ota(
         val campaignId: String,

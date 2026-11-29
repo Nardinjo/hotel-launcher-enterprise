@@ -15,6 +15,7 @@ import AppsOutlined from '@mui/icons-material/AppsOutlined';
 import SystemUpdateOutlined from '@mui/icons-material/SystemUpdateOutlined';
 import MonitorHeartOutlined from '@mui/icons-material/MonitorHeartOutlined';
 import SupportAgentOutlined from '@mui/icons-material/SupportAgentOutlined';
+import PermMediaOutlined from '@mui/icons-material/PermMediaOutlined';
 
 export interface NavItem {
   label: string;
@@ -48,6 +49,7 @@ export const NAVIGATION: NavSection[] = [
       { label: 'Branding', path: '/branding', icon: <PaletteOutlined />, permissions: ['branding.read'] },
       { label: 'TV channels', path: '/iptv', icon: <LiveTvOutlined />, permissions: ['iptv.read'] },
       { label: 'Apps', path: '/apps', icon: <AppsOutlined />, permissions: ['apps.read'] },
+      { label: 'Media & signage', path: '/signage', icon: <PermMediaOutlined />, permissions: ['media.read'] },
     ],
   },
   {

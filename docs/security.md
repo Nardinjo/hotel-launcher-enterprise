@@ -56,3 +56,15 @@ Helmet (strict CSP for the JSON API, frame-ancestors none), CORS allow-list from
 - Starting, the guest's answer, log collection and staff ending a session are recorded in the audit log; the session history keeps every session with its end reason and number of keys pressed.
 - The accessibility service is off unless the hotel turns it on during provisioning, and does
   nothing outside a session.
+
+## Media and signage
+
+- Library files are public under `/media/library/`, like logos and wallpapers, so TVs can fetch them
+  without credentials. Their names are 32 hex characters of the content hash and are never listed,
+  but anyone holding a link can open it: do not upload anything private.
+- Uploads are checked by content, not by name: images are decoded and re-encoded by sharp (which drops
+  their metadata, including location), and videos must parse as MP4 or WebM. Image uploads are capped
+  at 25 MB and videos at 1 GB; the reverse proxy must allow that body size (Phase 20).
+- Staff limited to some hotels see and change only their hotels' schedules, and cannot edit a
+  playlist that a hotel outside their access plays.
+- TVs check the size and SHA-256 of each file before they play it.

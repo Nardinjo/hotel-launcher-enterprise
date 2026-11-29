@@ -9,6 +9,7 @@ import { appRouter } from './app.routes.js';
 import { otaRouter } from './ota.routes.js';
 import { monitoringRouter } from './monitoring.routes.js';
 import { assistRouter } from './assist.routes.js';
+import { mediaRouter } from './media.routes.js';
 import { otaController } from '../controllers/ota.controller.js';
 import { appController } from '../controllers/app.controller.js';
 import { iptvController } from '../controllers/iptv.controller.js';
@@ -51,5 +52,6 @@ protectedRouter.use('/apps', appRouter);
 protectedRouter.use('/ota', otaRouter);
 protectedRouter.use('/monitoring', monitoringRouter);
 protectedRouter.use('/assist', assistRouter);
+protectedRouter.use('/media', mediaRouter);
 
 apiRouter.use(protectedRouter);

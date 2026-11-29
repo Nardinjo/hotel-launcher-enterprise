@@ -93,8 +93,9 @@ Android unit tests, lint and debug APK build.
 | 10 | OTA: launcher build upload, update campaigns per hotel and tag with staged rollout (5% to 100%), hotel-local install windows, automatic pause after failures, per-TV progress, and silent self-update on device-owner TVs that waits for the home screen | Done |
 | 11 | Monitoring: alert rules with per-hotel overrides (offline TVs, hotel outages, temperature, storage, memory), maintenance windows, notifications by signed webhook and email with a delivery log, and an overview of hotel health, alert trends and time to resolve | Done |
 | 12 | Remote assistance: see a TV's screen live and use a virtual remote from the web admin, with guest consent for occupied rooms, an on-screen notice, log collection, session history and audit | Done |
-| 13 | Media | Next |
-| 14–20 | Messaging, analytics, administration, security hardening, performance, testing, deployment | Planned |
+| 13 | Media: image and video library, playlists with a live preview, and per-hotel schedules by tag, dates, weekdays and hours that play as full-screen signage or as an idle screensaver, cached on the TV and checked by checksum | Done |
+| 14 | Messaging | Next |
+| 15–20 | Analytics, administration, security hardening, performance, testing, deployment | Planned |
 
 ## Documentation
 
