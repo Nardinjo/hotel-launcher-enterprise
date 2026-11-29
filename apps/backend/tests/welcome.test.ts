@@ -209,7 +209,7 @@ describe('welcome screen settings', () => {
       settings({ promotions: [{ id: 'p', enabled: true, title: { en: 'x' }, body: {}, imageAssetId: null, startDate: '2026-12-02', endDate: '2026-12-01', daysOfWeek: [1], startTime: '17:00', endTime: '19:00' }] }),
       settings({ promotions: [{ id: 'p', enabled: true, title: { en: 'x' }, body: {}, imageAssetId: null, startDate: null, endDate: null, daysOfWeek: [], startTime: '17:00', endTime: '19:00' }] }),
     ];
-    for (const body of bad) expect((await api().put(welcomeUrl()).set(auth(token)).send(body)).status, JSON.stringify(body).slice(0, 200)).toBe(422);
+    for (const body of bad) expect((await api().put(welcomeUrl()).set(auth(token)).send(body as object)).status, JSON.stringify(body).slice(0, 200)).toBe(422);
   });
 
   it('refuses media files that are missing or of the wrong kind', async () => {
