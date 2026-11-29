@@ -18,3 +18,4 @@ apps/android-launcher/local.properties
 *.iml
 .idea/
 deploy/backups/
+__pycache__/

@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""A stand-in for adb that behaves like one TV at 192.0.2.50, for the installer's end-to-end test.
+
+Starting the launcher ('am start') announces the TV to the server at $HLE_SERVER, as the real app does.
+State lives in $FAKE_ADB_DIR.
+"""
+import json
+import os
+import sys
+import urllib.request
+
+state_dir = os.environ["FAKE_ADB_DIR"]
+state_file = os.path.join(state_dir, "state.json")
+st = json.load(open(state_file, encoding="utf-8")) if os.path.exists(state_file) else {"installed": False, "polls": 0}
+args = sys.argv[1:]
+if args[:1] == ["-s"]:
+    args = args[2:]
+with open(os.path.join(state_dir, "calls.log"), "a") as log:
+    log.write(" ".join(sys.argv[1:]) + "\n")
+
+if args[0] == "connect":
+    print(f"connected to {args[1]}")
+elif args[0] == "devices":
+    st["polls"] += 1
+    print("List of devices attached")
+    # The first look finds the TV still asking to allow debugging.
+    print(f"192.0.2.50:5555\t{'unauthorized' if st['polls'] < 2 else 'device'}")
+elif args[0] == "install":
+    st["installed"] = True
+    print("Performing Streamed Install\nSuccess")
+elif args[0] == "shell":
+    cmd = args[1]
+    if cmd.startswith("getprop ro.product.manufacturer"):
+        print("Changhong")
+    elif cmd.startswith("getprop ro.product.model"):
+        print("CHiQ TV")
+    elif cmd.startswith("dumpsys package"):
+        print("Package [com.hle.launcher] (1a2b):\n    versionCode=1010099 minSdk=24" if st["installed"] else "")
+    elif cmd.startswith("cmd package set-home-activity"):
+        print("Success")
+    elif cmd.startswith("am start"):
+        body = json.dumps({"hardwareId": "android-fake0123456789", "manufacturer": "Changhong", "model": "CHiQ TV", "ipAddress": "192.0.2.50"}).encode()
+        req = urllib.request.Request(os.environ["HLE_SERVER"] + "/api/v1/device/pairing", data=body, headers={"content-type": "application/json"})
+        urllib.request.urlopen(req).read()
+        print("Status: ok")
+json.dump(st, open(state_file, "w"))
