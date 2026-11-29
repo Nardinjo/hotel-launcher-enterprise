@@ -1,6 +1,7 @@
 import type { DeviceApp } from './apps.js';
 import type { DeviceBranding } from './branding.js';
 import type { ManagementMode } from './commands.js';
+import type { DeviceOta } from './ota.js';
 export type HotelStatus = 'active' | 'inactive';
 
 export interface Hotel {
@@ -127,6 +128,8 @@ export interface DeviceConfig {
   iptv: { lineupId: string; version: number; channelCount: number; guideUpdatedAt: string | null } | null;
   /** The hotel's apps in home-screen order; TVs install the given releases and report back. */
   apps: DeviceApp[];
+  /** A launcher update this TV should install in its window, or null. */
+  ota: DeviceOta | null;
   generatedAt: string;
 }
 
@@ -220,6 +223,8 @@ export interface Device {
   androidVersion: string;
   sdkInt: number;
   launcherVersion: string;
+  /** The launcher's versionCode, which OTA compares; null until a launcher that reports it checks in. */
+  launcherVersionCode: number | null;
   ipAddress: string;
   status: DeviceStatus;
   metrics: DeviceMetrics | null;
@@ -315,6 +320,7 @@ export interface DeviceRegistrationRequest {
   androidVersion?: string;
   sdkInt?: number;
   launcherVersion?: string;
+  launcherVersionCode?: number;
 }
 
 export interface DeviceRegistrationResponse {

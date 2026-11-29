@@ -11,6 +11,8 @@ import { ThemeEditorPage } from './pages/branding/ThemeEditorPage';
 import { AppPage } from './pages/apps/AppPage';
 import { AppsPage } from './pages/apps/AppsPage';
 import { LineupPage } from './pages/iptv/LineupPage';
+import { CampaignPage } from './pages/ota/CampaignPage';
+import { OtaPage } from './pages/ota/OtaPage';
 import { LineupsPage } from './pages/iptv/LineupsPage';
 import { CommandsPage } from './pages/commands/CommandsPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
@@ -75,6 +77,8 @@ export function App() {
           <Route path="/iptv/:lineupId" element={<RequirePermission permissions={['iptv.read']}><LineupPage /></RequirePermission>} />
           <Route path="/apps" element={<RequirePermission permissions={['apps.read']}><AppsPage /></RequirePermission>} />
           <Route path="/apps/:appId" element={<RequirePermission permissions={['apps.read']}><AppPage /></RequirePermission>} />
+          <Route path="/ota" element={<RequirePermission permissions={['ota.read']}><OtaPage /></RequirePermission>} />
+          <Route path="/ota/campaigns/:campaignId" element={<RequirePermission permissions={['ota.read']}><CampaignPage /></RequirePermission>} />
           <Route path="/admin/users" element={<RequirePermission permissions={['users.read']}><UsersPage /></RequirePermission>} />
           <Route path="/admin/roles" element={<RequirePermission permissions={['roles.read']}><RolesPage /></RequirePermission>} />
           <Route path="/admin/audit" element={<RequirePermission permissions={['audit.read']}><AuditLogPage /></RequirePermission>} />

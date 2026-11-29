@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, installSummaryText } from '../src/pages/apps/appStatus';
+import { installSummaryText } from '../src/pages/apps/appStatus';
+import { formatBytes } from '../src/utils/format';
 
 describe('app status text', () => {
   it('formats sizes in binary units', () => {

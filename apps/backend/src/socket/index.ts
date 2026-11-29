@@ -138,6 +138,7 @@ const commandSender =
 
 const heartbeatSchema = z.object({
   launcherVersion: z.string().max(32).optional(),
+  launcherVersionCode: z.number().int().min(0).max(2_147_483_647).optional(),
   managementMode: z.enum(['device_owner', 'device_admin', 'standard']).optional(),
   ipAddress: z.string().max(64).optional(),
   metrics: z

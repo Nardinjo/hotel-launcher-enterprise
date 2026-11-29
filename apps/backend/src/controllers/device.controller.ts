@@ -46,6 +46,7 @@ export const registrationSchema = z.object({
   androidVersion: text(32),
   sdkInt: z.number().int().min(0).max(1000).optional(),
   launcherVersion: text(32),
+  launcherVersionCode: z.number().int().min(0).max(2_147_483_647).optional(),
 });
 
 export const deviceController = {

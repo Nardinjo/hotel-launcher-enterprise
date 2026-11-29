@@ -10,6 +10,7 @@ data class DeviceInfo(
     val androidVersion: String,
     val sdkInt: Int,
     val launcherVersion: String,
+    val launcherVersionCode: Int = BuildConfig.VERSION_CODE,
 ) {
     companion object {
         fun current() = DeviceInfo(

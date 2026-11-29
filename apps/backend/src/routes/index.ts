@@ -6,6 +6,8 @@ import { healthRouter } from './health.routes.js';
 import { permissionRouter, roleRouter } from './role.routes.js';
 import { lineupRouter } from './iptv.routes.js';
 import { appRouter } from './app.routes.js';
+import { otaRouter } from './ota.routes.js';
+import { otaController } from '../controllers/ota.controller.js';
 import { appController } from '../controllers/app.controller.js';
 import { iptvController } from '../controllers/iptv.controller.js';
 import { themeRouter } from './theme.routes.js';
@@ -27,6 +29,8 @@ apiRouter.get('/device/channels', authenticateDevice, iptvController.deviceChann
 apiRouter.get('/device/epg', authenticateDevice, iptvController.deviceGuide);
 apiRouter.get('/device/apps/releases/:releaseId/apk', authenticateDevice, appController.deviceDownload);
 apiRouter.post('/device/apps/report', authenticateDevice, appController.deviceReport);
+apiRouter.get('/device/ota/builds/:buildId/apk', authenticateDevice, otaController.deviceDownload);
+apiRouter.post('/device/ota/report', authenticateDevice, otaController.deviceReport);
 
 const protectedRouter = Router();
 protectedRouter.use(authenticate, requirePasswordCurrent);
@@ -42,5 +46,6 @@ protectedRouter.use('/commands', commandRouter);
 protectedRouter.use('/themes', themeRouter);
 protectedRouter.use('/iptv/lineups', lineupRouter);
 protectedRouter.use('/apps', appRouter);
+protectedRouter.use('/ota', otaRouter);
 
 apiRouter.use(protectedRouter);

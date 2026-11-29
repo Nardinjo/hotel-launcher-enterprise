@@ -25,7 +25,6 @@ import {
 } from '../repositories/app.repository.js';
 import { DeviceRepository } from '../repositories/device.repository.js';
 import { HotelRepository } from '../repositories/hotel.repository.js';
-import { ApkError, readApk } from '../utils/apk.js';
 import { isUniqueViolation } from '../utils/db-errors.js';
 import { Errors } from '../utils/errors.js';
 import { nowIso, toIso, toIsoRequired } from '../utils/time.js';
@@ -159,14 +158,8 @@ export class AppService {
    */
   async uploadApk(actor: Actor, tmpFile: string, notes: string): Promise<ApkUploadResult> {
     try {
-      let info;
-      try {
-        info = await readApk(tmpFile);
-      } catch (err) {
-        if (err instanceof ApkError) throw Errors.validation([{ path: 'apk', message: err.message }]);
-        throw Errors.validation([{ path: 'apk', message: 'The file could not be read as an Android app' }]);
-      }
-      const { sha256, size } = await appStorage.sha256(tmpFile);
+      const info = await appStorage.inspect(tmpFile);
+      const { sha256, size } = info;
       const existing = await this.apps.findByPackage(info.packageName);
       if (existing) {
         await this.editable(actor, existing.id);

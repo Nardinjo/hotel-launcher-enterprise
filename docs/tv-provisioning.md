@@ -39,3 +39,10 @@ enough to turn the screen off remotely, but not to restart.
 For more than a handful of TVs, use the TV vendor's provisioning tools (QR or NFC provisioning,
 or the hospitality mode most hotel TV vendors offer) with the component name
 `com.hle.launcher/.security.LauncherAdminReceiver`.
+
+## Launcher updates
+
+Launcher updates install silently only on device-owner TVs; other TVs show up as "Needs device
+owner" in the campaign. Android accepts an update only when it is signed with the same key as the
+installed launcher, so sign every release build with one key and keep it safe: TVs signed with a lost
+key must be reinstalled by hand.

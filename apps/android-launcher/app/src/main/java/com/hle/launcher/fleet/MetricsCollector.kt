@@ -26,6 +26,7 @@ class MetricsCollector(context: Context) {
         val network = networkInfo()
         return HeartbeatPayload(
             launcherVersion = BuildConfig.VERSION_NAME,
+            launcherVersionCode = BuildConfig.VERSION_CODE,
             ipAddress = network.ipAddress,
             metrics = HeartbeatMetrics(
                 cpuPercent = cpuPercent()?.let { Math.round(it * 10) / 10.0 },

@@ -12,8 +12,6 @@ import com.hle.launcher.network.AppReport
 import com.hle.launcher.network.DeviceConfig
 import java.io.File
 import java.io.IOException
-import java.security.DigestInputStream
-import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +26,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import okhttp3.Request
 
 /**
  * Keeps the TV's apps in line with its hotel: downloads and installs the version the hotel rolls
@@ -44,7 +41,7 @@ class AppManager(
 ) {
     private val app = context.applicationContext
     private val packages = PackageGateway(app)
-    private val downloads = File(app.filesDir, "apps")
+    private val downloader = ApkDownloader(credentials, factory, File(app.filesDir, "apps"))
     private val mutex = Mutex()
     private var apps: List<DeviceConfig.App> = emptyList()
     private val inProgress = mutableMapOf<String, AppState>()
@@ -109,7 +106,7 @@ class AppManager(
             refreshInstalled()
             report(owner)
         }
-        cleanDownloads()
+        downloader.clear()
     }
 
     /** Returns null on success, else why it failed. */
@@ -117,7 +114,7 @@ class AppManager(
         val release = target.release ?: return null
         inProgress[target.packageName] = AppState.DOWNLOADING
         report(owner)
-        val apk = download(release) ?: return "Could not download version ${release.versionName.ifEmpty { release.versionCode.toString() }}"
+        val apk = downloader.download(release) ?: return "Could not download version ${release.versionName.ifEmpty { release.versionCode.toString() }}"
         inProgress[target.packageName] = AppState.INSTALLING
         report(owner)
         try {
@@ -130,35 +127,6 @@ class AppManager(
         } finally {
             withContext(Dispatchers.IO) { apk.delete() }
         }
-    }
-
-    /** Downloads with the device's credentials and checks size and SHA-256 against the release. */
-    private suspend fun download(release: DeviceConfig.Release): File? = withContext(Dispatchers.IO) {
-        val c = credentials.current() ?: return@withContext null
-        downloads.mkdirs()
-        if (downloads.usableSpace < release.sizeBytes * 2) throw IOException("Not enough storage for ${release.sizeBytes / 1_048_576} MB")
-        val file = File(downloads, "${release.id}.apk")
-        val part = File(downloads, "${release.id}.apk.part")
-        val request = Request.Builder()
-            .url(c.serverUrl.trimEnd('/') + release.downloadPath)
-            .header("Authorization", "Device ${c.deviceId}:${c.secret}")
-            .build()
-        factory.http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                Log.w(TAG, "APK download failed with HTTP ${response.code}")
-                return@withContext null
-            }
-            val body = response.body ?: return@withContext null
-            val digest = MessageDigest.getInstance("SHA-256")
-            DigestInputStream(body.byteStream(), digest).use { input -> part.outputStream().use { input.copyTo(it) } }
-            val sha = AppPlan.sha256Hex(digest.digest())
-            if (part.length() != release.sizeBytes || !sha.equals(release.sha256, ignoreCase = true)) {
-                part.delete()
-                throw IOException("The downloaded file does not match the release checksum")
-            }
-        }
-        if (!part.renameTo(file)) throw IOException("Could not store the downloaded app")
-        file
     }
 
     private suspend fun refreshInstalled() {
@@ -177,10 +145,6 @@ class AppManager(
         } catch (e: IOException) {
             Log.w(TAG, "App report failed: ${e.message}")
         }
-    }
-
-    private suspend fun cleanDownloads(): Unit = withContext(Dispatchers.IO) {
-        downloads.listFiles()?.forEach { it.delete() }
     }
 
     private companion object {
