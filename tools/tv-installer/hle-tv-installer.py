@@ -92,6 +92,24 @@ def parse_version_code(dumpsys: str) -> Optional[int]:
     return int(match.group(1)) if match else None
 
 
+def installed_for_user(dumpsys: str, user: int) -> bool:
+    """
+    Whether `dumpsys package` shows the app installed for this Android user. TVs can have several
+    users (some makers run the TV screen as a second user), and an app can exist for one and not
+    another. Older Android prints no per-user lines: then the package being listed is enough.
+    """
+    lines = re.findall(r"^\s*User (\d+):.*?installed=(true|false)", dumpsys, re.M)
+    if not lines:
+        return "versionCode=" in dumpsys
+    return any(int(u) == user and flag == "true" for u, flag in lines)
+
+
+def parse_current_user(text: str) -> int:
+    """`am get-current-user` prints the user on screen, such as 0 or 10; 0 when it cannot tell."""
+    match = re.search(r"^\s*(\d+)\s*$", text or "", re.M)
+    return int(match.group(1)) if match else 0
+
+
 def version_code_from_release_body(body: str) -> Optional[int]:
     """The release notes say "(version code 1010099)"."""
     match = re.search(r"version code (\d+)", body or "")
@@ -345,11 +363,19 @@ class Adb:
     def prop(self, serial: str, name: str) -> str:
         return self.shell(serial, f"getprop {name}")[1].strip()
 
-    def installed_version(self, serial: str) -> Optional[int]:
+    def current_user(self, serial: str) -> int:
+        return parse_current_user(self.shell(serial, "am get-current-user")[1])
+
+    def installed_version(self, serial: str, user: int = 0) -> Optional[int]:
+        """The launcher's versionCode for the user on screen, or None when it is not installed for them."""
         code, out = self.shell(serial, f"dumpsys package {PACKAGE}")
-        if code != 0 or f"Package [{PACKAGE}]" not in out:
+        if code != 0 or f"Package [{PACKAGE}]" not in out or not installed_for_user(out, user):
             return None
         return parse_version_code(out)
+
+    def package_present(self, serial: str) -> bool:
+        """Installed for any user of the TV."""
+        return f"Package [{PACKAGE}]" in self.shell(serial, f"dumpsys package {PACKAGE}")[1]
 
 
 # --------------------------------------------------------------------------------------------
@@ -530,12 +556,19 @@ class Installer:
             if ask_yes(f"There is no room {number} in {self.hotel['name']}. Create it?", default=False):
                 return self.server.create_room(hotel_id, number)
 
-    def install_launcher(self, serial: str) -> None:
-        current = self.adb.installed_version(serial)
+    def install_launcher(self, serial: str, user: int = 0) -> None:
+        current = self.adb.installed_version(serial, user)
         apk = self.apk
         if current is not None and apk.version_code is not None and current >= apk.version_code:
             say(f"  Hotel Launcher is already installed and up to date (version code {current}).")
             return
+        if current is None and self.adb.package_present(serial):
+            # Installed for another user of the TV only: make it available to the one on screen too.
+            self.adb.shell(serial, f"pm install-existing --user {user} {PACKAGE}")
+            current = self.adb.installed_version(serial, user)
+            if current is not None and apk.version_code is not None and current >= apk.version_code:
+                say(f"  Hotel Launcher is installed and up to date (version code {current}).")
+                return
         action = "Updating" if current is not None else "Installing"
         say(f"  {action} Hotel Launcher {apk.version} on the TV ... (up to a minute)")
         code, out = self.adb.run("install", "-r", "-g", apk.path, serial=serial, timeout=300)
@@ -550,20 +583,34 @@ class Installer:
                 code, out = self.adb.run("install", "-r", apk.path, serial=serial, timeout=300)
             if code != 0 or "Success" not in out:
                 raise InstallerError(f"Android did not install the launcher: {out.splitlines()[-1] if out else 'no answer'}")
+        if self.adb.installed_version(serial, user) is None:
+            self.adb.shell(serial, f"pm install-existing --user {user} {PACKAGE}")
+            if self.adb.installed_version(serial, user) is None:
+                raise InstallerError(
+                    f"Android installed the launcher but not for the TV's current user ({user}). "
+                    "In the TV's settings, check Users or Profiles, or factory-reset the TV and try again."
+                )
         say("  Installed.")
 
-    def make_home_screen(self, serial: str) -> None:
+    def make_home_screen(self, serial: str, user: int = 0) -> None:
         if self.skip_home:
             return
-        _, out = self.adb.shell(serial, f"cmd package set-home-activity {HOME_ACTIVITY}")
+        _, out = self.adb.shell(serial, f"cmd package set-home-activity --user {user} {HOME_ACTIVITY}")
+        if "Success" not in out and out != "":
+            _, out = self.adb.shell(serial, f"cmd package set-home-activity {HOME_ACTIVITY}")
         self.adb.shell(serial, f"appops set {PACKAGE} SYSTEM_ALERT_WINDOW allow")
         if "Success" in out or out == "":
             say("  Hotel Launcher is now the TV's home screen.")
         else:
             say("  Could not make Hotel Launcher the home screen by itself. On the TV, choose it under Settings > Apps > Default apps > Home (or Boot app).")
 
-    def start_launcher(self, serial: str) -> None:
-        self.adb.shell(serial, f"am start -W -n {HOME_ACTIVITY}", timeout=30)
+    def start_launcher(self, serial: str, user: int = 0) -> None:
+        _, out = self.adb.shell(serial, f"am start -W --user {user} -n {HOME_ACTIVITY}", timeout=30)
+        if "Error" in out:
+            _, out = self.adb.shell(serial, f"monkey -p {PACKAGE} -c android.intent.category.LEANBACK_LAUNCHER 1", timeout=30)
+            if "No activities found" in out or "Error" in out:
+                raise InstallerError(f"Could not open Hotel Launcher on the TV: {out.splitlines()[-1] if out else 'no answer'}")
+        say("  Opened Hotel Launcher on the TV.")
 
     def wait_for_announcement(self, ip: str, before: dict[str, str], model: Optional[str]) -> Optional[dict]:
         say("  Waiting for the TV to reach the server ...")
@@ -619,9 +666,10 @@ class Installer:
             label = " ".join(x for x in (self.adb.prop(serial, "ro.product.manufacturer"), model) if x)
             say(f"  Connected to {label or 'the TV'}.")
             before = pending_snapshot(self.server.pending())
-            self.install_launcher(serial)
-            self.make_home_screen(serial)
-            self.start_launcher(serial)
+            user = self.adb.current_user(serial)
+            self.install_launcher(serial, user)
+            self.make_home_screen(serial, user)
+            self.start_launcher(serial, user)
             if not tv.device:
                 # Only an announcement heard after the install counts (a waiting TV keeps polling, so it counts too).
                 tv.pending = self.wait_for_announcement(ip, before, model)
