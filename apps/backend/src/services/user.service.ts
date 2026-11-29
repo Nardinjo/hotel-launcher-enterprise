@@ -79,7 +79,7 @@ export class UserService {
   async create(actor: Actor, input: CreateUserRequest): Promise<User> {
     const email = input.email.trim().toLowerCase();
     if (await this.users.findByEmail(email)) throw Errors.conflict('A user with this email already exists');
-    passwordService.assertPolicy(input.password);
+    await passwordService.assertPolicy(input.password);
     const roles = await this.resolveRoles(input.roleIds);
     await accessGuard.assertCanAssignRoles(actor.permissions, roles);
     const scope = await this.resolveHotelScope(actor, input.allHotels ?? actor.hotelScope.all, input.hotelIds ?? (actor.hotelScope.all ? [] : [...actor.hotelScope.hotelIds]));
@@ -212,7 +212,7 @@ export class UserService {
     await this.assertCanManage(actor, existing);
     const roles = await this.roles.findByIds(((await this.users.rolesForUsers([id])).get(id) ?? []).map((r) => r.id));
     await accessGuard.assertCanAssignRoles(actor.permissions, roles);
-    passwordService.assertPolicy(newPassword);
+    await passwordService.assertPolicy(newPassword);
     const hash = await passwordService.hash(newPassword);
     const now = nowIso();
     await db.transaction(async (trx) => {

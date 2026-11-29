@@ -428,6 +428,40 @@ which a stay was open from check-in to the day before check-out (a same-day stay
 
 Recorded actions: `analytics.export`.
 
+## Administration
+
+System settings, API keys, backups and system status.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/settings/public` | No sign-in: `platformName`, `supportEmail`, `supportPhone`, `passwordMinLength` for the sign-in page and password forms |
+| GET | `/settings` | `settings.read`. `SettingsResponse`: `settings`, `updatedAt`, `updatedBy` |
+| PUT | `/settings` | `settings.manage`. Any subset of `SystemSettings`; limits in `SETTING_LIMITS`; a non-zero audit retention under 90 days is refused. Takes effect within 10 seconds on every API process |
+| GET | `/system` | `settings.read`. `SystemInfo`: version, database type and schema, row counts, hotels, TVs online, users, sessions, active keys, storage folders and the backup schedule |
+| GET | `/api-keys` | `apikeys.manage`. Every key with its status (`active`, `expired`, `revoked`), last use and creator |
+| POST | `/api-keys` | `apikeys.manage`. `{ name, permissions, allHotels, hotelIds, expiresInDays }` (30, 90, 180, 365 or null) → `{ apiKey, secret }`; the secret is never shown again |
+| POST | `/api-keys/:id/revoke` | `apikeys.manage`. Ends the key at once |
+| GET | `/backups` | `backups.manage`. Newest first, with `restorable` (same database type and schema version as this server) |
+| POST | `/backups` | `backups.manage`. `{ note }`; backs up the whole database now |
+| POST | `/backups/upload` | `backups.manage`. Multipart field `backup` (a `.json.gz` made by the platform, up to 1 GiB) and `note`; the file is checked before it is listed |
+| GET | `/backups/:id/download` | `backups.manage`. The gzipped file |
+| DELETE | `/backups/:id` | `backups.manage` |
+| POST | `/backups/:id/restore` | `backups.manage` and `system.maintenance`. Takes a `pre_restore` backup, then replaces every table in one transaction → `{ restored, safety }` |
+
+**API keys.** Send the key in the `X-API-Key` header instead of `Authorization`. A key acts as the
+user who made it: it holds the permissions chosen for it that the user still holds, limited to its
+hotels and to the user's own hotel access, and stops working if the user is disabled. Keys can never
+hold `apikeys.manage`, `backups.manage`, `system.maintenance`, `settings.manage`, role and user
+changes, or `remote.assist`, and are not accepted on `/auth/*`. Requests made with a key are audited
+under its user, with `metadata.apiKey`.
+
+**Backups** are gzipped JSON lines: a header (format, database type, schema version, tables), then
+each table's rows in foreign-key order. Migrations bookkeeping and the backup list itself are left
+out. Uploaded files (APKs, media, logos) live in their folders and are not in the backup.
+
+Recorded actions: `settings.update`, `apikey.create`, `apikey.revoke`, `backup.create`, `backup.upload`, `backup.download`,
+`backup.delete`, `backup.restore`.
+
 ## Media and signage
 
 Images and videos, playlists of them, and schedules that play a playlist on a hotel's TVs. The

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -19,7 +19,8 @@ import {
   Typography,
   TextField,
 } from '@mui/material';
-import { PASSWORD_POLICY, passwordPolicyErrors, type Role, type User } from '@hle/shared';
+import { passwordPolicyErrors, type Role, type User } from '@hle/shared';
+import { usePasswordRule } from '../../hooks/adminQueries';
 import { errorMessage } from '../../api/client';
 import { PasswordField } from '../../components/PasswordField';
 import { useAuth } from '../../context/AuthContext';
@@ -37,9 +38,9 @@ const baseSchema = z.object({
 });
 type FormValues = z.infer<typeof baseSchema>;
 
-const createSchema = baseSchema.superRefine((v, ctx) => {
+const makeCreateSchema = (minLength: number) => baseSchema.superRefine((v, ctx) => {
   if (!v.allHotels && v.hotelIds.length === 0) ctx.addIssue({ code: 'custom', path: ['hotelIds'], message: 'Choose at least one hotel, or give access to all hotels' });
-  const errors = passwordPolicyErrors(v.password);
+  const errors = passwordPolicyErrors(v.password, minLength);
   if (errors.length) ctx.addIssue({ code: 'custom', path: ['password'], message: errors.join('. ') });
 });
 
@@ -55,6 +56,8 @@ export function UserFormDialog({ open, user, roles, isSelf, onClose }: Props) {
   const editing = Boolean(user);
   const { create, update } = useUserMutations();
   const [error, setError] = useState<string | null>(null);
+  const rule = usePasswordRule();
+  const createSchema = useMemo(() => makeCreateSchema(rule.minLength), [rule.minLength]);
   const { control, register, handleSubmit, reset, formState } = useForm<FormValues>({
     resolver: zodResolver(editing ? baseSchema : createSchema),
     defaultValues: { email: '', fullName: '', roleIds: [], password: '', mustChangePassword: true, allHotels: false, hotelIds: [] },
@@ -168,7 +171,7 @@ export function UserFormDialog({ open, user, roles, isSelf, onClose }: Props) {
                   fullWidth
                   {...register('password')}
                   error={!!formState.errors.password}
-                  helperText={formState.errors.password?.message ?? PASSWORD_POLICY.description}
+                  helperText={formState.errors.password?.message ?? rule.text}
                 />
                 <Controller
                   control={control}

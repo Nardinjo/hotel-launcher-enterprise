@@ -96,8 +96,9 @@ Android unit tests, lint and debug APK build.
 | 13 | Media: image and video library, playlists with a live preview, and per-hotel schedules by tag, dates, weekdays and hours that play as full-screen signage or as an idle screensaver, cached on the TV and checked by checksum | Done |
 | 14 | Messaging: messages to all TVs, occupied rooms, floors or rooms, now or scheduled, with translations and the guest's name, expiry and withdrawal, delivery and read receipts per TV, templates, messages that leave the TV when the guest checks out, and full-screen emergency broadcasts | Done |
 | 15 | Analytics: TVs record live TV viewing and app launches and upload them in batches; reports per hotel and period show viewing hours, active TVs, app launches, occupancy, viewing per TV, message read rate, viewing by day and hour, and the most watched channels and opened apps against the previous period, with CSV export | Done |
-| 16 | Administration | Next |
-| 17–20 | Security hardening, performance, testing, deployment | Planned |
+| 16 | Administration: system settings changed at run time (platform name and support contact, password length, sign-in length and lockout, history retention, daily backups), API keys for other systems that act for their creator with chosen permissions and hotels, database backups with download, upload and restore, and a system status page | Done |
+| 17 | Security hardening | Next |
+| 18–20 | Performance, testing, deployment | Planned |
 
 ## Documentation
 

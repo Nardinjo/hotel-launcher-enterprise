@@ -1,6 +1,7 @@
 import argon2 from 'argon2';
 import { passwordPolicyErrors } from '@hle/shared';
 import { Errors } from '../utils/errors.js';
+import { settingsService } from './settings.service.js';
 
 const HASH_OPTIONS = { type: argon2.argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
 
@@ -29,8 +30,9 @@ export const passwordService = {
     await argon2.verify(await dummyHash, plain).catch(() => false);
   },
 
-  assertPolicy(password: string): void {
-    const errors = passwordPolicyErrors(password);
+  /** Checks a new password against the rules, with the minimum length from System settings. */
+  async assertPolicy(password: string): Promise<void> {
+    const errors = passwordPolicyErrors(password, (await settingsService.current()).passwordMinLength);
     if (errors.length) throw Errors.validation([{ path: 'password', message: errors.join('; ') }]);
   },
 };

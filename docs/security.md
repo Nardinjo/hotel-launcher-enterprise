@@ -2,8 +2,8 @@
 
 ## Authentication
 
-- **Passwords** are hashed with Argon2id (19 MiB, t=2). Hashes are upgraded transparently on login when parameters change. Policy: 12–128 characters with upper, lower and digit (`packages/shared/src/api.ts`).
-- **Login** returns the same error for unknown emails and wrong passwords, and spends equal time on both. After `LOGIN_MAX_FAILED_ATTEMPTS` failures the account locks for `LOGIN_LOCKOUT_MINUTES`; administrators can unlock it. Login is also rate limited per IP.
+- **Passwords** are hashed with Argon2id (19 MiB, t=2). Hashes are upgraded transparently on login when parameters change. Policy: at least the configured minimum (12 by default, 10 to 64 in System settings) and at most 128 characters, with upper, lower and digit (`packages/shared/src/api.ts`).
+- **Login** returns the same error for unknown emails and wrong passwords, and spends equal time on both. After the configured number of failures (System settings; `LOGIN_MAX_FAILED_ATTEMPTS` is the starting value) the account locks for the configured time (`LOGIN_LOCKOUT_MINUTES`); administrators can unlock it. Login is also rate limited per IP.
 - **Access tokens** are HS256 JWTs (default 15 minutes) carrying only the user id and session id. They are held in memory by the web admin, never in storage.
 - **Refresh tokens** are 384-bit random values, stored only as SHA-256 hashes, delivered in an `HttpOnly; SameSite=Strict` cookie scoped to `/api/v1/auth`. Every refresh rotates the token. Presenting an already-rotated token more than 15 seconds after rotation is treated as theft: the whole session is revoked and the event is audited. Within 15 seconds it is treated as a concurrent refresh from another tab and answered with `REFRESH_RACE` so the client retries with the new cookie.
 - **CSRF**: the two cookie-authenticated endpoints (`/auth/refresh`, `/auth/logout`) require a double-submit `X-CSRF-Token` header matching the `hle_csrf` cookie. All other endpoints use the `Authorization` header and are not CSRF-exposed.
@@ -76,6 +76,12 @@ Helmet (strict CSP for the JSON API, frame-ancestors none), CORS allow-list from
 - Uploads are idempotent by event id and limited to 500 events, 30 days old at most and not ending
   in the future, so a TV cannot inflate or backdate figures beyond that window.
 - CSV exports need `analytics.export`, neutralise spreadsheet formulas and are recorded in the audit log.
+
+## Administration
+
+- **System settings** need `settings.manage` to change; every change is audited with the old and new values. The audit log cannot be kept for less than 90 days (0 keeps it for ever).
+- **API keys** are 256-bit random secrets, stored only as SHA-256 hashes and compared in constant time; only the 8-character id after `hle_` is kept in clear to tell keys apart. A key's power is worked out on every request: the permissions chosen for it, intersected with its creator's current permissions and hotel access, minus a fixed list that keys never hold (key, backup, settings, maintenance, user and role management, remote assistance). Disabling the creator, or revoking or expiring the key, ends access on the next request. Keys are refused on `/auth/*`, so a key cannot mint sessions or change passwords.
+- **Backups** contain every account's password hash and every TV secret hash, so they are stored outside the public media folder (`BACKUP_DIR`), downloadable only with `backups.manage`; each download is audited and sent with `Cache-Control: no-store`. Restoring needs `system.maintenance` as well, asks for a typed confirmation in the web admin, takes a safety backup first and runs in one transaction, so a failed restore changes nothing. Sessions are restored with the data: users who did not exist at backup time are signed out.
 
 ## Media and signage
 

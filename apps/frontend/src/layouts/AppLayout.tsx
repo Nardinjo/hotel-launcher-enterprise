@@ -32,6 +32,7 @@ import FiberManualRecord from '@mui/icons-material/FiberManualRecord';
 import { useAuth } from '../context/AuthContext';
 import { useThemeMode, type ThemePreference } from '../context/ThemeModeContext';
 import { useAdminSocket } from '../hooks/useAdminSocket';
+import { usePlatformName } from '../hooks/adminQueries';
 import { NAVIGATION } from '../utils/navigation';
 
 const DRAWER_WIDTH = 260;
@@ -53,6 +54,7 @@ export function AppLayout() {
   const { user, can, logout } = useAuth();
   const { preference, setPreference } = useThemeMode();
   const { connected } = useAdminSocket();
+  const platformName = usePlatformName();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -63,7 +65,7 @@ export function AppLayout() {
           <TvOutlined fontSize="small" />
         </Box>
         <Box>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1.2 }}>Hotel Launcher</Typography>
+          <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1.2 }}>{platformName}</Typography>
           <Typography variant="caption" color="text.secondary">Enterprise</Typography>
         </Box>
       </Toolbar>

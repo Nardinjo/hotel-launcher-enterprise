@@ -18,6 +18,10 @@ import SupportAgentOutlined from '@mui/icons-material/SupportAgentOutlined';
 import PermMediaOutlined from '@mui/icons-material/PermMediaOutlined';
 import ForumOutlined from '@mui/icons-material/ForumOutlined';
 import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
+import DnsOutlined from '@mui/icons-material/DnsOutlined';
+import TuneOutlined from '@mui/icons-material/TuneOutlined';
+import KeyOutlined from '@mui/icons-material/KeyOutlined';
+import BackupOutlined from '@mui/icons-material/BackupOutlined';
 
 export interface NavItem {
   label: string;
@@ -62,6 +66,10 @@ export const NAVIGATION: NavSection[] = [
       { label: 'Users', path: '/admin/users', icon: <PeopleOutlined />, permissions: ['users.read'] },
       { label: 'Roles & permissions', path: '/admin/roles', icon: <AdminPanelSettingsOutlined />, permissions: ['roles.read'] },
       { label: 'Audit log', path: '/admin/audit', icon: <ReceiptLongOutlined />, permissions: ['audit.read'] },
+      { label: 'System status', path: '/admin/system', icon: <DnsOutlined />, permissions: ['settings.read'] },
+      { label: 'System settings', path: '/admin/settings', icon: <TuneOutlined />, permissions: ['settings.read'] },
+      { label: 'API keys', path: '/admin/api-keys', icon: <KeyOutlined />, permissions: ['apikeys.manage'] },
+      { label: 'Backups', path: '/admin/backups', icon: <BackupOutlined />, permissions: ['backups.manage'] },
     ],
   },
   {

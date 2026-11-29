@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, Stack } from '@mui/material';
-import { PASSWORD_POLICY, passwordPolicyErrors, type User } from '@hle/shared';
+import type { User } from '@hle/shared';
+import { usePasswordRule } from '../../hooks/adminQueries';
 import { errorMessage } from '../../api/client';
 import { PasswordField } from '../../components/PasswordField';
 import { useUserMutations } from '../../hooks/queries';
@@ -11,7 +12,8 @@ export function ResetPasswordDialog({ user, onClose }: { user: User | null; onCl
   const [mustChange, setMustChange] = useState(true);
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const policyErrors = passwordPolicyErrors(password);
+  const rule = usePasswordRule();
+  const policyErrors = rule.errors(password);
 
   useEffect(() => {
     if (user) {
@@ -49,7 +51,7 @@ export function ResetPasswordDialog({ user, onClose }: { user: User | null; onCl
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             error={touched && policyErrors.length > 0}
-            helperText={touched && policyErrors.length ? policyErrors.join('. ') : PASSWORD_POLICY.description}
+            helperText={touched && policyErrors.length ? policyErrors.join('. ') : rule.text}
           />
           <FormControlLabel control={<Checkbox checked={mustChange} onChange={(e) => setMustChange(e.target.checked)} />} label="Require a new password at next sign-in" />
         </Stack>

@@ -34,6 +34,8 @@ const schema = z
     MEDIA_DIR: z.string().default('./data/media'),
     /** Directory for uploaded APKs. Not public: TVs download them with their device credentials. */
     APP_STORAGE_DIR: z.string().default('./data/apps'),
+    /** Directory for database backups (Administration > Backups). Not public; keep it on a disk that is itself backed up. */
+    BACKUP_DIR: z.string().default('./data/backups'),
     /** Package name of the launcher; OTA only accepts builds of this package. */
     LAUNCHER_PACKAGE: z.string().regex(PACKAGE_NAME_PATTERN).default(LAUNCHER_PACKAGE_DEFAULT),
 
