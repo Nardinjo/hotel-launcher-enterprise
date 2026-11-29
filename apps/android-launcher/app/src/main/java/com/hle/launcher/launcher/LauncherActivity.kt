@@ -27,6 +27,8 @@ import com.hle.launcher.fleet.FleetService
 import com.hle.launcher.fleet.FleetState
 import com.hle.launcher.guest.GuestContent
 import com.hle.launcher.iptv.PlayerActivity
+import com.hle.launcher.messages.Inbox
+import com.hle.launcher.messages.MessageActivity
 import com.hle.launcher.network.ServerStatus
 import com.hle.launcher.settings.ServerSettingsActivity
 import java.text.SimpleDateFormat
@@ -55,6 +57,9 @@ class LauncherActivity : AppCompatActivity() {
         binding.enrollButton.setOnClickListener {
             startActivity(Intent(this, EnrollmentActivity::class.java))
         }
+        binding.messagesButton.setOnClickListener {
+            startActivity(Intent(this, MessageActivity::class.java))
+        }
         binding.watchTvButton.setOnClickListener {
             startActivity(Intent(this, PlayerActivity::class.java))
         }
@@ -76,6 +81,7 @@ class LauncherActivity : AppCompatActivity() {
                 launch { viewModel.wallpaper.collect(::showWallpaper) }
                 launch { viewModel.hasLiveTv.collect(::renderLiveTv) }
                 launch { viewModel.homeApps.collect(::renderApps) }
+                launch { application.container.messages.inbox.collect(::renderMessages) }
                 launch {
                     viewModel.logo.collect { bitmap ->
                         binding.logo.setImageBitmap(bitmap)
@@ -204,6 +210,17 @@ class LauncherActivity : AppCompatActivity() {
         binding.watchTvButton.visibility = if (available) View.VISIBLE else View.GONE
         if (available && !wasVisible && binding.enrollButton.visibility != View.VISIBLE) binding.watchTvButton.requestFocus()
         if (!available && wasVisible && binding.watchTvButton.hasFocus()) binding.settingsButton.requestFocus()
+    }
+
+    /** The Messages button shows while the hotel has messages for this TV, with how many are new. */
+    private fun renderMessages(inbox: Inbox) {
+        val messages = inbox.inbox
+        val unread = inbox.unread
+        binding.messagesButton.text =
+            if (unread > 0) resources.getQuantityString(R.plurals.action_messages_unread, unread, unread) else getString(R.string.action_messages)
+        val wasVisible = binding.messagesButton.visibility == View.VISIBLE
+        binding.messagesButton.visibility = if (messages.isNotEmpty()) View.VISIBLE else View.GONE
+        if (messages.isEmpty() && wasVisible && binding.messagesButton.hasFocus()) binding.settingsButton.requestFocus()
     }
 
     private fun renderApps(tiles: List<HomeTile>) {

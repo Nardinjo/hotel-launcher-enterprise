@@ -3,6 +3,7 @@ import type { DeviceBranding } from './branding.js';
 import type { ManagementMode } from './commands.js';
 import type { DeviceOta } from './ota.js';
 import type { DeviceMediaSchedule } from './media.js';
+import type { DeviceMessage } from './messaging.js';
 export type HotelStatus = 'active' | 'inactive';
 
 export interface Hotel {
@@ -133,6 +134,8 @@ export interface DeviceConfig {
   ota: DeviceOta | null;
   /** Signage and screensaver schedules for this TV, judged on the TV against the hotel's clock. */
   media: DeviceMediaSchedule[];
+  /** Messages for this TV that are showing now, newest first; fetching marks them delivered. */
+  messages: DeviceMessage[];
   generatedAt: string;
 }
 

@@ -10,3 +10,4 @@ export * from './ota.js';
 export * from './monitoring.js';
 export * from './assist.js';
 export * from './media.js';
+export * from './messaging.js';

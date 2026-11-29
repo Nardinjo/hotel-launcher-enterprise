@@ -99,6 +99,23 @@
             android:launchMode="singleTop"
             android:screenOrientation="landscape" />
 
+        <!-- Messages from the hotel, and emergency broadcasts over the whole screen. -->
+        <activity
+            android:name=".messages.MessageActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="landscape" />
+
+        <activity
+            android:name=".messages.EmergencyActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+
         <!-- Optional: lets remote assistance see and drive other apps. Turned on during provisioning. -->
         <service
             android:name=".assist.AssistAccessibilityService"

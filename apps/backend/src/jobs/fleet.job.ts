@@ -5,6 +5,7 @@ import { commandService } from '../services/command.service.js';
 import { deviceService } from '../services/device.service.js';
 import { monitoringService } from '../services/monitoring.service.js';
 import { assistService } from '../services/assist.service.js';
+import { messageService } from '../services/message.service.js';
 
 export const SNAPSHOT_INTERVAL_MS = 5 * 60_000;
 const SWEEP_INTERVAL_MS = 30_000;
@@ -47,6 +48,12 @@ export function startFleetJobs(): () => void {
       if (ended) logger.info({ sessions: ended }, 'Ended remote assistance sessions past their time limit');
     } catch (err) {
       logger.error({ err }, 'Remote assistance sweep failed');
+    }
+    try {
+      const sent = await messageService.sendDue();
+      if (sent) logger.info({ messages: sent }, 'Sent scheduled messages');
+    } catch (err) {
+      logger.error({ err }, 'Sending scheduled messages failed');
     }
     try {
       const expired = await commandService.expireDue();

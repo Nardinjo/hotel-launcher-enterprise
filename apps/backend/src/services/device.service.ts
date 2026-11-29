@@ -33,6 +33,7 @@ import { nowIso, parseJson, toIso, toIsoRequired } from '../utils/time.js';
 import { alertService, type AlertService } from './alert.service.js';
 import { appService } from './app.service.js';
 import { alertRules } from './alert-rules.js';
+import { messageService } from './message.service.js';
 import { mediaLibraryService } from './media-library.service.js';
 import { otaService } from './ota.service.js';
 import { IptvRepository } from '../repositories/iptv.repository.js';
@@ -463,6 +464,12 @@ export class DeviceService {
       branding: resolveBranding(hotel ?? null, hotel ? await new ThemeRepository().publishedForHotel(hotel.id) : undefined),
       apps: hotel ? await appService.forHotel(hotel.id) : [],
       ota: await otaService.forDevice(device.id),
+      messages: await messageService.forDevice(device.id, {
+        guestName: stay?.guest_name ?? null,
+        guestLanguage: stay?.language ?? null,
+        roomNumber: room?.number ?? null,
+        defaultLanguage: hotel?.default_language ?? null,
+      }),
       media: hotel ? await mediaLibraryService.forDevice(hotel, (await new DeviceTagRepository().forDevices([device.id])).get(device.id) ?? []) : [],
       iptv: lineup ? { lineupId: lineup.id, version: lineup.version, channelCount: Number(lineup.channel_count), guideUpdatedAt: toIso(lineup.guide_imported_at) } : null,
       generatedAt: nowIso(),

@@ -11,4 +11,6 @@
     <color name="primary_light">#60A5FA</color>
     <!-- Panels over live video: dark enough to read, light enough to see the picture. -->
     <color name="tv_panel">#D90B1220</color>
+    <!-- Emergency broadcasts. -->
+    <color name="emergency">#B91C1C</color>
 </resources>

@@ -134,13 +134,14 @@ other hotels answer 404.
 
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, `guest` (`{ name, language, departureDate }` of the checked-in guest, or null), and `branding`: the live theme settings with `themeId`, `version`, the resolved `accentColor` and `wallpaperUrls` (the built-in look when the hotel has no published theme), `iptv`: `{ lineupId, version, channelCount, guideUpdatedAt }` of the hotel's channel lineup, or null, and `apps`: the hotel's apps in home-screen order (`appId`, `packageName`, `label`, `iconUrl`, `showOnHome`, and `release` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, or null to only show the app where it is installed), and `ota`: the launcher update a running campaign offers this TV (`campaignId`, `build` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, and the hotel-local `windowStart`/`windowEnd`, equal for any time), or null, and `media`: the signage and screensaver schedules that reach the TV and have not ended (`id`, `placement`, `startDate`, `endDate`, `daysOfWeek`, `startTime`, `endTime`, `idleMinutes`, `priority`, and `items` with `assetId`, `kind`, `url`, `sha256`, `sizeBytes`, `durationSeconds`), in the hotel's time zone |
+| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, `guest` (`{ name, language, departureDate }` of the checked-in guest, or null), and `branding`: the live theme settings with `themeId`, `version`, the resolved `accentColor` and `wallpaperUrls` (the built-in look when the hotel has no published theme), `iptv`: `{ lineupId, version, channelCount, guideUpdatedAt }` of the hotel's channel lineup, or null, and `apps`: the hotel's apps in home-screen order (`appId`, `packageName`, `label`, `iconUrl`, `showOnHome`, and `release` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, or null to only show the app where it is installed), and `ota`: the launcher update a running campaign offers this TV (`campaignId`, `build` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, and the hotel-local `windowStart`/`windowEnd`, equal for any time), or null, and `media`: the signage and screensaver schedules that reach the TV and have not ended (`id`, `placement`, `startDate`, `endDate`, `daysOfWeek`, `startTime`, `endTime`, `idleMinutes`, `priority`, and `items` with `assetId`, `kind`, `url`, `sha256`, `sizeBytes`, `durationSeconds`), in the hotel's time zone, and `messages`: the messages showing on the TV now, newest first, in its guest's language with `{guest}` and `{room}` filled in (`id`, `kind`, `title`, `body`, `sentAt`, `expiresAt`, `read`); fetching marks them delivered |
 | GET | `/device/channels` | Device | `DeviceChannelList`: `lineupId`, `version` and the lineup's enabled channels in number order (`id`, `number`, `name`, `streamUrl`, `logoUrl`, `category`, `language`). Fetch again when `iptv.version` changes |
 | GET | `/device/epg?hours=24` | Device | `Guide` from an hour ago for `hours` (1–48) more: `programmes` with `channelId`, `title`, `description`, `category`, `start`, `end`. Fetch again when `iptv.guideUpdatedAt` changes |
 | GET | `/device/apps/releases/:releaseId/apk` | Device | The APK of a release the TV's hotel rolls out (404 for any other), with `X-Checksum-Sha256` |
 | POST | `/device/apps/report` | Device | Body: `apps`, up to 500 of `{ packageName, versionCode, versionName, state, error }` (`state`: `installed`, `pending`, `downloading`, `installing`, `failed`, `needs_device_owner`, `not_installed`; missing versions mean not installed). Answers 204 |
 | GET | `/device/ota/builds/:buildId/apk` | Device | The launcher build a campaign offers this TV (404 otherwise), with `X-Checksum-Sha256` |
 | POST | `/device/ota/report` | Device | Body: `campaignId`, `state` (`downloading`, `installing`, `updated`, `failed`, `needs_device_owner`), optional `error`. 404 for a campaign that does not include the TV's hotel. Answers 204 |
+| POST | `/device/messages/:id/read` | Device | The guest opened the message, or acknowledged an emergency broadcast. 404 when it was not sent to this TV. Answers 204 |
 
 Media files are served at `/media/...` (outside `/api/v1`), public and cached as immutable, with
 range requests for video; logo, wallpaper and library file names change with their content.
@@ -369,6 +370,42 @@ ends every open session.
 
 Recorded actions: `assist.start`, `assist.consent_granted`, `assist.consent_declined`, `assist.logs`,
 `assist.end` (staff ending it, with the number of keys pressed).
+
+## Guest messages
+
+Messages from staff to a hotel's TVs, and emergency broadcasts. Messages follow the user's hotel
+access (404 outside it). Reading needs `messages.read`, sending and templates `messages.send`;
+emergency broadcasts, and ending them, also need `messages.emergency`.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/messages?hotelId=&status=&page=&pageSize=` | `Paginated<GuestMessage>`, scheduled first, then newest. `status`: `scheduled`, `sent` (on TVs now), `expired`, `withdrawn` |
+| POST | `/messages` | `MessageInput`, see below. Sends now or schedules. 422 when nothing it targets has a TV |
+| GET | `/messages/:id` | `GuestMessage` |
+| GET | `/messages/:id/recipients` | `MessageRecipient[]`: `deviceName`, `deviceStatus`, `roomNumber`, `guestName`, `deliveredAt`, `readAt`, `checkedOut` |
+| POST | `/messages/:id/withdraw` | Removes a sent message from TVs, or cancels a scheduled one. 409 once withdrawn or expired |
+| GET | `/messages/templates` | `MessageTemplate[]` by name |
+| POST | `/messages/templates` | `{ name, kind, title, body, translations }`; names are unique (409) |
+| PUT | `/messages/templates/:id` | Same body |
+| DELETE | `/messages/templates/:id` | |
+
+`MessageInput`: `kind` (`message` or `emergency`), `title` (up to 80 characters), `body` (up to 1,000),
+`translations` (language code such as `it` or `en-GB` → `{ title, body }`), `hotelId`, `audience`
+(`all`: every TV of the hotel; `occupied`: rooms with a checked-in guest; `floors` with `floors`;
+`rooms` with `roomIds`; emergency broadcasts always go to `all`), `sendAt` (ISO time, or null for now;
+up to 90 days ahead) and `expiresInMinutes` (15 minutes to 30 days, counted from sending).
+`{guest}` and `{room}` in the text become each TV's guest name ("Guest" when nobody is checked in)
+and room number. TVs show the translation for the guest's language, then the hotel's default
+language, then the base text.
+
+`GuestMessage` adds `hotelName`, `audienceLabel` ("Rooms 101, 102"), `status`, `sendAt`, `sentAt`,
+`expiresAt`, `withdrawnAt`, `withdrawnBy`, `createdBy`, `createdAt` and `counts` (`tvs`, `delivered`,
+`read`, `roomsWithoutTv`). The TVs are chosen when the message is sent; the API checks for due
+scheduled messages every 30 seconds. A message sent to rooms or to occupied rooms belongs to the
+guest staying there: it leaves the TV when that guest checks out.
+
+Recorded actions: `message.send`, `message.schedule`, `message.withdraw`,
+`message_template.create`, `message_template.update`, `message_template.delete`.
 
 ## Media and signage
 

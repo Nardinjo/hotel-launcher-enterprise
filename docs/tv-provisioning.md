@@ -70,3 +70,11 @@ screen whenever the home screen shows in its hours, which suits lobby, restauran
 those TVs (for example `lobby`) and choose the tag in the schedule. A guest or staff member pressing a
 key returns to the home screen, and signage resumes after 2 minutes. A screensaver starts after the home
 screen has been left alone for the schedule's idle time, plays muted, and ends with any key.
+
+## Messages and emergency broadcasts
+
+Messages need no setup. A new message opens on its own when the TV is on the home screen, signage or
+the screensaver; otherwise the guest finds it under **Messages** on the home screen. Emergency
+broadcasts appear at once over any app on device-owner TVs (Android only lets the device owner open a
+screen over other apps); on other TVs they appear as soon as the home screen shows, and keep coming
+back until the hotel ends them.

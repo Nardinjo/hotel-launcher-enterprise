@@ -6,6 +6,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /** Endpoints of the Hotel Launcher Enterprise REST API (v1) used by the launcher. */
@@ -32,6 +33,10 @@ interface PlatformApi {
     /** Progress of a launcher update; answers 204. */
     @POST("api/v1/device/ota/report")
     suspend fun reportOta(@Header("Authorization") authorization: String, @Body body: OtaReport): Response<Unit>
+
+    /** The guest opened a message; answers 204. */
+    @POST("api/v1/device/messages/{id}/read")
+    suspend fun markMessageRead(@Header("Authorization") authorization: String, @Path("id") id: String): Response<Unit>
 
     /** What the TV has installed of its hotel's apps; answers 204. */
     @POST("api/v1/device/apps/report")
@@ -113,8 +118,24 @@ data class DeviceConfig(
     val ota: Ota? = null,
     /** Signage and screensaver schedules for this TV; empty on servers before Phase 13. */
     val media: List<MediaSchedule> = emptyList(),
+    /** Messages from the hotel showing now, newest first; empty on servers before Phase 14. */
+    val messages: List<Message> = emptyList(),
     val generatedAt: String,
 ) {
+    @Serializable
+    data class Message(
+        val id: String,
+        /** "message" or "emergency". */
+        val kind: String,
+        /** In the guest's language, with their name and room filled in. */
+        val title: String,
+        val body: String,
+        /** ISO-8601 UTC. */
+        val sentAt: String,
+        val expiresAt: String,
+        val read: Boolean = false,
+    )
+
     @Serializable
     data class MediaSchedule(
         val id: String,

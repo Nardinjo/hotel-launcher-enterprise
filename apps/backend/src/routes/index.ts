@@ -10,6 +10,8 @@ import { otaRouter } from './ota.routes.js';
 import { monitoringRouter } from './monitoring.routes.js';
 import { assistRouter } from './assist.routes.js';
 import { mediaRouter } from './media.routes.js';
+import { messageRouter } from './message.routes.js';
+import { messageController } from '../controllers/message.controller.js';
 import { otaController } from '../controllers/ota.controller.js';
 import { appController } from '../controllers/app.controller.js';
 import { iptvController } from '../controllers/iptv.controller.js';
@@ -34,6 +36,7 @@ apiRouter.get('/device/apps/releases/:releaseId/apk', authenticateDevice, appCon
 apiRouter.post('/device/apps/report', authenticateDevice, appController.deviceReport);
 apiRouter.get('/device/ota/builds/:buildId/apk', authenticateDevice, otaController.deviceDownload);
 apiRouter.post('/device/ota/report', authenticateDevice, otaController.deviceReport);
+apiRouter.post('/device/messages/:id/read', authenticateDevice, messageController.deviceRead);
 
 const protectedRouter = Router();
 protectedRouter.use(authenticate, requirePasswordCurrent);
@@ -53,5 +56,6 @@ protectedRouter.use('/ota', otaRouter);
 protectedRouter.use('/monitoring', monitoringRouter);
 protectedRouter.use('/assist', assistRouter);
 protectedRouter.use('/media', mediaRouter);
+protectedRouter.use('/messages', messageRouter);
 
 apiRouter.use(protectedRouter);

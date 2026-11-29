@@ -58,4 +58,19 @@
     <string name="assist_consent_allow">Allow</string>
     <string name="assist_consent_decline">Decline</string>
     <string name="assist_service_description">Lets hotel staff see this TV\'s screen and use its remote while helping a guest. It only works during a help session started by staff, and checked-in guests are asked first.</string>
+    <string name="message_header">Message from the hotel</string>
+    <string name="message_position">%1$d of %2$d</string>
+    <string name="message_received">Received %1$s</string>
+    <string name="message_previous">Previous</string>
+    <string name="message_next">Next</string>
+    <string name="message_close">Close</string>
+    <string name="action_messages">Messages</string>
+    <plurals name="action_messages_unread">
+        <item quantity="one">Messages (%1$d new)</item>
+        <item quantity="other">Messages (%1$d new)</item>
+    </plurals>
+    <string name="emergency_label">EMERGENCY</string>
+    <string name="emergency_acknowledge">I understand</string>
+    <string name="emergency_acknowledged">Thank you. This message stays on screen until the hotel ends it.</string>
+    <string name="emergency_note">This message stays on screen until the hotel ends it.</string>
 </resources>

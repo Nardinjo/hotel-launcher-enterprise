@@ -24,6 +24,8 @@ import CloseIcon from '@mui/icons-material/Close';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import LoginOutlined from '@mui/icons-material/LoginOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
+import SendOutlined from '@mui/icons-material/SendOutlined';
+import { Link as RouterLink } from 'react-router-dom';
 import type { Hotel, Room, RoomStay } from '@hle/shared';
 import { errorMessage } from '../../api/client';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -193,6 +195,17 @@ export function RoomDrawer({ hotel, roomId, onClose, onEdit }: { hotel: Hotel; r
                 <Chip size="small" variant={r.occupied ? 'filled' : 'outlined'} color={r.occupied ? 'primary' : 'default'} label={r.occupied ? 'Occupied' : 'Vacant'} />
               </Stack>
               {r.notes && <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{r.notes}</Typography>}
+              {can('messages.send') && r.deviceCount > 0 && (
+                <Button
+                  component={RouterLink}
+                  to={`/messages?${new URLSearchParams({ compose: '1', hotelId: hotel.id, roomId: r.id, room: r.number }).toString()}`}
+                  variant="outlined"
+                  startIcon={<SendOutlined />}
+                  sx={{ alignSelf: 'flex-start' }}
+                >
+                  Send a message to this room
+                </Button>
+              )}
               <Box>
                 <Typography variant="subtitle2" sx={{ mb: 1.5 }}>Current guest</Typography>
                 {r.currentStay ? (
