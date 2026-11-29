@@ -3,14 +3,22 @@
   "private": true,
   "version": "0.1.0",
   "description": "Hotel Launcher Enterprise: centralized management platform for hotel Android TV fleets",
-  "workspaces": ["packages/*", "apps/backend", "apps/frontend"],
-  "engines": { "node": ">=20.11" },
+  "workspaces": [
+    "packages/*",
+    "apps/backend",
+    "apps/frontend",
+    "e2e"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
   "scripts": {
     "build": "npm run build -w packages/shared && npm run build -w apps/backend && npm run build -w apps/frontend",
     "dev:backend": "npm run dev -w apps/backend",
     "dev:frontend": "npm run dev -w apps/frontend",
     "test": "npm run test -w apps/backend && npm run test -w apps/frontend",
     "lint": "npm run lint --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:e2e": "npm test -w @hle/e2e"
   }
 }

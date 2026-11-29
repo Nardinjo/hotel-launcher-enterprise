@@ -6,7 +6,9 @@ coverage/
 .env.*
 !.env.example
 apps/backend/data/
+test-results/
 apps/frontend/test-results/
+playwright-report/
 apps/frontend/playwright-report/
 # Android
 apps/android-launcher/.gradle/

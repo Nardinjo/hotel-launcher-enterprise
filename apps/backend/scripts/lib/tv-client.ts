@@ -1,6 +1,6 @@
-/** What the simulator and the load test share: enrolling a virtual TV and calling the device API as it. */
-import type { DeviceRegistrationResponse } from '@hle/shared';
-import { API_PREFIX } from '@hle/shared';
+/** What the simulator, the load test and the test suites share: enrolling a virtual TV and acting as it. */
+import { io, type Socket } from 'socket.io-client';
+import { API_PREFIX, SOCKET_NAMESPACES, type DeviceMetrics, type DeviceRegistrationResponse, type ManagementMode } from '@hle/shared';
 
 const MODELS = [
   ['Philips', '50HFL5114U'],
@@ -43,4 +43,33 @@ export async function deviceGet<T>(server: string, reg: DeviceRegistrationRespon
   const res = await fetch(`${server}${API_PREFIX}${path}`, { headers: { authorization: deviceAuthorization(reg) } });
   if (!res.ok) throw new Error(`${path}: ${res.status}`);
   return (await res.json()) as T;
+}
+
+/**
+ * Opens the TV's device socket and waits until the server has registered it. `setup` adds listeners
+ * before connecting, so commands queued for the TV are not missed.
+ */
+export function connectDeviceSocket(server: string, reg: DeviceRegistrationResponse, { timeoutMs = 20_000, setup }: { timeoutMs?: number; setup?: (socket: Socket) => void } = {}): Promise<Socket> {
+  return new Promise((resolve, reject) => {
+    const socket = io(`${server}${SOCKET_NAMESPACES.device}`, { transports: ['websocket'], auth: { deviceId: reg.deviceId, secret: reg.deviceSecret }, reconnection: false, forceNew: true, autoConnect: false });
+    setup?.(socket);
+    socket.connect();
+    const timer = setTimeout(() => {
+      socket.disconnect();
+      reject(new Error(`TV socket did not register in ${timeoutMs / 1000} s`));
+    }, timeoutMs);
+    socket.once('registered', () => {
+      clearTimeout(timer);
+      resolve(socket);
+    });
+    socket.once('connect_error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+  });
+}
+
+/** Sends one heartbeat and resolves with the server's answer. */
+export function sendHeartbeat(socket: Socket, metrics: DeviceMetrics = {}, managementMode: ManagementMode = 'device_owner'): Promise<{ ok: boolean }> {
+  return new Promise((resolve) => socket.emit('heartbeat', { managementMode, metrics }, (ack: { ok: boolean }) => resolve(ack)));
 }

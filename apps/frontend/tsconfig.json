@@ -7,6 +7,7 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["vite/client", "@testing-library/jest-dom"],
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "declaration": false
   },
   "include": ["src", "tests", "vite.config.ts"]
