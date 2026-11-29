@@ -40,7 +40,8 @@ jobs:
 
   tv-installer:
     name: TV installer (laptop tool)
-    runs-on: ubuntu-latest
+    # Python 3.9 is what macOS ships; setup-python has no 3.9 build for newer Ubuntu images.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
