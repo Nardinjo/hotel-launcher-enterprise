@@ -162,8 +162,8 @@ describe('analytics report', () => {
     const res = await api().get('/api/v1/analytics/export').query({ hotelId: hotel.id, from: addDays(today, -6), to: today, report: 'channels' }).set(auth(token)).expect(200);
     expect(res.headers['content-type']).toContain('text/csv');
     const lines = res.text.trim().split('\n');
-    expect(lines[0]).toBe('"channel_id","channel","viewing_hours","sessions","tvs","share_percent"');
-    expect(lines[1]).toBe('"ch-news","News 24","1.75","2","2","77.8"');
+    expect(lines[0]).toBe('"channel","viewing_hours","sessions","tvs","share_percent"');
+    expect(lines[1]).toBe('"News 24","1.75","2","2","77.8"');
     const daily = await api().get('/api/v1/analytics/export').query({ hotelId: hotel.id, from: addDays(today, -6), to: today, report: 'daily' }).set(auth(token)).expect(200);
     expect(daily.text.trim().split('\n')).toHaveLength(8);
     const audit = await db('audit_logs').where('action', 'analytics.export').count<{ n: number }[]>({ n: '*' }).first();

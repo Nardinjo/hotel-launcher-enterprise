@@ -45,7 +45,6 @@ export interface UsageHourRow {
 }
 
 export interface ChannelUsageRow {
-  subject: string;
   label: string;
   viewing_seconds: Num;
   sessions: Num;
@@ -135,19 +134,18 @@ export class AnalyticsRepository {
     return this.usage(hotelIds, from, to).where('kind', 'channel').groupBy('local_hour').orderBy('local_hour').select('local_hour', this.conn.raw('SUM(seconds) as viewing_seconds'));
   }
 
-  /** Channels by viewing time; `limit` null lists them all. */
+  /** Channels by name and viewing time; `limit` null lists them all. */
   channels(hotelIds: string[], from: string, to: string, limit: number | null): Promise<ChannelUsageRow[]> {
     const q = this.usage(hotelIds, from, to)
       .where('kind', 'channel')
-      .groupBy('subject')
+      .groupBy('label')
       .select(
-        'subject',
-        this.conn.raw('MAX(label) as label'),
+        'label',
         this.conn.raw('SUM(seconds) as viewing_seconds'),
         this.conn.raw(`SUM(CASE WHEN ${FIRST_SEGMENT} THEN 1 ELSE 0 END) as sessions`),
         this.conn.raw('COUNT(DISTINCT device_id) as tvs'),
       )
-      .orderByRaw('SUM(seconds) DESC, subject ASC');
+      .orderByRaw('SUM(seconds) DESC, label ASC');
     return limit === null ? q : q.limit(limit);
   }
 

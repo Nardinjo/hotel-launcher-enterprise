@@ -82,8 +82,8 @@ export interface AnalyticsHour {
   viewingSeconds: number;
 }
 
+/** Channels are counted by name, so the same channel in several hotels' lineups is one row. */
 export interface AnalyticsChannel {
-  subject: string;
   label: string;
   viewingSeconds: number;
   sessions: number;

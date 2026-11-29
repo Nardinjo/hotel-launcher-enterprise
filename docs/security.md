@@ -67,6 +67,16 @@ Helmet (strict CSP for the JSON API, frame-ancestors none), CORS allow-list from
 - Message text is shown as plain text on the TV and in the web admin; it is never interpreted as HTML.
 - Sending, scheduling, withdrawing and template changes are recorded in the audit log.
 
+## Analytics
+
+- TVs report which channel was watched and for how long, and which app was opened, with the time. The
+  server stores the TV, its hotel and room, never the guest's name or stay, and reports only totals
+  per hotel, day, hour, channel and app; nothing in the web admin shows what a single room watched.
+- Usage is kept for 400 days and then deleted by the hourly maintenance job.
+- Uploads are idempotent by event id and limited to 500 events, 30 days old at most and not ending
+  in the future, so a TV cannot inflate or backdate figures beyond that window.
+- CSV exports need `analytics.export`, neutralise spreadsheet formulas and are recorded in the audit log.
+
 ## Media and signage
 
 - Library files are public under `/media/library/`, like logos and wallpapers, so TVs can fetch them

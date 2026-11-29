@@ -224,7 +224,7 @@ export class AnalyticsService {
 
   private toChannel(r: Awaited<ReturnType<AnalyticsRepository['channels']>>[number], all: number): AnalyticsChannel {
     const seconds = n(r.viewing_seconds);
-    return { subject: r.subject, label: r.label, viewingSeconds: seconds, sessions: n(r.sessions), tvs: n(r.tvs), sharePercent: percent(seconds, all) ?? 0 };
+    return { label: r.label, viewingSeconds: seconds, sessions: n(r.sessions), tvs: n(r.tvs), sharePercent: percent(seconds, all) ?? 0 };
   }
 
   /** A report table as CSV rows, header first. */
@@ -242,8 +242,8 @@ export class AnalyticsService {
       const rows = await this.repo.channels(ids, params.from, params.to, null);
       const all = rows.reduce((a, r) => a + n(r.viewing_seconds), 0);
       return [
-        ['channel_id', 'channel', 'viewing_hours', 'sessions', 'tvs', 'share_percent'],
-        ...rows.map((r) => this.toChannel(r, all)).map((c) => [c.subject, c.label, hours(c.viewingSeconds), c.sessions, c.tvs, c.sharePercent]),
+        ['channel', 'viewing_hours', 'sessions', 'tvs', 'share_percent'],
+        ...rows.map((r) => this.toChannel(r, all)).map((c) => [c.label, hours(c.viewingSeconds), c.sessions, c.tvs, c.sharePercent]),
       ];
     }
     const rows = await this.repo.apps(ids, params.from, params.to, null);
