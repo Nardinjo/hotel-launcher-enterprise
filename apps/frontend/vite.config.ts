@@ -2,6 +2,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
+import { UI_TEST_ORIGIN } from './tests/ui/server.ts';
 
 /**
  * Content Security Policy for the built web admin: scripts only from this site, so injected markup
@@ -64,6 +65,31 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['tests/setup.ts'],
-    include: ['tests/**/*.test.{ts,tsx}'],
+    coverage: {
+      include: ['src/**'],
+      exclude: ['src/main.tsx', 'src/**/*.d.ts'],
+      reporter: ['text-summary', 'json-summary', 'html'],
+      // A floor, not a goal: CI fails when coverage drops below what the suites reach today.
+      thresholds: { lines: 44, statements: 42, functions: 32, branches: 36 },
+    },
+    projects: [
+      {
+        extends: true,
+        test: { name: 'unit', include: ['tests/**/*.test.{ts,tsx}'], exclude: ['tests/ui/**'] },
+      },
+      {
+        // The whole web admin rendered in jsdom against the real API on a throwaway database.
+        extends: true,
+        test: {
+          name: 'ui',
+          include: ['tests/ui/**/*.test.{ts,tsx}'],
+          setupFiles: ['tests/ui/setup.ts'],
+          globalSetup: ['tests/ui/global-setup.ts'],
+          environmentOptions: { jsdom: { url: UI_TEST_ORIGIN } },
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
+        },
+      },
+    ],
   },
 });

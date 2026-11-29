@@ -80,14 +80,16 @@ See [docs/performance.md](docs/performance.md) for what it measures and recent r
 ## Tests
 
 ```bash
-npm test -w @hle/backend                 # API integration tests on in-memory SQLite
+npm test -w @hle/backend                 # unit, API and API contract tests on in-memory SQLite
 TEST_DATABASE_URL=postgres://user:pass@localhost:5432/hle_test npm test -w @hle/backend   # same suite on PostgreSQL
-npm test -w @hle/frontend                # web admin unit/component tests
+npm test -w @hle/frontend                # web admin unit tests, and UI tests against a real API server
+npm run build && npm run test:e2e        # browser tests (Playwright; once: npx playwright install chromium)
 npm run typecheck
 ```
 
-CI (`.github/workflows/ci.yml`) runs all of the above, the backend suite on PostgreSQL 16, and the
-Android unit tests, lint and debug APK build.
+See [docs/testing.md](docs/testing.md) for each layer, the stress test and coverage. CI
+(`.github/workflows/ci.yml`) runs all of them, the backend suite on PostgreSQL 16, a 100-TV stress
+test with pass/fail limits, and the Android unit tests, lint and debug APK build.
 
 ## Roadmap status
 
@@ -111,8 +113,8 @@ Android unit tests, lint and debug APK build.
 | 16 | Administration: system settings changed at run time (platform name and support contact, password length, sign-in length and lockout, history retention, daily backups), API keys for other systems that act for their creator with chosen permissions and hotels, database backups with download, upload and restore, and a system status page | Done |
 | 17 | Security hardening: two-step sign-in with an authenticator app and recovery codes (optional or required for everyone, admin reset), encryption at rest for stored secrets with key rotation, a tamper-evident audit log (hash chain with an integrity check), HTTPS enforcement with HSTS, token key rotation, JSON-only writes, a block on common passwords, per-user limits on password and two-step changes, a content security policy for the web admin, and a security overview page | Done |
 | 18 | Performance: per-TV and per-user rate limits (a hotel's TVs and staff share one address), cached TV settings with ETags so unchanged settings, channels and guide answer 304 (the launcher keeps an HTTP cache), live fleet changes batched into one socket message a second with compression and patched into the web admin in place, a durable background job queue (alert notifications, hourly clean-ups, daily backup) with retries and a System page view, indexes from a query-plan review, smaller WebP copies of uploaded images for the web admin, pages loaded on demand and virtual tables for long lists, and a load-test tool | Done |
-| 19 | Testing | Next |
-| 20 | Deployment | Planned |
+| 19 | Testing: UI tests of the whole web admin against a real API server, browser end-to-end tests on desktop and phone (Playwright), API contract tests (every route documented, authenticated and permission-checked), unit tests (TOTP against the RFC vectors, configuration, time zones), a stress test with pass/fail limits in CI, and coverage floors | Done |
+| 20 | Deployment | Next |
 
 ## Documentation
 
@@ -120,3 +122,5 @@ Android unit tests, lint and debug APK build.
 - [Security model](docs/security.md)
 - [REST API v1](docs/api.md)
 - [TV provisioning for remote control](docs/tv-provisioning.md)
+- [Testing](docs/testing.md)
+- [Performance](docs/performance.md)

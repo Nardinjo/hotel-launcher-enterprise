@@ -71,7 +71,7 @@ export function AppLayout() {
         </Box>
       </Toolbar>
       <Divider />
-      <Box component="nav" sx={{ flex: 1, overflowY: 'auto', px: 1.5, py: 1 }}>
+      <Box component="nav" aria-label="Main" sx={{ flex: 1, overflowY: 'auto', px: 1.5, py: 1 }}>
         {NAVIGATION.map((section) => {
           const items = section.items.filter((i) => can(...i.permissions));
           if (!items.length) return null;

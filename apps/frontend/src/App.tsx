@@ -7,7 +7,7 @@ import { ForcePasswordChangePage } from './pages/ForcePasswordChangePage';
 import { ForceTwoFactorSetupPage } from './pages/ForceTwoFactorSetupPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { defaultPath } from './utils/navigation';
+import { defaultPath, returnPath } from './utils/navigation';
 import { lazyPage } from './utils/lazyPage';
 
 // Each page is its own chunk, loaded when first opened: the sign-in page and the layout load first.
@@ -60,9 +60,11 @@ function RequireAuth() {
 }
 
 function AnonymousOnly() {
-  const { status } = useAuth();
+  const { status, can } = useAuth();
+  const location = useLocation();
   if (status === 'loading') return <FullScreenLoader />;
-  if (status === 'authenticated') return <Navigate to="/" replace />;
+  // Signing in lands here too: back to the page the user was sent away from, or their home page.
+  if (status === 'authenticated') return <Navigate to={returnPath(location.state) ?? defaultPath(can)} replace />;
   return <Outlet />;
 }
 

@@ -1,0 +1,14 @@
+{
+  "name": "@hle/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser end-to-end tests of the built web admin against the real API",
+  "scripts": {
+    "test": "playwright test -c playwright.config.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

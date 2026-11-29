@@ -44,10 +44,15 @@ function zoneOffsetMs(timeZone: string, at: number): number {
   return Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!) - Math.floor(at / 1000) * 1000;
 }
 
-/** The instant a calendar date (YYYY-MM-DD) begins in an IANA time zone, as ISO. */
+/**
+ * The instant a calendar date (YYYY-MM-DD) begins in an IANA time zone, as ISO. Where the clocks
+ * jump forward at midnight (Havana, Santiago) the day begins when they do, at 01:00 local.
+ */
 export function zonedStartOfDay(timeZone: string, date: string): string {
   const wall = Date.parse(`${date}T00:00:00Z`);
-  let at = wall - zoneOffsetMs(timeZone, wall);
-  at = wall - zoneOffsetMs(timeZone, at);
+  // Midnight under the offset in force before the day and under the one after it; the earliest that
+  // falls on the date is when it begins.
+  const candidates = [wall - zoneOffsetMs(timeZone, wall - 14 * 3_600_000), wall - zoneOffsetMs(timeZone, wall + 14 * 3_600_000)].sort((a, b) => a - b);
+  const at = candidates.find((c) => localDate(timeZone, new Date(c)) === date) ?? candidates[1]!;
   return new Date(at).toISOString();
 }

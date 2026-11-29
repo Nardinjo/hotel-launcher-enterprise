@@ -19,6 +19,13 @@
  *   --prefix <text>     Hardware id prefix; the same prefix re-uses the same TVs (default load)
  *   --out <file>        Also write the results as JSON
  *
+ * Pass/fail limits, for the stress test in CI (exit code 1 when any is missed):
+ *   --check                          No failed heartbeat, settings fetch or admin read, and every revalidation answered 304
+ *   --max-heartbeat-p95 <ms>         Heartbeat acknowledgement
+ *   --max-settings-p95 <ms>          Every TV fetching its settings at once
+ *   --max-read-p95 <ms>              Each web admin read
+ *   --max-admin-messages <n>         Socket messages a second to a watching web admin while TVs send heartbeats
+ *
  * Enrolled TVs are kept in load-test-tvs.json in the system temp folder and re-used by the next
  * run with the same server and prefix, so repeated runs stay within the enrolment rate limit.
  */
@@ -29,7 +36,8 @@ import { parseArgs } from 'node:util';
 import { io, type Socket } from 'socket.io-client';
 import type { DeviceRegistrationResponse, Hotel, Paginated } from '@hle/shared';
 import { API_PREFIX, SOCKET_NAMESPACES } from '@hle/shared';
-import { deviceAuthorization, registerTv } from './lib/tv-client.js';
+import { AdminClient } from './lib/admin-client.js';
+import { connectDeviceSocket, deviceAuthorization, registerTv } from './lib/tv-client.js';
 
 const { values } = parseArgs({
   options: {
@@ -40,6 +48,11 @@ const { values } = parseArgs({
     interval: { type: 'string', default: '5' },
     prefix: { type: 'string', default: 'load' },
     out: { type: 'string' },
+    check: { type: 'boolean', default: false },
+    'max-heartbeat-p95': { type: 'string' },
+    'max-settings-p95': { type: 'string' },
+    'max-read-p95': { type: 'string' },
+    'max-admin-messages': { type: 'string' },
   },
 });
 
@@ -85,27 +98,8 @@ async function pool<T, R>(items: T[], limit: number, fn: (item: T, i: number) =>
   return out;
 }
 
-let accessToken = '';
-async function admin<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${server}${API_PREFIX}${path}`, {
-    method,
-    headers: { authorization: `Bearer ${accessToken}`, ...(body ? { 'content-type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
-  return (await res.json()) as T;
-}
-
-async function signIn(): Promise<void> {
-  const res = await fetch(`${server}${API_PREFIX}/auth/login`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: values.email, password }),
-  });
-  const body = (await res.json()) as { accessToken?: string; challengeToken?: string };
-  if (!res.ok || !body.accessToken) throw new Error(body.challengeToken ? 'This administrator has two-step sign-in; use one without it.' : `Sign-in failed: ${res.status}`);
-  accessToken = body.accessToken;
-}
+let adminClient: AdminClient;
+const admin = <T>(method: string, path: string, body?: unknown): Promise<T> => adminClient.request<T>(method, path, body);
 
 async function enrollmentCode(): Promise<string> {
   const name = 'Load test hotel';
@@ -138,19 +132,8 @@ interface Tv {
   socket: Socket;
 }
 
-function connectTv(reg: DeviceRegistrationResponse): Promise<Tv> {
-  return new Promise((resolve, reject) => {
-    const socket = io(`${server}${SOCKET_NAMESPACES.device}`, { transports: ['websocket'], auth: { deviceId: reg.deviceId, secret: reg.deviceSecret }, reconnection: false });
-    const timer = setTimeout(() => reject(new Error('TV socket did not register in 20 s')), 20_000);
-    socket.once('registered', () => {
-      clearTimeout(timer);
-      resolve({ reg, socket });
-    });
-    socket.once('connect_error', (err) => {
-      clearTimeout(timer);
-      reject(err);
-    });
-  });
+async function connectTv(reg: DeviceRegistrationResponse): Promise<Tv> {
+  return { reg, socket: await connectDeviceSocket(server, reg) };
 }
 
 function heartbeat(tv: Tv, i: number): Promise<number | null> {
@@ -172,11 +155,11 @@ async function timedGet(path: string, headers: Record<string, string>): Promise<
 }
 
 async function main() {
-  await signIn();
+  adminClient = await AdminClient.signIn(server, values.email!, password!);
   const regs = await enrolledTvs();
 
   // A web admin watching the fleet: counts what reaches it.
-  const watcher = io(`${server}${SOCKET_NAMESPACES.admin}`, { transports: ['websocket'], auth: { token: accessToken } });
+  const watcher = io(`${server}${SOCKET_NAMESPACES.admin}`, { transports: ['websocket'], auth: { token: adminClient.accessToken } });
   const received = { messages: 0, devices: 0, bytes: 0, events: {} as Record<string, number> };
   watcher.onAny((event: string, ...args: unknown[]) => {
     received.messages++;
@@ -232,7 +215,7 @@ async function main() {
     const times: number[] = [];
     let failed = 0;
     for (let n = 0; n < 20; n++) {
-      const r = await timedGet(path, { authorization: `Bearer ${accessToken}` });
+      const r = await timedGet(path, { authorization: `Bearer ${adminClient.accessToken}` });
       if (r.status === 200) times.push(r.ms);
       else failed++;
     }
@@ -254,6 +237,43 @@ async function main() {
 
   watcher.close();
   for (const tv of tvs) tv.socket.close();
+
+  const missed = checkLimits(result);
+  if (missed === null) return;
+  if (missed.length) {
+    console.error(`\nStress test FAILED:\n${missed.map((m) => `  - ${m}`).join('\n')}`);
+    process.exitCode = 1;
+  } else console.log('\nStress test passed every limit.');
+}
+
+type Result = {
+  tvs: number;
+  heartbeats: Summary;
+  adminStream: { perSecond: number };
+  configHerd: Summary;
+  configRevalidate: Summary & { notModified: number };
+  adminReads: Record<string, Summary>;
+};
+
+/** The limits given on the command line that this run missed; null when none were given. */
+function checkLimits(r: Result): string[] | null {
+  const limit = (name: string) => (values[name as keyof typeof values] === undefined ? null : Number(values[name as keyof typeof values]));
+  const checks: [boolean, string][] = [];
+  if (values.check) {
+    checks.push([r.heartbeats.failed === 0, `${r.heartbeats.failed} heartbeats got no answer`]);
+    checks.push([r.configHerd.failed === 0, `${r.configHerd.failed} of ${r.tvs} settings fetches failed`]);
+    checks.push([r.configRevalidate.notModified === r.tvs, `${r.configRevalidate.notModified} of ${r.tvs} revalidations answered 304`]);
+    for (const [path, s] of Object.entries(r.adminReads)) checks.push([s.failed === 0, `${s.failed} reads of ${path} failed`]);
+  }
+  const heartbeat = limit('max-heartbeat-p95');
+  if (heartbeat !== null) checks.push([r.heartbeats.p95 <= heartbeat, `heartbeat p95 ${r.heartbeats.p95} ms is over ${heartbeat} ms`]);
+  const settings = limit('max-settings-p95');
+  if (settings !== null) checks.push([r.configHerd.p95 <= settings, `settings p95 ${r.configHerd.p95} ms is over ${settings} ms`]);
+  const read = limit('max-read-p95');
+  if (read !== null) for (const [path, s] of Object.entries(r.adminReads)) checks.push([s.p95 <= read, `${path} p95 ${s.p95} ms is over ${read} ms`]);
+  const messages = limit('max-admin-messages');
+  if (messages !== null) checks.push([r.adminStream.perSecond <= messages, `${r.adminStream.perSecond} socket messages a second to the web admin, over ${messages}`]);
+  return checks.length ? checks.filter(([ok]) => !ok).map(([, why]) => why) : null;
 }
 
 function tally(rs: { status: number }[]): Record<string, number> {

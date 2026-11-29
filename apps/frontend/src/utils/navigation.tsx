@@ -85,3 +85,9 @@ export function defaultPath(can: (...p: PermissionKey[]) => boolean): string {
   for (const section of NAVIGATION) for (const item of section.items) if (can(...item.permissions)) return item.path;
   return '/account';
 }
+
+/** The page a user was sent away from to sign in (see RequireAuth), if it was more than the home page. */
+export function returnPath(state: unknown): string | null {
+  const from = (state as { from?: unknown } | null)?.from;
+  return typeof from === 'string' && from.startsWith('/') && from !== '/' && !from.startsWith('/login') ? from : null;
+}
