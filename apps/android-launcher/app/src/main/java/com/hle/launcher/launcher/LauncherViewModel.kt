@@ -12,6 +12,7 @@ import com.hle.launcher.container
 import com.hle.launcher.guest.GuestContent
 import com.hle.launcher.fleet.FleetState
 import com.hle.launcher.network.ServerStatus
+import com.hle.launcher.welcome.WelcomePlan
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,10 +51,20 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val fleetState: StateFlow<FleetState> = container.fleetConnection.state
 
     /** Hotel content for the home screen; null until the TV is enrolled and has loaded its configuration. */
-    val guestContent: StateFlow<GuestContent?> = combine(container.credentials.credentials, container.guestConfig.config) { creds, config ->
+    val guestContent: StateFlow<GuestContent?> = combine(container.credentials.credentials, container.guestConfig.config, container.welcomeTrigger.picked) { creds, config, picked ->
         if (creds == null || config == null) null
-        else GuestContent.from(config, creds.serverUrl, Locale.getDefault().toLanguageTag()) { name -> app.getString(R.string.welcome_default, name) }
+        else {
+            // The language picked on the welcome screen holds for the rest of that stay.
+            val language = picked?.takeIf { it.stayKey == WelcomePlan.stayKey(config.guest) }?.language
+            GuestContent.from(config, creds.serverUrl, Locale.getDefault().toLanguageTag(), language) { name -> app.getString(R.string.welcome_default, name) }
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Whether the hotel has a welcome screen, for the Hotel guide button. */
+    val hasWelcome: StateFlow<Boolean> = container.guestConfig.config
+        .map { it?.welcome != null }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** Whether the hotel has live TV channels, for the Watch TV button. */
     val hasLiveTv: StateFlow<Boolean> = container.guestConfig.config

@@ -1,11 +1,14 @@
 /** Media library, playlists and the schedules that put them on hotel TVs (signage and screensaver). */
 
-export const MEDIA_KINDS = ['image', 'video'] as const;
+/** Audio is music for the welcome screen; playlists take images and videos only. */
+export const MEDIA_KINDS = ['image', 'video', 'audio'] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 
 export const MEDIA_IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 /** MP4 (H.264/AAC) plays on every Android TV; WebM (VP9) on most. */
 export const MEDIA_VIDEO_MIME_TYPES = ['video/mp4', 'video/webm'] as const;
+/** MP3, AAC, M4A and Ogg; browsers name the same files in several ways. */
+export const MEDIA_AUDIO_MIME_TYPES = ['audio/mpeg', 'audio/mp3', 'audio/aac', 'audio/mp4', 'audio/x-m4a', 'audio/ogg'] as const;
 /**
  * Widths the server makes smaller copies of uploaded images in, for the web admin:
  * `/media/<file>?w=<width>` (WebP when the browser takes it). TVs get the full-size files.
@@ -13,6 +16,7 @@ export const MEDIA_VIDEO_MIME_TYPES = ['video/mp4', 'video/webm'] as const;
 export const IMAGE_VARIANT_WIDTHS = [160, 320, 480, 960, 1440] as const;
 export const MEDIA_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
 export const MEDIA_VIDEO_MAX_BYTES = 1024 * 1024 * 1024;
+export const MEDIA_AUDIO_MAX_BYTES = 100 * 1024 * 1024;
 /** Images are stored fitted inside this, the TV's screen size. */
 export const MEDIA_IMAGE_SIZE = { width: 1920, height: 1080 } as const;
 
@@ -26,12 +30,12 @@ export interface MediaAsset {
   mimeType: string;
   width: number | null;
   height: number | null;
-  /** Videos only, when the file states it. */
+  /** Videos and music, when the file states it. */
   durationSeconds: number | null;
   sizeBytes: number;
   sha256: string;
   url: string;
-  /** A small JPEG for images; null for videos. */
+  /** A small JPEG for images; null for videos and music. */
   thumbnailUrl: string | null;
   /** Playlists that use it. */
   playlistCount: number;

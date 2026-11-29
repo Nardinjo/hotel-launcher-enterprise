@@ -4,6 +4,7 @@ import { appController } from '../controllers/app.controller.js';
 import { deviceController } from '../controllers/device.controller.js';
 import { alertController, dashboardController } from '../controllers/dashboard.controller.js';
 import { hotelController } from '../controllers/hotel.controller.js';
+import { welcomeController } from '../controllers/welcome.controller.js';
 import { requirePermission } from '../middleware/auth.js';
 import { singleFile } from '../middleware/upload.js';
 import { IMAGE_MIME_TYPES, LOGO_MAX_BYTES } from '../services/media.service.js';
@@ -29,6 +30,8 @@ hotelRouter.get('/:hotelId/rooms/:roomId/stays', requirePermission('rooms.read')
 hotelRouter.delete('/:hotelId/rooms/:roomId', requirePermission('rooms.delete'), hotelController.removeRoom);
 hotelRouter.get('/:hotelId/apps', requirePermission('apps.read'), appController.hotelApps);
 hotelRouter.put('/:hotelId/apps/order', requirePermission('apps.manage'), appController.setOrder);
+hotelRouter.get('/:hotelId/welcome', requirePermission('hotels.read'), welcomeController.get);
+hotelRouter.put('/:hotelId/welcome', requirePermission('hotels.update'), welcomeController.update);
 hotelRouter.get('/:hotelId/enrollment-codes', requirePermission('devices.update'), hotelController.listEnrollment);
 hotelRouter.post('/:hotelId/enrollment-codes', requirePermission('devices.update'), hotelController.createEnrollment);
 hotelRouter.delete('/:hotelId/enrollment-codes/:tokenId', requirePermission('devices.update'), hotelController.revokeEnrollment);

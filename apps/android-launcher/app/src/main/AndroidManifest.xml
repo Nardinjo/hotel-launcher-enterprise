@@ -91,6 +91,15 @@
             android:screenOrientation="landscape"
             android:theme="@style/Theme.HotelLauncher.Player" />
 
+        <!-- The hotel's welcome screen, shown when the TV is switched on and from "Hotel guide". -->
+        <activity
+            android:name=".welcome.WelcomeActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="landscape" />
+
         <!-- Asks the checked-in guest before staff may see the screen (remote assistance). -->
         <activity
             android:name=".assist.ConsentActivity"

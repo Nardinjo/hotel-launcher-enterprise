@@ -17,6 +17,8 @@ export interface RaiseAlertInput {
   severity: AlertSeverity;
   message: string;
   details?: Record<string, unknown>;
+  /** Raise even in a maintenance window: for guest requests rather than faults. */
+  ignoreMaintenance?: boolean;
 }
 
 export class AlertService {
@@ -32,12 +34,12 @@ export class AlertService {
 
   /**
    * Raises an alert unless the same device (or, for a hotel-wide alert, the hotel) already has an
-   * unresolved alert of that type, or the hotel is in a maintenance window.
+   * unresolved alert of that type, or the hotel is in a maintenance window (unless `ignoreMaintenance`).
    */
   async raise(input: RaiseAlertInput): Promise<Alert | null> {
     if (input.deviceId && (await this.alerts.findActive(input.deviceId, input.type))) return null;
     if (!input.deviceId && input.hotelId && (await this.alerts.findActiveForHotel(input.hotelId, input.type))) return null;
-    if (input.hotelId && (await alertRules.inMaintenance()).has(input.hotelId)) return null;
+    if (input.hotelId && !input.ignoreMaintenance && (await alertRules.inMaintenance()).has(input.hotelId)) return null;
     const row: AlertRow = {
       id: randomUUID(),
       hotel_id: input.hotelId,

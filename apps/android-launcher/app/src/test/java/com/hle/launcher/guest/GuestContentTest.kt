@@ -68,6 +68,14 @@ class GuestContentTest {
     }
 
     @Test
+    fun `follows the language the guest picked on the welcome screen`() {
+        val withGuest = config.copy(guest = DeviceConfig.Guest(name = "Ben", language = "sq"))
+        val c = GuestContent.from(withGuest, "http://x", "sq", picked = "en") { it }!!
+        assertEquals("Welcome", c.welcome)
+        assertEquals("Welcome, Ben", c.guestGreeting)
+    }
+
+    @Test
     fun `reads the guest from the server config and has no greeting without one`() {
         val parsed = json.decodeFromString(
             DeviceConfig.serializer(),

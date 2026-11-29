@@ -64,6 +64,10 @@ const schema = z
     /** Bearer token Prometheus sends to GET /api/v1/metrics (openssl rand -hex 32). Without it, metrics are off. */
     METRICS_TOKEN: optional(z.string().min(32, 'METRICS_TOKEN must be at least 32 characters (openssl rand -hex 32)')),
 
+    /** Open-Meteo forecast and geocoding APIs for the welcome screen weather (free, no key). Point them at a self-hosted Open-Meteo if you run one. */
+    WEATHER_API_URL: z.url().default('https://api.open-meteo.com'),
+    GEOCODING_API_URL: z.url().default('https://geocoding-api.open-meteo.com'),
+
     BOOTSTRAP_ADMIN_EMAIL: z.string().optional(),
     BOOTSTRAP_ADMIN_PASSWORD: z.string().optional(),
     BOOTSTRAP_ADMIN_NAME: z.string().default('Platform Administrator'),

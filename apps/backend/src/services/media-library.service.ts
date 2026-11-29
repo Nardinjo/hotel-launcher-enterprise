@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, rm } from 'node:fs/promises';
 import {
+  MEDIA_AUDIO_MAX_BYTES,
+  MEDIA_AUDIO_MIME_TYPES,
   MEDIA_IMAGE_MAX_BYTES,
   MEDIA_IMAGE_MIME_TYPES,
   type DeviceMediaSchedule,
@@ -26,7 +28,9 @@ import { HotelRepository } from '../repositories/hotel.repository.js';
 import { isUniqueViolation } from '../utils/db-errors.js';
 import { Errors } from '../utils/errors.js';
 import { localDate, nowIso, parseJson, toIsoRequired } from '../utils/time.js';
+import { AudioError, readAudio } from '../utils/audio.js';
 import { readVideo, VideoError } from '../utils/video.js';
+import { WelcomeRepository } from '../repositories/welcome.repository.js';
 import { appStorage } from './app-storage.js';
 import { auditService } from './audit.service.js';
 import { assertHotelAccess, canAccessHotel, type HotelScope } from './hotel-scope.js';
@@ -40,7 +44,7 @@ export interface UploadedFile {
   size: number;
 }
 
-const assetKind = (kind: string): MediaKind => (kind === 'video' ? 'video' : 'image');
+const assetKind = (kind: string): MediaKind => (kind === 'video' || kind === 'audio' ? kind : 'image');
 
 export function toAsset(r: MediaAssetListRow): MediaAsset {
   return {
@@ -93,7 +97,7 @@ export class MediaLibraryService {
     return toAsset(row);
   }
 
-  /** Stores an uploaded image (resized for TVs) or video (checked, kept as uploaded). */
+  /** Stores an uploaded image (resized for TVs), or a video or music file (checked, kept as uploaded). */
   async upload(actor: Actor, upload: UploadedFile, name?: string): Promise<MediaAsset> {
     const id = randomUUID();
     let row: Parameters<MediaRepository['insertAsset']>[0];
@@ -106,6 +110,21 @@ export class MediaLibraryService {
           ...base, kind: 'image', mime_type: 'image/jpeg', file: image.file, thumbnail_file: image.thumbnail,
           width: image.width, height: image.height, duration_seconds: null, size_bytes: image.sizeBytes, sha256: image.sha256,
         };
+      } else if ((MEDIA_AUDIO_MIME_TYPES as readonly string[]).includes(upload.mimetype)) {
+        if (upload.size > MEDIA_AUDIO_MAX_BYTES) throw Errors.validation([{ path: 'file', message: `Music files can be up to ${MEDIA_AUDIO_MAX_BYTES / 1024 / 1024} MB` }]);
+        let info;
+        try {
+          info = await readAudio(upload.path);
+        } catch (err) {
+          if (err instanceof AudioError) throw Errors.validation([{ path: 'file', message: err.message }]);
+          throw err;
+        }
+        const { sha256, size } = await appStorage.sha256(upload.path);
+        const file = await mediaService.keepLibraryFile(upload.path, sha256, info.container);
+        row = {
+          ...base, kind: 'audio', mime_type: info.mimeType, file, thumbnail_file: null,
+          width: null, height: null, duration_seconds: info.durationSeconds, size_bytes: size, sha256,
+        };
       } else {
         let info;
         try {
@@ -115,7 +134,7 @@ export class MediaLibraryService {
           throw err;
         }
         const { sha256, size } = await appStorage.sha256(upload.path);
-        const file = await mediaService.keepLibraryVideo(upload.path, sha256, info.container);
+        const file = await mediaService.keepLibraryFile(upload.path, sha256, info.container);
         row = {
           ...base, kind: 'video', mime_type: info.container === 'mp4' ? 'video/mp4' : 'video/webm', file, thumbnail_file: null,
           width: info.width, height: info.height, duration_seconds: info.durationSeconds, size_bytes: size, sha256,
@@ -149,6 +168,11 @@ export class MediaLibraryService {
     const playlists = await this.repo.playlistNamesUsing(id);
     if (playlists.length) {
       throw Errors.conflict(`${row.name} is in ${playlists.length === 1 ? 'the playlist' : 'the playlists'} ${playlists.join(', ')}. Remove it there first.`);
+    }
+    const hotels = await new WelcomeRepository().hotelNamesUsing(id);
+    if (hotels.length) {
+      const names = hotels.map((h) => (canAccessHotel(actor.hotelScope, h.id) ? h.name : 'another hotel'));
+      throw Errors.conflict(`${row.name} is on the welcome screen of ${[...new Set(names)].join(', ')}. Remove it there first.`);
     }
     await db.transaction(async (trx) => {
       await this.repo.withTransaction(trx).deleteAsset(id);
@@ -195,6 +219,7 @@ export class MediaLibraryService {
     const ids = [...new Set(input.items.map((i) => i.assetId))];
     const found = await this.repo.assetsByIds(ids);
     if (found.length !== ids.length) throw Errors.validation([{ path: 'items', message: 'One or more media files no longer exist' }]);
+    if (found.some((a) => a.kind === 'audio')) throw Errors.validation([{ path: 'items', message: 'Playlists take images and videos; music is for the welcome screen' }]);
   }
 
   private async savePlaylist(fn: () => Promise<void>): Promise<void> {

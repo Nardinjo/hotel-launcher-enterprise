@@ -88,6 +88,8 @@ dependencies {
     implementation(libs.media3.exoplayer.rtsp)
     implementation(libs.media3.datasource.rtmp)
     implementation(libs.media3.ui)
+    // Wi-Fi QR code on the welcome screen.
+    implementation(libs.zxing.core)
     // org.json ships with Android; the copy pulled in by socket.io would clash with it.
     implementation(libs.socketio.client) {
         exclude(group = "org.json", module = "json")

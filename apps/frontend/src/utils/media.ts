@@ -1,5 +1,5 @@
 import {
-  inWindow, localClock, minuteOfDay, MEDIA_IMAGE_MAX_BYTES, MEDIA_IMAGE_MIME_TYPES, MEDIA_VIDEO_MAX_BYTES, MEDIA_VIDEO_MIME_TYPES,
+  inWindow, localClock, minuteOfDay, MEDIA_AUDIO_MAX_BYTES, MEDIA_AUDIO_MIME_TYPES, MEDIA_IMAGE_MAX_BYTES, MEDIA_IMAGE_MIME_TYPES, MEDIA_VIDEO_MAX_BYTES, MEDIA_VIDEO_MIME_TYPES,
   type MediaPlacement, type MediaSchedule, type PlaylistItemDetail, type ScheduleWindow,
 } from '@hle/shared';
 import { formatBytes } from './format';
@@ -76,8 +76,9 @@ export function scheduleState(s: MediaSchedule, all: MediaSchedule[], at: Date =
 export function fileProblem(f: { name: string; type: string; size: number }): string | null {
   const image = (MEDIA_IMAGE_MIME_TYPES as readonly string[]).includes(f.type);
   const video = (MEDIA_VIDEO_MIME_TYPES as readonly string[]).includes(f.type);
-  if (!image && !video) return `${f.name}: use PNG, JPEG or WebP images, or MP4 or WebM videos.`;
-  const max = image ? MEDIA_IMAGE_MAX_BYTES : MEDIA_VIDEO_MAX_BYTES;
+  const audio = (MEDIA_AUDIO_MIME_TYPES as readonly string[]).includes(f.type);
+  if (!image && !video && !audio) return `${f.name}: use PNG, JPEG or WebP images, MP4 or WebM videos, or MP3, M4A, AAC or Ogg music.`;
+  const max = image ? MEDIA_IMAGE_MAX_BYTES : audio ? MEDIA_AUDIO_MAX_BYTES : MEDIA_VIDEO_MAX_BYTES;
   if (f.size > max) return `${f.name} is larger than ${formatBytes(max)}.`;
   return null;
 }

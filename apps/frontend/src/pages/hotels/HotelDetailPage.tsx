@@ -14,8 +14,9 @@ import { EnrollmentTab } from './EnrollmentTab';
 import { GuestExperienceTab } from './GuestExperienceTab';
 import { HotelFormDialog } from './HotelFormDialog';
 import { RoomsTab } from './RoomsTab';
+import { WelcomeScreenTab } from './WelcomeScreenTab';
 
-const TABS = ['rooms', 'tvs', 'guest', 'enrollment'] as const;
+const TABS = ['rooms', 'tvs', 'guest', 'welcome', 'enrollment'] as const;
 type TabKey = (typeof TABS)[number];
 
 export function HotelDetailPage() {
@@ -72,14 +73,16 @@ export function HotelDetailPage() {
               </CardContent>
             </Card>
           )}
-          <Tabs value={tab} onChange={(_e, v: TabKey) => setParams({ tab: v }, { replace: true })} sx={{ mb: 2 }}>
+          <Tabs value={tab} onChange={(_e, v: TabKey) => setParams({ tab: v }, { replace: true })} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 2 }}>
             <Tab value="rooms" label="Rooms" />
             <Tab value="tvs" label="TVs" />
             <Tab value="guest" label="Guest experience" />
+            <Tab value="welcome" label="Welcome screen" />
             {can('devices.update') && <Tab value="enrollment" label="Enrollment codes" />}
           </Tabs>
           {tab === 'rooms' && <RoomsTab hotel={h} />}
           {tab === 'guest' && <GuestExperienceTab hotel={h} canEdit={can('hotels.update')} />}
+          {tab === 'welcome' && <WelcomeScreenTab hotel={h} canEdit={can('hotels.update')} />}
           {tab === 'tvs' && <DeviceTable hotelId={h.id} />}
           {tab === 'enrollment' && can('devices.update') && <EnrollmentTab hotelId={h.id} canManage />}
           <HotelFormDialog open={editing} hotel={h} onClose={() => setEditing(false)} />

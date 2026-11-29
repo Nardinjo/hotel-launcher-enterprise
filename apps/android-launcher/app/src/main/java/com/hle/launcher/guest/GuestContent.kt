@@ -21,16 +21,17 @@ data class GuestContent(
 ) {
     companion object {
         /**
-         * Picks the welcome message in the checked-in guest's language, else the TV's language when
+         * Picks the welcome message in the language the guest chose on the welcome screen
+         * ([picked]), else the checked-in guest's language, else the TV's language when
          * the hotel offers it (matching "en-GB" to "en"), else the hotel's default language, else a
          * generic greeting.
          */
-        fun from(config: DeviceConfig, serverUrl: String, locale: String, fallbackWelcome: (String) -> String): GuestContent? {
+        fun from(config: DeviceConfig, serverUrl: String, locale: String, picked: String? = null, fallbackWelcome: (String) -> String): GuestContent? {
             val hotel = config.hotel ?: return null
             val guest = config.guest
-            val preferred = listOfNotNull(guest?.language, locale, locale.substringBefore('-'), hotel.defaultLanguage)
+            val preferred = listOfNotNull(picked, guest?.language, locale, locale.substringBefore('-'), hotel.defaultLanguage)
             val language = preferred.firstOrNull { !hotel.welcomeMessages[it].isNullOrBlank() }
-            val greetingLanguage = guest?.language ?: preferred.firstOrNull { GuestGreeting.supports(it) } ?: hotel.defaultLanguage
+            val greetingLanguage = picked ?: guest?.language ?: preferred.firstOrNull { GuestGreeting.supports(it) } ?: hotel.defaultLanguage
             return GuestContent(
                 hotelName = hotel.name,
                 timezone = hotel.timezone,

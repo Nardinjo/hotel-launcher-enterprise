@@ -1,12 +1,17 @@
 import { Box } from '@mui/material';
+import MusicNoteOutlined from '@mui/icons-material/MusicNoteOutlined';
 import PlayCircleOutline from '@mui/icons-material/PlayCircleOutlined';
 import type { MediaAsset } from '@hle/shared';
 
-/** A 16:9 preview of a library item: the image thumbnail, or the video's first frame. */
+/** A 16:9 preview of a library item: the image thumbnail, the video's first frame, or a note for music. */
 export function MediaThumb({ asset, height }: { asset: MediaAsset; height?: number }) {
   return (
     <Box sx={{ position: 'relative', aspectRatio: '16 / 9', height, bgcolor: 'common.black', borderRadius: 1, overflow: 'hidden', flexShrink: 0 }}>
-      {asset.kind === 'image' ? (
+      {asset.kind === 'audio' ? (
+        <Box sx={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: 'grey.400' }}>
+          <MusicNoteOutlined fontSize="large" aria-label="Music" />
+        </Box>
+      ) : asset.kind === 'image' ? (
         <Box component="img" src={asset.thumbnailUrl ?? asset.url} alt="" loading="lazy" sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
       ) : (
         <>

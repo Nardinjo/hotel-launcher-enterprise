@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { MEDIA_IMAGE_MIME_TYPES, MEDIA_VIDEO_MAX_BYTES, MEDIA_VIDEO_MIME_TYPES } from '@hle/shared';
+import { MEDIA_AUDIO_MIME_TYPES, MEDIA_IMAGE_MIME_TYPES, MEDIA_VIDEO_MAX_BYTES, MEDIA_VIDEO_MIME_TYPES } from '@hle/shared';
 import { mediaController } from '../controllers/media.controller.js';
 import { requirePermission } from '../middleware/auth.js';
 import { singleFile } from '../middleware/upload.js';
@@ -11,7 +11,7 @@ mediaRouter.get('/assets', requirePermission('media.read'), mediaController.list
 mediaRouter.post(
   '/assets',
   requirePermission('media.manage'),
-  singleFile('file', MEDIA_VIDEO_MAX_BYTES, [...MEDIA_IMAGE_MIME_TYPES, ...MEDIA_VIDEO_MIME_TYPES], { diskDir: MEDIA_UPLOAD_DIR }),
+  singleFile('file', MEDIA_VIDEO_MAX_BYTES, [...MEDIA_IMAGE_MIME_TYPES, ...MEDIA_VIDEO_MIME_TYPES, ...MEDIA_AUDIO_MIME_TYPES], { diskDir: MEDIA_UPLOAD_DIR }),
   mediaController.upload,
 );
 mediaRouter.get('/assets/:id', requirePermission('media.read'), mediaController.getAsset);

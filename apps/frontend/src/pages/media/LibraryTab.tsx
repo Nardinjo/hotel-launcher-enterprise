@@ -7,7 +7,7 @@ import UploadOutlined from '@mui/icons-material/UploadOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import SearchIcon from '@mui/icons-material/Search';
-import { MEDIA_IMAGE_MIME_TYPES, MEDIA_VIDEO_MIME_TYPES, type MediaAsset, type MediaKind } from '@hle/shared';
+import { MEDIA_AUDIO_MIME_TYPES, MEDIA_IMAGE_MIME_TYPES, MEDIA_VIDEO_MIME_TYPES, type MediaAsset, type MediaKind } from '@hle/shared';
 import { errorMessage, toApiError } from '../../api/client';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { QueryState } from '../../components/QueryState';
@@ -18,7 +18,7 @@ import { formatBytes, formatRelative } from '../../utils/format';
 import { fileProblem, formatSeconds } from '../../utils/media';
 import { MediaThumb } from './MediaThumb';
 
-const ACCEPT = [...MEDIA_IMAGE_MIME_TYPES, ...MEDIA_VIDEO_MIME_TYPES].join(',');
+const ACCEPT = [...MEDIA_IMAGE_MIME_TYPES, ...MEDIA_VIDEO_MIME_TYPES, ...MEDIA_AUDIO_MIME_TYPES, '.mp3', '.m4a', '.aac', '.ogg'].join(',');
 
 /** An upload error in one line, without the generic prefix when the server only objects to the file. */
 const uploadError = (name: string, err: unknown) => {
@@ -109,6 +109,7 @@ export function LibraryTab() {
           <ToggleButton value="">All</ToggleButton>
           <ToggleButton value="image">Images</ToggleButton>
           <ToggleButton value="video">Videos</ToggleButton>
+          <ToggleButton value="audio">Music</ToggleButton>
         </ToggleButtonGroup>
         {manage && (
           <>
@@ -136,7 +137,7 @@ export function LibraryTab() {
         {rows.length === 0 ? (
           <Card>
             <Box sx={{ py: 8, px: 2, textAlign: 'center', color: 'text.secondary' }}>
-              {search || kind ? 'Nothing matches.' : 'No media yet. Upload images (PNG, JPEG, WebP) and videos (MP4, WebM) to build playlists for hotel TVs.'}
+              {search || kind ? 'Nothing matches.' : 'No media yet. Upload images (PNG, JPEG, WebP) and videos (MP4, WebM) to build playlists for hotel TVs, and music (MP3, M4A, AAC, Ogg) for welcome screens.'}
             </Box>
           </Card>
         ) : (
@@ -148,10 +149,10 @@ export function LibraryTab() {
                   <CardContent sx={{ flex: 1, pb: 1 }}>
                     <Typography variant="subtitle2" noWrap title={a.name}>{a.name}</Typography>
                     <Typography variant="caption" color="text.secondary" component="div">
-                      {[a.kind === 'video' ? `Video · ${formatSeconds(a.durationSeconds)}` : 'Image', a.width && a.height ? `${a.width}×${a.height}` : null, formatBytes(a.sizeBytes)].filter(Boolean).join(' · ')}
+                      {[a.kind === 'video' ? `Video · ${formatSeconds(a.durationSeconds)}` : a.kind === 'audio' ? (a.durationSeconds ? `Music · ${formatSeconds(a.durationSeconds)}` : 'Music') : 'Image', a.width && a.height ? `${a.width}×${a.height}` : null, formatBytes(a.sizeBytes)].filter(Boolean).join(' · ')}
                     </Typography>
                     <Typography variant="caption" color="text.secondary" component="div">
-                      {a.playlistCount ? `In ${a.playlistCount} ${a.playlistCount === 1 ? 'playlist' : 'playlists'}` : 'Not in a playlist'} · added {formatRelative(a.createdAt)}
+                      {a.kind === 'audio' ? 'For welcome screens' : a.playlistCount ? `In ${a.playlistCount} ${a.playlistCount === 1 ? 'playlist' : 'playlists'}` : 'Not in a playlist'} · added {formatRelative(a.createdAt)}
                     </Typography>
                   </CardContent>
                   {manage && (
@@ -172,7 +173,7 @@ export function LibraryTab() {
       <ConfirmDialog
         open={!!deleting}
         title={`Delete ${deleting?.name ?? ''}?`}
-        message="It is removed from the library. TVs are not affected, because it is not in any playlist."
+        message="It is removed from the library. TVs are not affected, because no playlist or welcome screen uses it."
         confirmLabel="Delete"
         destructive
         onConfirm={() => removeAsset.mutateAsync(deleting!.id)}

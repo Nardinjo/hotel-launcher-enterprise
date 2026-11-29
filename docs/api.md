@@ -144,7 +144,7 @@ other hotels answer 404.
 
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, `guest` (`{ name, language, departureDate }` of the checked-in guest, or null), and `branding`: the live theme settings with `themeId`, `version`, the resolved `accentColor` and `wallpaperUrls` (the built-in look when the hotel has no published theme), `iptv`: `{ lineupId, version, channelCount, guideUpdatedAt }` of the hotel's channel lineup, or null, and `apps`: the hotel's apps in home-screen order (`appId`, `packageName`, `label`, `iconUrl`, `showOnHome`, and `release` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, or null to only show the app where it is installed), and `ota`: the launcher update a running campaign offers this TV (`campaignId`, `build` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, and the hotel-local `windowStart`/`windowEnd`, equal for any time), or null, and `media`: the signage and screensaver schedules that reach the TV and have not ended (`id`, `placement`, `startDate`, `endDate`, `daysOfWeek`, `startTime`, `endTime`, `idleMinutes`, `priority`, and `items` with `assetId`, `kind`, `url`, `sha256`, `sizeBytes`, `durationSeconds`), in the hotel's time zone, and `messages`: the messages showing on the TV now, newest first, in its guest's language with `{guest}` and `{room}` filled in (`id`, `kind`, `title`, `body`, `sentAt`, `expiresAt`, `read`); fetching marks them delivered |
+| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, `guest` (`{ name, language, departureDate, stayId }` of the checked-in guest, or null), `welcome`: the hotel's welcome screen (`DeviceWelcome`, see [Welcome screen](#welcome-screen)) or null while it is off, and `branding`: the live theme settings with `themeId`, `version`, the resolved `accentColor` and `wallpaperUrls` (the built-in look when the hotel has no published theme), `iptv`: `{ lineupId, version, channelCount, guideUpdatedAt }` of the hotel's channel lineup, or null, and `apps`: the hotel's apps in home-screen order (`appId`, `packageName`, `label`, `iconUrl`, `showOnHome`, and `release` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, or null to only show the app where it is installed), and `ota`: the launcher update a running campaign offers this TV (`campaignId`, `build` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, and the hotel-local `windowStart`/`windowEnd`, equal for any time), or null, and `media`: the signage and screensaver schedules that reach the TV and have not ended (`id`, `placement`, `startDate`, `endDate`, `daysOfWeek`, `startTime`, `endTime`, `idleMinutes`, `priority`, and `items` with `assetId`, `kind`, `url`, `sha256`, `sizeBytes`, `durationSeconds`), in the hotel's time zone, and `messages`: the messages showing on the TV now, newest first, in its guest's language with `{guest}` and `{room}` filled in (`id`, `kind`, `title`, `body`, `sentAt`, `expiresAt`, `read`); fetching marks them delivered |
 | GET | `/device/channels` | Device | `DeviceChannelList`: `lineupId`, `version` and the lineup's enabled channels in number order (`id`, `number`, `name`, `streamUrl`, `logoUrl`, `category`, `language`). Fetch again when `iptv.version` changes |
 | GET | `/device/epg?hours=24` | Device | `Guide` from an hour ago for `hours` (1–48) more: `programmes` with `channelId`, `title`, `description`, `category`, `start`, `end`. Fetch again when `iptv.guideUpdatedAt` changes |
 
@@ -156,6 +156,8 @@ the guide's `from`/`to`, do not count as changes). Each TV may make 120 requests
 | GET | `/device/ota/builds/:buildId/apk` | Device | The launcher build a campaign offers this TV (404 otherwise), with `X-Checksum-Sha256` |
 | POST | `/device/ota/report` | Device | Body: `campaignId`, `state` (`downloading`, `installing`, `updated`, `failed`, `needs_device_owner`), optional `error`. 404 for a campaign that does not include the TV's hotel. Answers 204 |
 | POST | `/device/messages/:id/read` | Device | The guest opened the message, or acknowledged an emergency broadcast. 404 when it was not sent to this TV. Answers 204 |
+| GET | `/device/weather` | Device | `WeatherReport` for the hotel's welcome screen: `temperature`, `high`, `low` (rounded, in `unit`), `unit` (`celsius` or `fahrenheit`), `condition` (`clear`, `partly_cloudy`, `cloudy`, `fog`, `drizzle`, `rain`, `snow`, `showers`, `thunderstorm`), `isDay`, `observedAt`. 204 when the hotel shows no weather, 503 `WEATHER_UNAVAILABLE` when Open-Meteo cannot be reached and no report from the last 6 hours is kept. The server asks Open-Meteo at most every 30 minutes per place |
+| POST | `/device/reception-call` | Device | The guest pressed "Call reception": raises a `guest_call_request` alert (warning, even in a maintenance window) for staff to call the room back, with its notifications. Answers `{ status: requested }`, or `{ status: pending }` while the TV's earlier request is still open. 409 when the hotel's welcome screen has no call button |
 | POST | `/device/usage` | Device | `{ events: UsageEventInput[] }`, up to 500: `{ id, kind: channel or app, subject (channel id or package), label, startedAt, seconds }`. Answers `{ accepted, duplicates, ignored }`; ids already received count as duplicates, events older than 30 days or ending in the future are ignored |
 
 Media files are served at `/media/...` (outside `/api/v1`), public and cached as immutable, with
@@ -495,11 +497,11 @@ user's hotel access (404 outside it). Reading needs `media.read`, changes `media
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/media/assets?kind=&search=` | `MediaAsset[]`, newest first. `kind` is `image` or `video` |
-| POST | `/media/assets` | Multipart, field `file`, optional `name`. PNG, JPEG or WebP up to 25 MB, fitted inside 1920×1080 and stored as JPEG with a 320×180 thumbnail; MP4 or WebM up to 1 GB, kept as uploaded after its size and length are read from the file. 422 for anything else |
+| GET | `/media/assets?kind=&search=` | `MediaAsset[]`, newest first. `kind` is `image`, `video` or `audio` |
+| POST | `/media/assets` | Multipart, field `file`, optional `name`. PNG, JPEG or WebP up to 25 MB, fitted inside 1920×1080 and stored as JPEG with a 320×180 thumbnail; MP4 or WebM up to 1 GB, kept as uploaded after its size and length are read from the file; MP3, AAC, M4A or Ogg music up to 100 MB (for the welcome screen; playlists take images and videos only). 422 for anything else |
 | GET | `/media/assets/:id` | `MediaAsset` |
 | PATCH | `/media/assets/:id` | Body `{ name }` |
-| DELETE | `/media/assets/:id` | 409 while a playlist uses it |
+| DELETE | `/media/assets/:id` | 409 while a playlist or a hotel's welcome screen uses it |
 | GET | `/media/playlists` | `Playlist[]` with their items and assets |
 | POST | `/media/playlists` | Body `{ name, items: [{ assetId, durationSeconds }] }`, up to 100 items; `durationSeconds` (3–600) is how long an image shows, videos play to the end. Names are unique (409) |
 | GET | `/media/playlists/:id` | `Playlist` |
@@ -532,6 +534,44 @@ own clock what plays. Every change to a schedule, to a playlist a hotel plays, o
 Recorded actions: `media.upload`, `media.rename`, `media.delete`, `playlist.create`,
 `playlist.update`, `playlist.delete`, `media_schedule.create`, `media_schedule.update`,
 `media_schedule.delete`.
+
+## Welcome screen
+
+The screen a hotel's TVs show at power-on, one per hotel. It uses the hotel's own guest settings
+(welcome messages, languages, Wi-Fi, check-out time, phone, logo and theme) and adds what is below.
+Reading needs `hotels.read`, changing `hotels.update`; hotels outside the user's access are 404.
+
+| Method | Path | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/hotels/:hotelId/welcome` | `hotels.read` | `WelcomeScreen`: `hotelId`, `settings` (`WelcomeScreenSettings`, the defaults until first saved), `assets` (the library files the settings name, by id: `name`, `kind`, `url`, `thumbnailUrl`), `updatedBy`, `updatedAt` |
+| PUT | `/hotels/:hotelId/welcome` | `hotels.update` | Body: the whole `WelcomeScreenSettings`. 422 when a file is missing or of the wrong kind. Pushes `configChanged` to the hotel's TVs |
+| GET | `/welcome/weather?latitude=&longitude=&unit=` | `hotels.read` | `WeatherReport` for a place, for the preview. 503 `WEATHER_UNAVAILABLE` when Open-Meteo cannot be reached |
+| GET | `/welcome/geocode?q=&language=` | `hotels.update` | Up to 8 places matching a name (`name`, `label`, `latitude`, `longitude`, `timezone`), from Open-Meteo geocoding |
+
+`WelcomeScreenSettings`, each part with its own switch:
+
+- `enabled`; `showOn`: `every_power_on` or `new_guest` (once per stay, at the first power-on after check-in).
+- `photoAssetId`: library image behind the screen (null for the theme wallpaper); `showGuestName`, `showRoomNumber`.
+- `wifi`: `{ enabled, showQr, security: WPA | WEP | nopass }`, for the hotel's guest Wi-Fi. The QR code joins phones to the network.
+- `clock`: `{ enabled }`; `weather`: `{ enabled, latitude, longitude, locationName, unit }`.
+- `checkOut`: `{ enabled }` (the hotel's check-out time); `breakfast`: `{ enabled, startTime, endTime, note }`.
+- `reception`: `{ enabled, phone (empty for the hotel's phone), extension, callButton }`.
+- `tiles`: up to 8 of `{ id, kind (hotel_info, dining, spa, nearby, custom), enabled, title, body, imageAssetId, items: [{ name, description, price }] }`. Empty titles of built-in kinds use the kind's name in each language.
+- `promotions`: up to 20 of `{ id, enabled, title, body, imageAssetId, startDate, endDate, daysOfWeek, startTime, endTime }`, shown on their days until their end time.
+- `intro`: `{ mode: none | video | music, videoAssetId, musicAssetId, volumePercent, maxSeconds (5–600) }`: a video before the screen, or music under it.
+- `languageSwitcher`: `{ enabled }`, among the hotel's guest languages.
+
+Text fields (`title`, `body`, `note`, `name`, `description`) are objects by language code, e.g.
+`{ "en": "Spa", "de": "Wellness" }`; a missing language falls back to the hotel's default language.
+
+`DeviceWelcome` in `DeviceConfig.welcome` is what the TV renders: `photoUrl`, `wifi` (`ssid`,
+`password`, `security`, `showQr`, `qrPayload`), `showClock`, `weather` (`unit`, `locationName`; fetch
+`GET /device/weather`), `checkOutTime`, `breakfast`, `reception`, enabled `tiles` with `imageUrl` and
+titles in every offered language, `promotions` that have not ended (the TV shows today's), `intro`
+(`mode`, `url`, `volumePercent`, `maxSeconds`), `languages`, `languageSwitcher`, and `labels`: the
+screen's own words in each offered language.
+
+Recorded action: `welcome.update`.
 
 ## Realtime (Socket.IO)
 
