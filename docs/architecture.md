@@ -1,0 +1,54 @@
+# Architecture
+
+## Backend (`apps/backend`)
+
+Layered, with dependencies pointing inwards:
+
+```
+routes → controllers → services → repositories → database (Knex)
+                          ↘ realtime event bus → socket (Socket.IO)
+```
+
+- **routes/** wire URLs to controllers and attach `authenticate` / `requirePermission` middleware.
+- **controllers/** parse and validate input with zod (`utils/validation.ts`), call one service method, shape the HTTP response.
+- **services/** hold business rules: password policy, lockout, token rotation, privilege-escalation guards, auditing. Services never touch `req`/`res`; they receive a `RequestContext` (actor, IP, user agent, request id).
+- **repositories/** are the only code that writes SQL. Each accepts a connection or transaction so services can compose atomic changes.
+- **models/** define row types and row → API mappers.
+- **database/** holds the Knex instance, bundled migrations and the bootstrap (migrate, sync permissions/roles, create first admin).
+- **realtime/event-bus.ts** is an in-process typed event bus. Services emit domain events (`audit.created`, `session.revoked`, `user.access_changed`); the socket layer fans them out.
+- **socket/** hosts Socket.IO namespaces. `/admin` authenticates with the access token. `/device` is reserved for TVs (Phase 5).
+- **jobs/** contains periodic maintenance (stale refresh-token purge).
+
+### Database portability
+
+SQLite (development, tests) and PostgreSQL (production) run the same migrations. Conventions that keep them compatible:
+
+- Primary keys are UUID strings generated in the application.
+- Timestamps are written as ISO-8601 UTC strings and normalised on read (`utils/time.ts`).
+- Case-insensitive search uses `LOWER(col) LIKE ? ESCAPE '\'` with user input escaped.
+- JSON columns are written as strings and parsed on read.
+
+The backend test suite runs against both engines in CI.
+
+## Shared contracts (`packages/shared`)
+
+The permission catalog, built-in roles, request/response types, password policy and socket event
+maps live here, so the API, web admin and (by mirroring) the launcher agree on one definition.
+
+## Web admin (`apps/frontend`)
+
+```
+src/api        typed REST clients (axios)
+src/services   session store (in-memory access token, refresh single-flight), socket singleton
+src/context    AuthContext (user, permissions, can()), ThemeModeContext (light/dark/system)
+src/hooks      React Query hooks and mutations, socket hook, debounce
+src/layouts    AppLayout (navigation filtered by permission), AuthLayout
+src/components reusable UI: PageHeader, ConfirmDialog, QueryState, SortableHeader, PasswordField…
+src/pages      feature pages
+```
+
+## Android launcher (`apps/android-launcher`)
+
+Single `app` module organised by feature package (`launcher`, `settings`, `network`, `database`,
+`device`, `boot`). Feature packages for wallpaper, apps, remote, OTA, IPTV and player are added with
+the phases that implement them. Dependencies are wired in `AppContainer`.

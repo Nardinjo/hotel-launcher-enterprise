@@ -1,3 +1,76 @@
 # Hotel Launcher Enterprise
 
-Centralized management platform for hotel Android TV fleets.
+Centralized management for hotel Android TV fleets: authentication and RBAC, live device
+monitoring, remote commands, branding, IPTV, app distribution, OTA updates, messaging and analytics.
+
+The platform is built in phases. See [Roadmap status](#roadmap-status) for what is implemented.
+
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
+| `packages/shared` | TypeScript types, the permission catalog and API/socket contracts shared by server and web admin |
+| `apps/backend` | Node.js + Express + Socket.IO REST API (`/api/v1`). Knex with SQLite for development and PostgreSQL for production |
+| `apps/frontend` | Web admin: React, TypeScript, Vite, Material UI, React Query, React Hook Form |
+| `apps/android-launcher` | Android TV home-screen launcher in Kotlin (Leanback, Retrofit, Room, WorkManager) |
+| `docs/` | Architecture, security model and API reference |
+
+## Quick start (development)
+
+Requirements: Node.js 20.11+ (22 recommended). Android work needs Android Studio or the Android SDK with JDK 17.
+
+```bash
+npm install
+npm run build -w @hle/shared
+
+# API
+cp apps/backend/.env.example apps/backend/.env
+# edit apps/backend/.env: set JWT_ACCESS_SECRET (openssl rand -base64 48)
+# and BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_ADMIN_PASSWORD for the first administrator
+npm run dev:backend        # http://localhost:4000/api/v1/health
+
+# Web admin (proxies /api and /socket.io to the API)
+npm run dev:frontend       # http://localhost:5173
+```
+
+The first administrator is created on start only when the user table is empty. You can also run
+`npm run create-admin -w @hle/backend -- --email you@hotel.com --name "Your Name"`.
+
+### Android TV launcher
+
+```bash
+cd apps/android-launcher
+./gradlew assembleDebug             # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest lintDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Pass `-Phle.serverUrl=https://tv.hotel.example` to bake a default server address into the build.
+On the TV, choose **Server settings** on the home screen to enter or change it; the launcher tests
+the address against `/api/v1/health` before saving.
+
+## Tests
+
+```bash
+npm test -w @hle/backend                 # API integration tests on in-memory SQLite
+TEST_DATABASE_URL=postgres://user:pass@localhost:5432/hle_test npm test -w @hle/backend   # same suite on PostgreSQL
+npm test -w @hle/frontend                # web admin unit/component tests
+npm run typecheck
+```
+
+CI (`.github/workflows/ci.yml`) runs all of the above, the backend suite on PostgreSQL 16, and the
+Android unit tests, lint and debug APK build.
+
+## Roadmap status
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 1 | Authentication, JWT, refresh tokens, roles, permissions, audit log | Done |
+| 2 | Dashboard | Next |
+| 3–20 | Hotels, rooms, fleet, commands, branding, IPTV, apps, OTA, monitoring, remote assistance, media, messaging, analytics, administration, security hardening, performance, testing, deployment | Planned |
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Security model](docs/security.md)
+- [REST API v1](docs/api.md)

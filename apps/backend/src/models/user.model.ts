@@ -1,0 +1,37 @@
+import type { RoleSummary, User, UserStatus } from '@hle/shared';
+import { toIso, toIsoRequired } from '../utils/time.js';
+
+export interface UserRow {
+  id: string;
+  email: string;
+  full_name: string;
+  password_hash: string;
+  status: 'active' | 'disabled';
+  must_change_password: boolean | number;
+  failed_login_attempts: number;
+  locked_until: string | Date | null;
+  last_login_at: string | Date | null;
+  password_changed_at: string | Date;
+  created_at: string | Date;
+  updated_at: string | Date;
+}
+
+export function effectiveStatus(row: Pick<UserRow, 'status' | 'locked_until'>, now = new Date()): UserStatus {
+  if (row.status === 'disabled') return 'disabled';
+  if (row.locked_until && new Date(row.locked_until).getTime() > now.getTime()) return 'locked';
+  return 'active';
+}
+
+export function toUser(row: UserRow, roles: RoleSummary[]): User {
+  return {
+    id: row.id,
+    email: row.email,
+    fullName: row.full_name,
+    status: effectiveStatus(row),
+    roles,
+    mustChangePassword: Boolean(row.must_change_password),
+    lastLoginAt: toIso(row.last_login_at),
+    createdAt: toIsoRequired(row.created_at),
+    updatedAt: toIsoRequired(row.updated_at),
+  };
+}

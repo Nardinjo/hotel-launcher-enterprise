@@ -1,0 +1,14 @@
+import { rateLimit, type Options } from 'express-rate-limit';
+import { env } from '../config/env.js';
+import { Errors } from '../utils/errors.js';
+
+const handler: Options['handler'] = (_req, _res, next) => next(Errors.tooManyRequests());
+const skip = () => env.NODE_ENV === 'test';
+
+/** Global API limiter per client IP. */
+export const apiLimiter = rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: 'draft-8', legacyHeaders: false, handler, skip });
+
+/** Login attempts per IP. Per-account lockout is enforced separately in AuthService. */
+export const loginLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, handler, skip });
+
+export const refreshLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false, handler, skip });

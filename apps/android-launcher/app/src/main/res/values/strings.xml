@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hotel Launcher</string>
+    <string name="status_not_configured">Not connected to a management server</string>
+    <string name="status_checking">Connecting to %1$s…</string>
+    <string name="status_online">Connected to %1$s</string>
+    <string name="status_offline">Cannot reach %1$s</string>
+    <string name="action_server_settings">Server settings</string>
+    <string name="settings_title">Management server</string>
+    <string name="settings_description">Enter the address of the Hotel Launcher Enterprise server, for example https://tv.hotel.example or http://192.168.1.10:4000</string>
+    <string name="settings_breadcrumb">Settings</string>
+    <string name="settings_url_label">Server address</string>
+    <string name="settings_test_and_save">Test and save</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_invalid_url">That address is not valid. Use http:// or https:// followed by a host name or IP address.</string>
+    <string name="settings_unreachable">The server did not answer: %1$s</string>
+    <string name="settings_saved">Connected. Server address saved.</string>
+    <string name="device_info">Model %1$s · Android %2$s · Launcher %3$s</string>
+</resources>

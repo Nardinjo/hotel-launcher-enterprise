@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hotel networks often run the management server on a private LAN address without a public
+     certificate. Cleartext is allowed so installers can point TVs at such servers; production
+     deployments should use HTTPS (Let's Encrypt or an internal CA installed on the TVs). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#0B1220</color>
+    <color name="surface">#111A2E</color>
+    <color name="primary">#2563EB</color>
+    <color name="text_primary">#E2E8F0</color>
+    <color name="text_secondary">#94A3B8</color>
+    <color name="status_online">#34D399</color>
+    <color name="status_offline">#F87171</color>
+    <color name="status_unknown">#94A3B8</color>
+</resources>
