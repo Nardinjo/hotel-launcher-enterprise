@@ -53,6 +53,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         else GuestContent.from(config, creds.serverUrl, Locale.getDefault().toLanguageTag()) { name -> app.getString(R.string.welcome_default, name) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Whether the hotel has live TV channels, for the Watch TV button. */
+    val hasLiveTv: StateFlow<Boolean> = container.guestConfig.config
+        .map { (it?.iptv?.channelCount ?: 0) > 0 }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     /** Logo bitmap for the current content; reloaded only when the URL changes. */
     val logo: StateFlow<Bitmap?> = guestContent
         .map { it?.logoUrl }

@@ -64,6 +64,14 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.work.runtime.ktx)
+    implementation(libs.androidx.recyclerview)
+    // Live TV: HLS, DASH, RTSP, RTMP and MPEG-TS over HTTP or UDP multicast.
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.exoplayer.dash)
+    implementation(libs.media3.exoplayer.rtsp)
+    implementation(libs.media3.datasource.rtmp)
+    implementation(libs.media3.ui)
     // org.json ships with Android; the copy pulled in by socket.io would clash with it.
     implementation(libs.socketio.client) {
         exclude(group = "org.json", module = "json")

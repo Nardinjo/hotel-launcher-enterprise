@@ -134,7 +134,9 @@ other hotels answer 404.
 
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, `guest` (`{ name, language, departureDate }` of the checked-in guest, or null), and `branding`: the live theme settings with `themeId`, `version`, the resolved `accentColor` and `wallpaperUrls` (the built-in look when the hotel has no published theme) |
+| GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, `guest` (`{ name, language, departureDate }` of the checked-in guest, or null), and `branding`: the live theme settings with `themeId`, `version`, the resolved `accentColor` and `wallpaperUrls` (the built-in look when the hotel has no published theme), and `iptv`: `{ lineupId, version, channelCount, guideUpdatedAt }` of the hotel's channel lineup, or null |
+| GET | `/device/channels` | Device | `DeviceChannelList`: `lineupId`, `version` and the lineup's enabled channels in number order (`id`, `number`, `name`, `streamUrl`, `logoUrl`, `category`, `language`). Fetch again when `iptv.version` changes |
+| GET | `/device/epg?hours=24` | Device | `Guide` from an hour ago for `hours` (1–48) more: `programmes` with `channelId`, `title`, `description`, `category`, `start`, `end`. Fetch again when `iptv.guideUpdatedAt` changes |
 
 Media files are served at `/media/...` (outside `/api/v1`), public and cached as immutable; logo names
 change with their content.
@@ -167,6 +169,35 @@ null for each hotel's own), `overlayPercent` (0–80, darkening over the wallpap
 Staff limited to some hotels see only their hotels on a theme, and cannot change a theme that hotels
 outside their access use. Recorded actions: `theme.create`, `theme.update`, `theme.wallpaper_add`,
 `theme.publish`, `theme.rollback`, `theme.discard`, `theme.assign`, `theme.delete`.
+
+## IPTV
+
+A channel lineup is a list of live TV channels with a programme guide, shared by hotels; a hotel uses
+one (`Hotel.lineupId`, `lineupName`). Every change to a lineup's channels bumps its `version` and
+tells the TVs of the hotels using it to reload.
+
+| Method | Path | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/iptv/lineups` | `iptv.read` | All lineups with `version`, `channelCount`, `enabledCount`, `epg` (`importedAt`, `sourceName`, `programmes`, `channelsWithGuide`, `from`, `to`, or null) and the hotels using them (only hotels the user can access) |
+| POST | `/iptv/lineups` | `iptv.manage` | Body: `name` (unique, case-insensitive), `description`, optional `copyFromId` to start with a copy of another lineup's channels |
+| GET | `/iptv/lineups/:id` | `iptv.read` | |
+| PATCH | `/iptv/lineups/:id` | `iptv.manage` | Body: `name`, `description` |
+| DELETE | `/iptv/lineups/:id` | `iptv.manage` | 409 while hotels use it. Deletes its channels and guide |
+| PUT | `/iptv/lineups/:id/hotels` | `iptv.manage` | Body: `hotelIds`. Sets which of the user's hotels use the lineup; their TVs reload |
+| GET | `/iptv/lineups/:id/channels?search=` | `iptv.read` | Channels in number order; `search` matches name, category and guide id |
+| POST | `/iptv/lineups/:id/channels` | `iptv.manage` | Body: `number` (1–9,999, unique in the lineup, else 409), `name`, `streamUrl` (`http(s)`, `udp`, `rtp`, `rtsp` or `rtmp`), optional `logoUrl` (http(s)), `category`, `language` (two letters), `epgId`, `enabled` |
+| PATCH | `/iptv/lineups/:id/channels/:channelId` | `iptv.manage` | Any of the fields above |
+| POST | `/iptv/lineups/:id/channels/bulk` | `iptv.manage` | Body: `action` (`enable`, `disable`, `delete`), `ids`. Returns `{ affected }` |
+| POST | `/iptv/lineups/:id/import/m3u` | `iptv.manage` | Multipart field `playlist` (extended M3U, up to 5 MB) and fields `mode` (`merge` keeps channels the playlist does not list, `replace` removes them) and `dryRun` (`true` to only report). Reads `tvg-chno`, `tvg-id`, `tvg-logo`, `tvg-language`, `group-title`/`#EXTGRP`. Existing channels are matched by stream address, then guide id, then name, and updated in place. Missing or taken numbers get the next free ones. Returns `M3uImportResult` with skipped lines in `errors` |
+| GET | `/iptv/lineups/:id/export.m3u` | `iptv.read` | The lineup as an extended M3U playlist |
+| POST | `/iptv/lineups/:id/import/epg` | `iptv.manage` | Multipart field `guide`: XMLTV, plain or gzipped, up to 100 MB. Keeps programmes of the lineup's guide ids from a day ago to 14 days ahead and replaces the stored guide; a file with nothing usable is refused (422) and the old guide kept. Returns `EpgImportResult` with `unmatchedEpgIds` |
+| GET | `/iptv/lineups/:id/guide?from=&hours=6` | `iptv.read` | `Guide` for every channel of the lineup from `from` (default now) for `hours` (1–48) |
+
+Programmes that ended more than a day ago are purged hourly. Staff limited to some hotels cannot change
+a lineup that hotels outside their access use. Recorded actions: `iptv.lineup_create`,
+`iptv.lineup_update`, `iptv.lineup_delete`, `iptv.assign`, `iptv.channel_create`,
+`iptv.channel_update`, `iptv.channel_enable`, `iptv.channel_disable`, `iptv.channel_delete`,
+`iptv.m3u_import`, `iptv.epg_import`.
 
 ## Remote commands
 

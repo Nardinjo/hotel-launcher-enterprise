@@ -1,4 +1,5 @@
 import type { AuditLogEntry, Paginated } from '@hle/shared';
+import { dispositionName, saveBlob } from '../utils/download';
 import { api } from './client';
 
 export interface AuditFilter {
@@ -29,15 +30,6 @@ export const auditApi = {
   /** Downloads the export through the authenticated client and saves it as a file. */
   async download(filter: AuditFilter, format: 'csv' | 'json'): Promise<void> {
     const res = await api.get<Blob>('/audit-logs/export', { params: clean({ ...filter, format }), responseType: 'blob', timeout: 300_000 });
-    const disposition = String(res.headers['content-disposition'] ?? '');
-    const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `audit-log.${format}`;
-    const url = URL.createObjectURL(res.data);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    saveBlob(res.data, dispositionName(res.headers['content-disposition'], `audit-log.${format}`));
   },
 };

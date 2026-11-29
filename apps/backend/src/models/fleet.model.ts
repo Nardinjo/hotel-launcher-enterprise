@@ -25,6 +25,7 @@ export interface HotelRow {
   logo_file: string | null;
   accent_color: string;
   theme_id: string | null;
+  lineup_id: string | null;
   created_at: Ts;
   updated_at: Ts;
 }
@@ -43,7 +44,7 @@ export interface HotelCounts {
   onlineCount: number;
 }
 
-export function toHotel(row: HotelRow, counts: HotelCounts, themeName: string | null = null): Hotel {
+export function toHotel(row: HotelRow, counts: HotelCounts, names: { theme?: string; lineup?: string } = {}): Hotel {
   return {
     id: row.id,
     code: row.code,
@@ -66,7 +67,9 @@ export function toHotel(row: HotelRow, counts: HotelCounts, themeName: string | 
     logoUrl: hotelLogoUrl(row),
     accentColor: row.accent_color,
     themeId: row.theme_id ?? null,
-    themeName: row.theme_id ? themeName : null,
+    themeName: row.theme_id ? (names.theme ?? null) : null,
+    lineupId: row.lineup_id ?? null,
+    lineupName: row.lineup_id ? (names.lineup ?? null) : null,
     ...counts,
     createdAt: toIsoRequired(row.created_at),
     updatedAt: toIsoRequired(row.updated_at),

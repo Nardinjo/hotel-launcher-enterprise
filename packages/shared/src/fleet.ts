@@ -31,6 +31,9 @@ export interface Hotel {
   /** Brand theme the hotel's TVs use; null for the built-in look. */
   themeId: string | null;
   themeName: string | null;
+  /** Channel lineup the hotel's TVs show; null for none. */
+  lineupId: string | null;
+  lineupName: string | null;
   roomCount: number;
   deviceCount: number;
   onlineCount: number;
@@ -119,6 +122,8 @@ export interface DeviceConfig {
   /** The checked-in guest of the TV's room; null when the room is vacant. */
   guest: { name: string; language: string | null; departureDate: string | null } | null;
   branding: DeviceBranding;
+  /** Present when the hotel has a channel lineup; fetch GET /device/channels when `version` changes. */
+  iptv: { lineupId: string; version: number; channelCount: number; guideUpdatedAt: string | null } | null;
   generatedAt: string;
 }
 

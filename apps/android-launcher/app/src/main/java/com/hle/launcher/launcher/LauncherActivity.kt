@@ -23,6 +23,7 @@ import com.hle.launcher.enrollment.EnrollmentActivity
 import com.hle.launcher.fleet.FleetService
 import com.hle.launcher.fleet.FleetState
 import com.hle.launcher.guest.GuestContent
+import com.hle.launcher.iptv.PlayerActivity
 import com.hle.launcher.network.ServerStatus
 import com.hle.launcher.settings.ServerSettingsActivity
 import java.text.SimpleDateFormat
@@ -48,6 +49,9 @@ class LauncherActivity : AppCompatActivity() {
         binding.enrollButton.setOnClickListener {
             startActivity(Intent(this, EnrollmentActivity::class.java))
         }
+        binding.watchTvButton.setOnClickListener {
+            startActivity(Intent(this, PlayerActivity::class.java))
+        }
         binding.settingsButton.requestFocus()
 
         // HOME activity: Back must never leave the launcher.
@@ -62,6 +66,7 @@ class LauncherActivity : AppCompatActivity() {
                 launch { viewModel.guestContent.collect(::renderGuest) }
                 launch { viewModel.style.collect(::applyStyle) }
                 launch { viewModel.wallpaper.collect(::showWallpaper) }
+                launch { viewModel.hasLiveTv.collect(::renderLiveTv) }
                 launch {
                     viewModel.logo.collect { bitmap ->
                         binding.logo.setImageBitmap(bitmap)
@@ -167,11 +172,19 @@ class LauncherActivity : AppCompatActivity() {
         binding.accentBar.setBackgroundColor(accent)
     }
 
-    /** "4 Dec" in the TV's locale for a YYYY-MM-DD date; null when absent or malformed. */
+    /** Live TV is the main thing guests do here, so its button takes the focus when it appears. */
+    private fun renderLiveTv(available: Boolean) {
+        val wasVisible = binding.watchTvButton.visibility == View.VISIBLE
+        binding.watchTvButton.visibility = if (available) View.VISIBLE else View.GONE
+        if (available && !wasVisible && binding.enrollButton.visibility != View.VISIBLE) binding.watchTvButton.requestFocus()
+        if (!available && wasVisible && binding.watchTvButton.hasFocus()) binding.settingsButton.requestFocus()
+    }
+
     private companion object {
         const val WALLPAPER_FADE_MS = 1_200L
     }
 
+    /** "4 Dec" in the TV's locale for a YYYY-MM-DD date; null when absent or malformed. */
     private fun formatDeparture(date: String?): String? {
         val parts = date?.split('-')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 3 } ?: return null
         val calendar = Calendar.getInstance().apply { clear(); set(parts[0], parts[1] - 1, parts[2]) }

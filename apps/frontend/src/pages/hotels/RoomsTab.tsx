@@ -33,6 +33,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import type { Hotel, Room } from '@hle/shared';
 import { ROOM_STATUSES } from '@hle/shared';
 import { errorMessage } from '../../api/client';
+import { saveBlob } from '../../utils/download';
 import { roomsApi, type RoomListParams } from '../../api/fleet';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { QueryState } from '../../components/QueryState';
@@ -99,9 +100,7 @@ export function RoomsTab({ hotel }: { hotel: Hotel }) {
     setExportError(null);
     try {
       const blob = await roomsApi.exportCsv(hotelId);
-      const href = URL.createObjectURL(blob);
-      Object.assign(document.createElement('a'), { href, download: `rooms-${hotelCode ?? hotelId.slice(0, 8)}.csv` }).click();
-      URL.revokeObjectURL(href);
+      saveBlob(blob, `rooms-${hotelCode ?? hotelId.slice(0, 8)}.csv`);
     } catch (err) {
       setExportError(errorMessage(err));
     }

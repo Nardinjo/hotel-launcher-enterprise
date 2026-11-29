@@ -4,6 +4,8 @@ import { auditRouter } from './audit.routes.js';
 import { authRouter } from './auth.routes.js';
 import { healthRouter } from './health.routes.js';
 import { permissionRouter, roleRouter } from './role.routes.js';
+import { lineupRouter } from './iptv.routes.js';
+import { iptvController } from '../controllers/iptv.controller.js';
 import { themeRouter } from './theme.routes.js';
 import { userRouter } from './user.routes.js';
 import { alertRouter, commandRouter, dashboardRouter, deviceRouter, hotelRouter } from './fleet.routes.js';
@@ -19,6 +21,8 @@ apiRouter.use('/auth', authRouter);
 apiRouter.post('/devices/register', deviceRegistrationLimiter, deviceController.register);
 // Endpoints for enrolled TVs, authenticated with their device credentials.
 apiRouter.get('/device/config', authenticateDevice, deviceController.config);
+apiRouter.get('/device/channels', authenticateDevice, iptvController.deviceChannels);
+apiRouter.get('/device/epg', authenticateDevice, iptvController.deviceGuide);
 
 const protectedRouter = Router();
 protectedRouter.use(authenticate, requirePasswordCurrent);
@@ -32,5 +36,6 @@ protectedRouter.use('/dashboard', dashboardRouter);
 protectedRouter.use('/alerts', alertRouter);
 protectedRouter.use('/commands', commandRouter);
 protectedRouter.use('/themes', themeRouter);
+protectedRouter.use('/iptv/lineups', lineupRouter);
 
 apiRouter.use(protectedRouter);

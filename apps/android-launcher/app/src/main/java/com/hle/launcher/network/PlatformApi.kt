@@ -5,6 +5,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.Query
 
 /** Endpoints of the Hotel Launcher Enterprise REST API (v1) used by the launcher. */
 interface PlatformApi {
@@ -18,6 +19,51 @@ interface PlatformApi {
     /** Guest home screen configuration. `authorization` is "Device <deviceId>:<secret>". */
     @GET("api/v1/device/config")
     suspend fun deviceConfig(@Header("Authorization") authorization: String): DeviceConfig
+
+    /** Enabled channels of the hotel's lineup, in number order. */
+    @GET("api/v1/device/channels")
+    suspend fun deviceChannels(@Header("Authorization") authorization: String): ChannelList
+
+    /** Programme guide for the lineup's channels, from an hour ago. */
+    @GET("api/v1/device/epg")
+    suspend fun deviceGuide(@Header("Authorization") authorization: String, @Query("hours") hours: Int): Guide
+}
+
+@Serializable
+data class ChannelList(
+    val lineupId: String? = null,
+    val version: Int = 0,
+    val channels: List<Channel> = emptyList(),
+) {
+    @Serializable
+    data class Channel(
+        val id: String,
+        val number: Int,
+        val name: String,
+        val streamUrl: String,
+        val logoUrl: String? = null,
+        val category: String = "",
+        val language: String? = null,
+    )
+}
+
+@Serializable
+data class Guide(
+    val lineupId: String? = null,
+    val from: String,
+    val to: String,
+    val programmes: List<Programme> = emptyList(),
+) {
+    @Serializable
+    data class Programme(
+        val channelId: String,
+        val title: String,
+        val description: String = "",
+        val category: String = "",
+        /** ISO-8601 UTC, e.g. 2026-11-28T17:00:00.000Z. */
+        val start: String,
+        val end: String,
+    )
 }
 
 @Serializable
@@ -29,8 +75,20 @@ data class DeviceConfig(
     val guest: Guest? = null,
     /** Look of the home screen from the hotel's published theme; absent on servers before Phase 7. */
     val branding: Branding? = null,
+    /** The hotel's live TV lineup; null when it has none (or the server predates Phase 8). */
+    val iptv: Iptv? = null,
     val generatedAt: String,
 ) {
+    @Serializable
+    data class Iptv(
+        val lineupId: String,
+        /** Changes whenever the channel list does. */
+        val version: Int,
+        val channelCount: Int,
+        /** When the programme guide was last imported; a change means the guide should be fetched again. */
+        val guideUpdatedAt: String? = null,
+    )
+
     @Serializable
     data class Branding(
         val themeId: String? = null,

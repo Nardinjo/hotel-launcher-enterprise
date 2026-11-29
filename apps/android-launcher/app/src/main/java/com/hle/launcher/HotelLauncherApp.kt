@@ -12,6 +12,7 @@ import com.hle.launcher.fleet.MetricsCollector
 import com.hle.launcher.guest.GuestConfigRepository
 import com.hle.launcher.branding.WallpaperLoader
 import com.hle.launcher.guest.LogoLoader
+import com.hle.launcher.iptv.IptvRepository
 import com.hle.launcher.network.ApiClientFactory
 import com.hle.launcher.network.ServerHealthWorker
 import com.hle.launcher.network.ServerProbe
@@ -20,6 +21,9 @@ import com.hle.launcher.settings.ServerConfigRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class HotelLauncherApp : Application() {
     lateinit var container: AppContainer
@@ -45,6 +49,7 @@ class AppContainer(app: Application) {
     val deviceIdentity = DeviceIdentity(app, database.configDao())
     val enrollment = EnrollmentRepository(apiClientFactory, serverConfig::current, credentials, deviceIdentity::registration)
     val guestConfig = GuestConfigRepository(database.configDao(), credentials, apiClientFactory)
+    val iptv = IptvRepository(database.configDao(), credentials, apiClientFactory, app.filesDir)
     val logoLoader = LogoLoader(apiClientFactory.http, app.cacheDir)
     val wallpaperLoader = WallpaperLoader(apiClientFactory.http, app.cacheDir)
     val deviceControls = AndroidDeviceControls(app)
@@ -58,6 +63,11 @@ class AppContainer(app: Application) {
         commands = commandExecutor,
         managementMode = { runCatching { deviceControls.managementMode().wire }.getOrNull() },
     )
+
+    init {
+        // Keep the live TV channels and guide in step with the hotel's configuration.
+        appScope.launch { guestConfig.config.map { it?.iptv }.distinctUntilChanged().collect { iptv.sync(it) } }
+    }
 }
 
 val Application.container: AppContainer get() = (this as HotelLauncherApp).container

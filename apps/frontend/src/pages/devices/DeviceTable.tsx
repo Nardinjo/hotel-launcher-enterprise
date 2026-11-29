@@ -32,6 +32,7 @@ import { useDebounce } from '../../hooks/useDebounce';
 import { useDeviceFacets, useDeviceList, useDeviceMutations, useHotelOptions } from '../../hooks/fleetQueries';
 import { formatRelative } from '../../utils/format';
 import { describeCommand } from '../../utils/commands';
+import { saveBlob } from '../../utils/download';
 import { SendCommandDialog } from '../commands/SendCommandDialog';
 import { DeviceDetailDrawer } from './DeviceDetailDrawer';
 import { TagInput, isValidTag } from './TagInput';
@@ -129,9 +130,7 @@ export function DeviceTable({ hotelId, initialStatus = '' }: { hotelId?: string;
     setExportError(null);
     try {
       const blob = await devicesApi.exportCsv(filters);
-      const href = URL.createObjectURL(blob);
-      Object.assign(document.createElement('a'), { href, download: `tvs-${new Date().toISOString().slice(0, 10)}.csv` }).click();
-      URL.revokeObjectURL(href);
+      saveBlob(blob, `tvs-${new Date().toISOString().slice(0, 10)}.csv`);
     } catch (err) {
       setExportError(errorMessage(err));
     }

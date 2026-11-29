@@ -8,6 +8,8 @@ import { AlertsPage } from './pages/alerts/AlertsPage';
 import { AuditLogPage } from './pages/audit/AuditLogPage';
 import { BrandingPage } from './pages/branding/BrandingPage';
 import { ThemeEditorPage } from './pages/branding/ThemeEditorPage';
+import { LineupPage } from './pages/iptv/LineupPage';
+import { LineupsPage } from './pages/iptv/LineupsPage';
 import { CommandsPage } from './pages/commands/CommandsPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { DevicesPage } from './pages/devices/DevicesPage';
@@ -67,6 +69,8 @@ export function App() {
           <Route path="/fleet/alerts" element={<RequirePermission permissions={['monitoring.read']}><AlertsPage /></RequirePermission>} />
           <Route path="/branding" element={<RequirePermission permissions={['branding.read']}><BrandingPage /></RequirePermission>} />
           <Route path="/branding/:themeId" element={<RequirePermission permissions={['branding.read']}><ThemeEditorPage /></RequirePermission>} />
+          <Route path="/iptv" element={<RequirePermission permissions={['iptv.read']}><LineupsPage /></RequirePermission>} />
+          <Route path="/iptv/:lineupId" element={<RequirePermission permissions={['iptv.read']}><LineupPage /></RequirePermission>} />
           <Route path="/admin/users" element={<RequirePermission permissions={['users.read']}><UsersPage /></RequirePermission>} />
           <Route path="/admin/roles" element={<RequirePermission permissions={['roles.read']}><RolesPage /></RequirePermission>} />
           <Route path="/admin/audit" element={<RequirePermission permissions={['audit.read']}><AuditLogPage /></RequirePermission>} />

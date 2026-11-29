@@ -28,8 +28,9 @@ import { StayRepository } from '../repositories/stay.repository.js';
 import { RoomRepository } from '../repositories/room.repository.js';
 import { eventBus } from '../realtime/event-bus.js';
 import { Errors } from '../utils/errors.js';
-import { nowIso, parseJson, toIsoRequired } from '../utils/time.js';
+import { nowIso, parseJson, toIso, toIsoRequired } from '../utils/time.js';
 import { alertService, type AlertService } from './alert.service.js';
+import { IptvRepository } from '../repositories/iptv.repository.js';
 import { ThemeRepository } from '../repositories/theme.repository.js';
 import { resolveBranding } from './theme.service.js';
 import { auditService } from './audit.service.js';
@@ -415,6 +416,7 @@ export class DeviceService {
     const hotel = device.hotel_id ? await new HotelRepository().findById(device.hotel_id) : undefined;
     const room = device.room_id ? await new RoomRepository().findById(device.room_id) : undefined;
     const stay = room ? await new StayRepository().findOpen(room.id) : undefined;
+    const lineup = hotel ? await new IptvRepository().lineupForHotel(hotel.id) : undefined;
     return {
       device: { id: device.id, name: device.name },
       hotel: hotel
@@ -437,6 +439,7 @@ export class DeviceService {
       room: room ? { id: room.id, number: room.number, floor: room.floor } : null,
       guest: stay ? { name: stay.guest_name, language: stay.language, departureDate: stay.departure_date } : null,
       branding: resolveBranding(hotel ?? null, hotel ? await new ThemeRepository().publishedForHotel(hotel.id) : undefined),
+      iptv: lineup ? { lineupId: lineup.id, version: lineup.version, channelCount: Number(lineup.channel_count), guideUpdatedAt: toIso(lineup.guide_imported_at) } : null,
       generatedAt: nowIso(),
     };
   }
