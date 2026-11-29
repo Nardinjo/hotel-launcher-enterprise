@@ -1,4 +1,4 @@
-import type { ApiKey, ApiKeyInput, Backup, CreatedApiKey, PublicSettings, SettingsResponse, SystemInfo, SystemSettings } from '@hle/shared';
+import type { ApiKey, ApiKeyInput, BackgroundJob, Backup, CreatedApiKey, JobListParams, Paginated, PublicSettings, SettingsResponse, SystemInfo, SystemSettings } from '@hle/shared';
 import { api } from './client';
 import { dispositionName, saveBlob } from '../utils/download';
 
@@ -10,6 +10,9 @@ export const settingsApi = {
 
 export const systemApi = {
   info: () => api.get<SystemInfo>('/system').then((r) => r.data),
+  jobs: (params: JobListParams) => api.get<Paginated<BackgroundJob>>('/system/jobs', { params }).then((r) => r.data),
+  jobTypes: () => api.get<string[]>('/system/jobs/types').then((r) => r.data),
+  retryJob: (id: string) => api.post<BackgroundJob>(`/system/jobs/${id}/retry`).then((r) => r.data),
 };
 
 export const apiKeysApi = {

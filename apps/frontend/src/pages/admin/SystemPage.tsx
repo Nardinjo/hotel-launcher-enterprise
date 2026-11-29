@@ -10,6 +10,7 @@ import { StatTile } from '../../components/fleet/StatTile';
 import { useAuth } from '../../context/AuthContext';
 import { useSystemInfo } from '../../hooks/adminQueries';
 import { formatBytes, formatDateTime, formatRelative } from '../../utils/format';
+import { BackgroundJobsCard } from './BackgroundJobsCard';
 
 function Facts({ title, rows }: { title: string; rows: [string, ReactNode][] }) {
   return (
@@ -64,6 +65,8 @@ export function SystemPage() {
                     ['Operating system', s.platform],
                     ['Running since', `${formatDateTime(s.startedAt)} (${formatRelative(s.startedAt)})`],
                     ['Server time', formatDateTime(s.serverTime)],
+                    ['TVs connected live', s.realtime.tvsConnected.toLocaleString()],
+                    ['Web admins connected live', s.realtime.adminClients.toLocaleString()],
                   ]}
                 />
               </Grid>
@@ -119,6 +122,7 @@ export function SystemPage() {
                 </Card>
               </Grid>
             </Grid>
+            <BackgroundJobsCard summary={s.jobs} />
           </Stack>
         )}
       </QueryState>

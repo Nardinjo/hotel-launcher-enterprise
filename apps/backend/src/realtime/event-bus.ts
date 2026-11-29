@@ -8,14 +8,15 @@ export interface DomainEvents {
   'user.access_changed': [{ userId: string }];
   'device.online': [{ deviceId: string; hotelId: string | null }];
   'device.offline': [{ deviceId: string; hotelId: string | null }];
-  'device.updated': [Device];
+  /** TVs changed, gathered over a short window (see DEVICE_PUBLISH_WINDOW_MS). */
+  'devices.updated': [Device[]];
   /** A device was removed or re-keyed; its socket must be dropped. */
   'device.revoked': [{ deviceId: string }];
   'alert.changed': [Alert];
   /** An alert was raised, or resolved (by hand or because the condition cleared): notifications go out. */
   'alert.raised': [Alert];
   'alert.resolved': [Alert];
-  /** TVs of a hotel, or one TV, must reload their configuration. */
+  /** TVs of a hotel, or one TV, must reload their configuration; with neither, every TV. */
   'device.config_changed': [{ hotelId?: string; deviceId?: string }];
   /** New commands are queued for these TVs; connected ones should get them now. */
   'command.dispatch': [{ deviceIds: string[] }];

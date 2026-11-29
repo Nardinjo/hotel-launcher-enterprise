@@ -13,6 +13,7 @@ import { useBuilds, useCampaign, useCampaignDevices, useOtaMutations } from '../
 import { formatDateTime, formatRelative } from '../../utils/format';
 import { CampaignDialog } from './CampaignDialog';
 import { CampaignStatusChip, OtaDeviceChip, OtaProgressBar, deviceStateLabel, nextStage, windowText } from './otaStatus';
+import { SpacerRow, useVirtualRows } from '../../components/VirtualRows';
 
 const ACTIONS: { action: OtaCampaignAction; label: string; when: OtaCampaign['status'][]; variant: 'contained' | 'text'; color?: 'error' }[] = [
   { action: 'start', label: 'Start', when: ['draft'], variant: 'contained' },
@@ -25,6 +26,7 @@ function DevicesCard({ campaign }: { campaign: OtaCampaign }) {
   const [state, setState] = useState<OtaDeviceState | ''>('');
   const devices = useCampaignDevices(campaign.id, state || undefined);
   const rows = devices.data ?? [];
+  const virtual = useVirtualRows(rows.length, 57);
   return (
     <Card>
       <CardContent>
@@ -44,8 +46,8 @@ function DevicesCard({ campaign }: { campaign: OtaCampaign }) {
           {rows.length === 0 ? (
             <Typography variant="body2" color="text.secondary">{state ? 'No TVs in this state.' : 'The campaign reaches no TVs yet.'}</Typography>
           ) : (
-            <TableContainer>
-              <Table size="small">
+            <TableContainer ref={virtual.scrollRef} sx={{ maxHeight: virtual.maxHeight }}>
+              <Table size="small" stickyHeader={virtual.virtual} {...virtual.tableProps}>
                 <TableHead>
                   <TableRow>
                     <TableCell>TV</TableCell>
@@ -56,8 +58,9 @@ function DevicesCard({ campaign }: { campaign: OtaCampaign }) {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {rows.map((r) => (
-                    <TableRow key={r.deviceId}>
+                  <SpacerRow height={virtual.padTop} colSpan={5} />
+                  {virtual.indexes.map((i) => rows[i]!).map((r, n) => (
+                    <TableRow key={r.deviceId} ref={virtual.measure} data-index={virtual.indexes[n]}>
                       <TableCell>
                         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                           <Typography variant="body2">{r.deviceName}</Typography>
@@ -74,6 +77,7 @@ function DevicesCard({ campaign }: { campaign: OtaCampaign }) {
                       <TableCell>{formatRelative(r.updatedAt)}</TableCell>
                     </TableRow>
                   ))}
+                  <SpacerRow height={virtual.padBottom} colSpan={5} />
                 </TableBody>
               </Table>
             </TableContainer>

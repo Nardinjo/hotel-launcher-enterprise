@@ -1,3 +1,4 @@
+import { eventBus } from '../realtime/event-bus.js';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, rename, rm, stat } from 'node:fs/promises';
@@ -310,6 +311,7 @@ export class BackupService {
         await resealAll(trx);
       });
       settingsService.invalidate();
+      eventBus.emit('device.config_changed', {});
       logger.warn({ backup: row.file_name, rows, ms: Date.now() - started }, 'Database restored from backup');
       // Recorded after the restore, so the entry is in the restored audit log; the user who restored
       // may not exist in that copy of the data, so then only their email is kept.

@@ -1,3 +1,4 @@
+import { sendRevalidatable } from '../utils/http-cache.js';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { DEVICE_HISTORY_MAX_HOURS, DEVICE_MAX_TAGS, DEVICE_TAG_PATTERN } from '@hle/shared';
@@ -51,7 +52,7 @@ export const registrationSchema = z.object({
 
 export const deviceController = {
   async config(req: Request, res: Response) {
-    res.json(await deviceService.config(req.deviceId!));
+    sendRevalidatable(req, res, await deviceService.config(req.deviceId!, req.device), ['generatedAt']);
   },
   async register(req: Request, res: Response) {
     res.status(201).json(await deviceService.register(parse(registrationSchema, req.body), req.ctx));

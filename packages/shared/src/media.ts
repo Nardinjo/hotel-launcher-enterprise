@@ -6,6 +6,11 @@ export type MediaKind = (typeof MEDIA_KINDS)[number];
 export const MEDIA_IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 /** MP4 (H.264/AAC) plays on every Android TV; WebM (VP9) on most. */
 export const MEDIA_VIDEO_MIME_TYPES = ['video/mp4', 'video/webm'] as const;
+/**
+ * Widths the server makes smaller copies of uploaded images in, for the web admin:
+ * `/media/<file>?w=<width>` (WebP when the browser takes it). TVs get the full-size files.
+ */
+export const IMAGE_VARIANT_WIDTHS = [160, 320, 480, 960, 1440] as const;
 export const MEDIA_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
 export const MEDIA_VIDEO_MAX_BYTES = 1024 * 1024 * 1024;
 /** Images are stored fitted inside this, the TV's screen size. */

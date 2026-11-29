@@ -1,3 +1,4 @@
+import { jobQueue, type JobContext } from './job-queue.service.js';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import nodemailer, { type Transporter } from 'nodemailer';
 import {
@@ -50,8 +51,17 @@ export function signature(secret: string, body: string): string {
   return `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
 }
 
+const DELIVER_JOB = 'notification.deliver';
+
+/** A queued notification: the alert as it was when the event happened. */
+interface DeliverJob {
+  channelId: string;
+  alert: Alert;
+  event: 'raised' | 'resolved';
+}
+
 export class NotificationService {
-  /** Waits before each attempt; the first is immediate. Tests shorten it. */
+  /** Waits before each attempt; the first is immediate. Tests shorten it (before start()). */
   retryDelaysMs = [0, 10_000, 60_000];
   private mailer: Transporter | null = null;
 
@@ -217,8 +227,17 @@ export class NotificationService {
 
   // ---- Sending ----
 
-  /** Sends alert notifications as alerts are raised and resolved. Returns the unsubscribe function. */
+  /**
+   * Sends alert notifications as alerts are raised and resolved, through the background job queue
+   * so a slow webhook or mail server never holds up a heartbeat, and retries survive a restart.
+   * Returns the unsubscribe function.
+   */
   start(): () => void {
+    jobQueue.define<DeliverJob>(DELIVER_JOB, {
+      maxAttempts: this.retryDelaysMs.length,
+      retryDelayMs: (attempt) => this.retryDelaysMs[attempt] ?? this.retryDelaysMs.at(-1) ?? 0,
+      run: (job, ctx) => this.runDelivery(job, ctx),
+    });
     const offRaised = eventBus.on('alert.raised', (a) => void this.dispatch(a, 'raised'));
     const offResolved = eventBus.on('alert.resolved', (a) => void this.dispatch(a, 'resolved'));
     return () => {
@@ -227,16 +246,34 @@ export class NotificationService {
     };
   }
 
-  /** Sends one alert event to every channel that wants it; resolves when all are done. */
+  /** Queues one delivery per channel that wants this alert event. */
   async dispatch(alert: Alert, event: 'raised' | 'resolved'): Promise<void> {
     try {
       const channels = (await this.hydrate(await this.repo.channels())).filter((c) => channelWants({ ...c, hotelIds: c.hotels.map((h) => h.id) }, alert, event));
-      await Promise.all(channels.map((c) => this.deliver(c, alert, event, this.retryDelaysMs)));
+      for (const c of channels) await jobQueue.enqueue<DeliverJob>(DELIVER_JOB, { channelId: c.id, alert, event });
     } catch (err) {
       logger.error({ err, alertId: alert.id }, 'Alert notification failed');
     }
   }
 
+  /** One try of a queued delivery. The outcome is recorded once: on success, or after the last try. */
+  private async runDelivery(job: DeliverJob, ctx: JobContext): Promise<void> {
+    const row = await this.repo.channel(job.channelId);
+    // Deleted or turned off since: nothing to send.
+    if (!row || !row.enabled) return;
+    const [channel] = await this.hydrate([row]);
+    try {
+      await this.send(channel!, job.alert, job.event);
+    } catch (err) {
+      const error = (err instanceof Error ? err.message : String(err)).slice(0, 500);
+      if (!ctx.lastAttempt) throw err;
+      await this.record(channel!, job.alert, job.event, ctx.attempt, error);
+      throw err;
+    }
+    await this.record(channel!, job.alert, job.event, ctx.attempt, null);
+  }
+
+  /** Sends now, trying again after each delay; for tests sent from the web admin. */
   private async deliver(channel: NotificationChannel, alert: Alert | null, event: NotificationEvent, delays: number[]): Promise<DeliveryRow> {
     let error: string | null = null;
     let attempts = 0;
@@ -244,14 +281,21 @@ export class NotificationService {
       if (delay) await new Promise((r) => setTimeout(r, delay).unref());
       attempts++;
       try {
-        if (channel.kind === 'webhook') await this.sendWebhook(channel, alert, event);
-        else await this.sendEmail(channel, alert, event);
+        await this.send(channel, alert, event);
         error = null;
         break;
       } catch (err) {
         error = (err instanceof Error ? err.message : String(err)).slice(0, 500);
       }
     }
+    return this.record(channel, alert, event, attempts, error);
+  }
+
+  private send(channel: NotificationChannel, alert: Alert | null, event: NotificationEvent): Promise<void> {
+    return channel.kind === 'webhook' ? this.sendWebhook(channel, alert, event) : this.sendEmail(channel, alert, event);
+  }
+
+  private async record(channel: NotificationChannel, alert: Alert | null, event: NotificationEvent, attempts: number, error: string | null): Promise<DeliveryRow> {
     const row: DeliveryRow = { id: randomUUID(), channel_id: channel.id, alert_id: alert?.id ?? null, event, status: error ? 'failed' : 'sent', attempts, error, created_at: nowIso() };
     try {
       await this.repo.insertDelivery(row);

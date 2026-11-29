@@ -27,6 +27,9 @@ describe('TvPreview', () => {
     expect(screen.queryByText('Room 214')).toBeNull();
     expect(screen.queryByText(/Wi-Fi/)).toBeNull();
     expect(screen.getByText('Check-out by 11:00')).toBeTruthy();
-    expect([...container.querySelectorAll('img')].map((i) => i.getAttribute('src'))).toEqual(['/media/themes/t/wallpaper-a.jpg', '/media/themes/t/wallpaper-b.jpg']);
+    // Smaller copies made by the server, not the full-size files the TVs get.
+    const images = [...container.querySelectorAll('img')];
+    expect(images.map((i) => i.getAttribute('src'))).toEqual(['/media/themes/t/wallpaper-a.jpg?w=960', '/media/themes/t/wallpaper-b.jpg?w=960']);
+    expect(images[0]!.getAttribute('srcset')).toBe('/media/themes/t/wallpaper-a.jpg?w=480 480w, /media/themes/t/wallpaper-a.jpg?w=960 960w, /media/themes/t/wallpaper-a.jpg?w=1440 1440w');
   });
 });

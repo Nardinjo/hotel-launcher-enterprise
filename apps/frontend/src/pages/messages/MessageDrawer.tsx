@@ -11,12 +11,15 @@ import { useMessage, useMessageMutations, useMessageRecipients } from '../../hoo
 import { formatDateTime, formatRelative } from '../../utils/format';
 import { STATUS_COLORS, STATUS_LABELS, deliveryText } from '../../utils/messages';
 import { MessagePreview } from './MessagePreview';
+import { SpacerRow, useVirtualRows } from '../../components/VirtualRows';
 
 /** One message: its text, where it went, and per TV whether it arrived and was read. Refreshes live. */
 export function MessageDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const { can } = useAuth();
   const message = useMessage(id);
   const recipients = useMessageRecipients(id);
+  const recipientRows = recipients.data ?? [];
+  const virtual = useVirtualRows(recipientRows.length, 69);
   const { withdraw } = useMessageMutations();
   const [confirm, setConfirm] = useState(false);
   const m = message.data;
@@ -76,8 +79,8 @@ export function MessageDrawer({ id, onClose }: { id: string | null; onClose: () 
                     <Typography variant="body2" color="text.secondary">{m.status === 'scheduled' ? 'TVs are chosen when it is sent.' : 'No TVs.'}</Typography>
                   )}
                   {recipients.data && recipients.data.length > 0 && (
-                    <TableContainer sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
-                      <Table size="small">
+                    <TableContainer ref={virtual.scrollRef} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, maxHeight: virtual.maxHeight }}>
+                      <Table size="small" stickyHeader={virtual.virtual} {...virtual.tableProps}>
                         <TableHead>
                           <TableRow>
                             <TableCell>Room</TableCell>
@@ -87,8 +90,9 @@ export function MessageDrawer({ id, onClose }: { id: string | null; onClose: () 
                           </TableRow>
                         </TableHead>
                         <TableBody>
-                          {recipients.data.map((r) => (
-                            <TableRow key={r.deviceId}>
+                          <SpacerRow height={virtual.padTop} colSpan={4} />
+                          {virtual.indexes.map((i) => recipientRows[i]!).map((r, n) => (
+                            <TableRow key={r.deviceId} ref={virtual.measure} data-index={virtual.indexes[n]}>
                               <TableCell>
                                 <Typography variant="body2">{r.roomNumber ?? '—'}</Typography>
                                 {r.guestName && (
@@ -103,6 +107,7 @@ export function MessageDrawer({ id, onClose }: { id: string | null; onClose: () 
                               <TableCell>{r.readAt ? formatRelative(r.readAt) : '—'}</TableCell>
                             </TableRow>
                           ))}
+                          <SpacerRow height={virtual.padBottom} colSpan={4} />
                         </TableBody>
                       </Table>
                     </TableContainer>

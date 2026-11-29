@@ -65,6 +65,18 @@ export class AlertService {
     return alert;
   }
 
+  /**
+   * Brings a TV's alerts of `types` in line with what its last heartbeat showed: raises the
+   * current issues that have no open alert and resolves the open ones that cleared. One query
+   * when nothing changed, which is almost every heartbeat.
+   */
+  async syncDevice(hotelId: string | null, deviceId: string, types: readonly string[], issues: Omit<RaiseAlertInput, 'hotelId' | 'deviceId'>[]): Promise<void> {
+    const active = await this.alerts.activeTypesForDevice(deviceId, types);
+    const current = new Set(issues.map((i) => i.type));
+    for (const issue of issues) if (!active.has(issue.type)) await this.raise({ ...issue, hotelId, deviceId });
+    for (const [type, id] of active) if (!current.has(type)) await this.close(id);
+  }
+
   /** Resolves the unresolved alert of a type for a device, if one exists. */
   async resolveForDevice(deviceId: string, type: string): Promise<void> {
     const active = await this.alerts.findActive(deviceId, type);

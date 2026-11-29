@@ -65,6 +65,18 @@ npm run simulate-tvs -w @hle/backend -- --code ABCDE-FGHJK --count 25
 The simulator enrolls virtual TVs through the real API and sends heartbeats over the device socket.
 `--hot 1` makes one TV run hot (temperature alerts) and `--flaky 1` makes one drop off periodically.
 
+### Load test
+
+To measure the server with many TVs at once (heartbeats, every TV fetching its settings after a
+change, and the busiest web admin reads), against a running backend:
+
+```bash
+HLE_ADMIN_PASSWORD=... npm run load-test -w @hle/backend -- --email admin@hotel.local --count 300
+```
+
+It makes a "Load test hotel", enrolls the TVs (re-used on later runs) and prints percentiles.
+See [docs/performance.md](docs/performance.md) for what it measures and recent results.
+
 ## Tests
 
 ```bash
@@ -98,8 +110,9 @@ Android unit tests, lint and debug APK build.
 | 15 | Analytics: TVs record live TV viewing and app launches and upload them in batches; reports per hotel and period show viewing hours, active TVs, app launches, occupancy, viewing per TV, message read rate, viewing by day and hour, and the most watched channels and opened apps against the previous period, with CSV export | Done |
 | 16 | Administration: system settings changed at run time (platform name and support contact, password length, sign-in length and lockout, history retention, daily backups), API keys for other systems that act for their creator with chosen permissions and hotels, database backups with download, upload and restore, and a system status page | Done |
 | 17 | Security hardening: two-step sign-in with an authenticator app and recovery codes (optional or required for everyone, admin reset), encryption at rest for stored secrets with key rotation, a tamper-evident audit log (hash chain with an integrity check), HTTPS enforcement with HSTS, token key rotation, JSON-only writes, a block on common passwords, per-user limits on password and two-step changes, a content security policy for the web admin, and a security overview page | Done |
-| 18 | Performance | Next |
-| 19–20 | Testing, deployment | Planned |
+| 18 | Performance: per-TV and per-user rate limits (a hotel's TVs and staff share one address), cached TV settings with ETags so unchanged settings, channels and guide answer 304 (the launcher keeps an HTTP cache), live fleet changes batched into one socket message a second with compression and patched into the web admin in place, a durable background job queue (alert notifications, hourly clean-ups, daily backup) with retries and a System page view, indexes from a query-plan review, smaller WebP copies of uploaded images for the web admin, pages loaded on demand and virtual tables for long lists, and a load-test tool | Done |
+| 19 | Testing | Next |
+| 20 | Deployment | Planned |
 
 ## Documentation
 

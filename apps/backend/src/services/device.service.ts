@@ -1,3 +1,4 @@
+import { logger } from '../config/logger.js';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   DEVICE_MAX_TAGS,
@@ -18,13 +19,14 @@ import {
   type BulkDeviceTagsRequest,
 } from '@hle/shared';
 import { db } from '../database/knex.js';
-import { hotelGuestLanguages, hotelLogoUrl, toDevice, type DeviceListRow, type DeviceRow } from '../models/fleet.model.js';
+import { hotelGuestLanguages, hotelLogoUrl, toDevice, type DeviceListRow, type DeviceRow, type HotelRow } from '../models/fleet.model.js';
 import { DeviceRepository, type DEVICE_SORT_COLUMNS, type DeviceListFilter } from '../repositories/device.repository.js';
 import { DeviceHistoryRepository, type DeviceEventRow, type MetricSampleRow } from '../repositories/device-history.repository.js';
 import { DeviceTagRepository } from '../repositories/device-tag.repository.js';
 import { csvCell } from '../utils/csv.js';
 import { EnrollmentRepository } from '../repositories/enrollment.repository.js';
 import { HotelRepository } from '../repositories/hotel.repository.js';
+import { TtlCache } from '../utils/ttl-cache.js';
 import { StayRepository } from '../repositories/stay.repository.js';
 import { RoomRepository } from '../repositories/room.repository.js';
 import { eventBus } from '../realtime/event-bus.js';
@@ -83,6 +85,9 @@ export function evaluateHealth(m: DeviceMetrics, rules: AlertRuleSet): HealthIss
 
 export const HEALTH_ALERT_TYPES = ['device_high_temperature', 'device_low_storage', 'device_low_memory'];
 
+/** How long TV changes are gathered before live web admins get them in one message. */
+export const DEVICE_PUBLISH_WINDOW_MS = 1000;
+
 /** Heartbeats are kept at most once per slot for charts. */
 export const METRIC_SAMPLE_INTERVAL_MS = 5 * 60_000;
 export const DEVICE_EXPORT_MAX_ROWS = 20_000;
@@ -136,6 +141,53 @@ function toDeviceEvent(row: DeviceEventRow): DeviceEvent {
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
+/** What every TV of a hotel gets alike: loaded once per hotel, not once per TV. */
+interface HotelConfig {
+  row: HotelRow;
+  hotel: NonNullable<DeviceConfig['hotel']>;
+  branding: DeviceConfig['branding'];
+  apps: DeviceConfig['apps'];
+  iptv: DeviceConfig['iptv'];
+}
+
+/**
+ * Hotel parts of TV settings. Dropped when the hotel's TVs are told to reload (every change to
+ * what they show sends that notice), and after HOTEL_CONFIG_TTL_MS in any case.
+ */
+export const HOTEL_CONFIG_TTL_MS = 60_000;
+const hotelConfigCache = new TtlCache<string, HotelConfig | null>(HOTEL_CONFIG_TTL_MS);
+eventBus.on('device.config_changed', ({ hotelId, deviceId }) => {
+  if (hotelId) hotelConfigCache.delete(hotelId);
+  else if (!deviceId) hotelConfigCache.clear();
+});
+
+async function loadHotelConfig(hotelId: string): Promise<HotelConfig | null> {
+  const row = await new HotelRepository().findById(hotelId);
+  if (!row) return null;
+  const [theme, apps, lineup] = await Promise.all([new ThemeRepository().publishedForHotel(row.id), appService.forHotel(row.id), new IptvRepository().lineupForHotel(row.id)]);
+  return {
+    row,
+    hotel: {
+      id: row.id,
+      name: row.name,
+      timezone: row.timezone,
+      phone: row.phone,
+      defaultLanguage: row.default_language,
+      guestLanguages: hotelGuestLanguages(row),
+      welcomeMessages: parseJson<Record<string, string>>(row.welcome_messages) ?? {},
+      checkInTime: row.check_in_time,
+      checkOutTime: row.check_out_time,
+      wifiSsid: row.wifi_ssid,
+      wifiPassword: secretBox.open(row.wifi_password),
+      logoUrl: hotelLogoUrl(row),
+      accentColor: row.accent_color,
+    },
+    branding: resolveBranding(row, theme),
+    apps,
+    iptv: lineup ? { lineupId: lineup.id, version: lineup.version, channelCount: Number(lineup.channel_count), guideUpdatedAt: toIso(lineup.guide_imported_at) } : null,
+  };
+}
+
 export class DeviceService {
   constructor(
     private readonly devices = new DeviceRepository(),
@@ -147,12 +199,32 @@ export class DeviceService {
     return rows.map((r) => toDevice(r, tags.get(r.id) ?? []));
   }
 
-  private async publish(id: string): Promise<Device | null> {
-    const row = await this.devices.findDetailed(id);
-    if (!row) return null;
-    const [device] = await this.hydrate([row]);
-    eventBus.emit('device.updated', device!);
-    return device!;
+  private readonly toPublish = new Set<string>();
+  private publishTimer: NodeJS.Timeout | null = null;
+
+  /**
+   * Tells live web admins a TV changed. Changes are gathered for DEVICE_PUBLISH_WINDOW_MS and sent
+   * as one batch: a fleet's heartbeats become one query and one socket message a second, not one
+   * per heartbeat.
+   */
+  private publish(id: string): void {
+    this.toPublish.add(id);
+    this.publishTimer ??= setTimeout(() => void this.flushPublished(), DEVICE_PUBLISH_WINDOW_MS).unref();
+  }
+
+  /** Sends the gathered changes now. */
+  async flushPublished(): Promise<void> {
+    if (this.publishTimer) clearTimeout(this.publishTimer);
+    this.publishTimer = null;
+    const ids = [...this.toPublish];
+    this.toPublish.clear();
+    if (!ids.length) return;
+    try {
+      const devices = await this.hydrate(await this.devices.findDetailedMany(ids));
+      if (devices.length) eventBus.emit('devices.updated', devices);
+    } catch (err) {
+      logger.error({ err, devices: ids.length }, 'Publishing device changes failed');
+    }
   }
 
   /** Loads a device the actor may see, or 404. */
@@ -231,7 +303,7 @@ export class DeviceService {
     // Audit the failure outside the transaction: SQLite has a single connection.
     if (outcome === exhausted) throw await fail('exhausted_or_expired');
     if (existing) eventBus.emit('device.revoked', { deviceId });
-    await this.publish(deviceId);
+    this.publish(deviceId);
     return { deviceId, deviceSecret: secret, hotelId: hotel.id, hotelName: hotel.name };
   }
 
@@ -265,11 +337,7 @@ export class DeviceService {
       ...(payload.managementMode ? { management_mode: payload.managementMode } : {}),
       ...(payload.ipAddress || ipAddress ? { ip_address: payload.ipAddress ?? ipAddress ?? '' } : {}),
     });
-    const raised = new Set(issues.map((i) => i.type));
-    for (const issue of issues) {
-      await this.alerts.raise({ hotelId: row.hotel_id, deviceId, type: issue.type, severity: issue.severity, message: issue.message, details: issue.details });
-    }
-    for (const type of HEALTH_ALERT_TYPES) if (!raised.has(type)) await this.alerts.resolveForDevice(deviceId, type);
+    await this.alerts.syncDevice(row.hotel_id, deviceId, HEALTH_ALERT_TYPES, issues);
     if (wasOffline) {
       await this.alerts.resolveForDevice(deviceId, 'device_offline');
       eventBus.emit('device.online', { deviceId, hotelId: row.hotel_id });
@@ -277,7 +345,7 @@ export class DeviceService {
     if (payload.launcherVersionCode !== undefined && payload.launcherVersionCode !== (row.launcher_version_code == null ? null : Number(row.launcher_version_code))) {
       await otaService.launcherChanged(deviceId);
     }
-    await this.publish(deviceId);
+    this.publish(deviceId);
     return status;
   }
 
@@ -288,7 +356,7 @@ export class DeviceService {
     await this.devices.update(deviceId, { status: 'offline', updated_at: now });
     await new DeviceHistoryRepository().addEvent(deviceId, 'offline', now);
     eventBus.emit('device.offline', { deviceId, hotelId: row.hotel_id });
-    await this.publish(deviceId);
+    this.publish(deviceId);
   }
 
   /** Marks devices offline whose heartbeats stopped without a clean disconnect. */
@@ -372,7 +440,7 @@ export class DeviceService {
         await new DeviceTagRepository(trx).set(id, next);
         await auditService.record(actor.ctx, { action: 'device.tags', entityType: 'device', entityId: id, metadata: { from: current, to: next } }, trx);
       });
-      await this.publish(id);
+      this.publish(id);
       // Signage schedules and update campaigns pick TVs by tag.
       eventBus.emit('device.config_changed', { deviceId: id });
     }
@@ -397,7 +465,7 @@ export class DeviceService {
       await auditService.record(actor.ctx, { action: 'device.bulk_tags', entityType: 'device', metadata: { devices: ids.length, deviceIds: ids.slice(0, 50), add, remove } }, trx);
     });
     for (const id of ids) {
-      await this.publish(id);
+      this.publish(id);
       eventBus.emit('device.config_changed', { deviceId: id });
     }
     return { updated: ids.length };
@@ -428,51 +496,36 @@ export class DeviceService {
     });
     eventBus.emit('device.revoked', { deviceId: id });
     eventBus.emit('device.offline', { deviceId: id, hotelId: old.hotel_id });
-    await this.publish(replacementId);
+    this.publish(replacementId);
     eventBus.emit('device.config_changed', { deviceId: replacementId });
     return this.get(actor.hotelScope, replacementId);
   }
 
   /** Everything the TV needs to render its guest home screen. */
-  async config(deviceId: string): Promise<DeviceConfig> {
-    const device = await this.devices.findById(deviceId);
+  async config(deviceId: string, loaded?: DeviceRow): Promise<DeviceConfig> {
+    const device = loaded?.id === deviceId ? loaded : await this.devices.findById(deviceId);
     if (!device) throw Errors.notFound('Device');
-    const hotel = device.hotel_id ? await new HotelRepository().findById(device.hotel_id) : undefined;
+    const shared = device.hotel_id ? await hotelConfigCache.get(device.hotel_id, () => loadHotelConfig(device.hotel_id!)) : null;
+    const hotel = shared?.row;
     const room = device.room_id ? await new RoomRepository().findById(device.room_id) : undefined;
     const stay = room ? await new StayRepository().findOpen(room.id) : undefined;
-    const lineup = hotel ? await new IptvRepository().lineupForHotel(hotel.id) : undefined;
+    const tags = (await new DeviceTagRepository().forDevices([device.id])).get(device.id) ?? [];
     return {
       device: { id: device.id, name: device.name },
-      hotel: hotel
-        ? {
-            id: hotel.id,
-            name: hotel.name,
-            timezone: hotel.timezone,
-            phone: hotel.phone,
-            defaultLanguage: hotel.default_language,
-            guestLanguages: hotelGuestLanguages(hotel),
-            welcomeMessages: parseJson<Record<string, string>>(hotel.welcome_messages) ?? {},
-            checkInTime: hotel.check_in_time,
-            checkOutTime: hotel.check_out_time,
-            wifiSsid: hotel.wifi_ssid,
-            wifiPassword: secretBox.open(hotel.wifi_password),
-            logoUrl: hotelLogoUrl(hotel),
-            accentColor: hotel.accent_color,
-          }
-        : null,
+      hotel: shared?.hotel ?? null,
       room: room ? { id: room.id, number: room.number, floor: room.floor } : null,
       guest: stay ? { name: stay.guest_name, language: stay.language, departureDate: stay.departure_date } : null,
-      branding: resolveBranding(hotel ?? null, hotel ? await new ThemeRepository().publishedForHotel(hotel.id) : undefined),
-      apps: hotel ? await appService.forHotel(hotel.id) : [],
-      ota: await otaService.forDevice(device.id),
+      branding: shared?.branding ?? resolveBranding(null, undefined),
+      apps: shared?.apps ?? [],
+      ota: await otaService.forDevice(device.id, { device, tags }),
       messages: await messageService.forDevice(device.id, {
         guestName: stay?.guest_name ?? null,
         guestLanguage: stay?.language ?? null,
         roomNumber: room?.number ?? null,
         defaultLanguage: hotel?.default_language ?? null,
       }),
-      media: hotel ? await mediaLibraryService.forDevice(hotel, (await new DeviceTagRepository().forDevices([device.id])).get(device.id) ?? []) : [],
-      iptv: lineup ? { lineupId: lineup.id, version: lineup.version, channelCount: Number(lineup.channel_count), guideUpdatedAt: toIso(lineup.guide_imported_at) } : null,
+      media: hotel ? await mediaLibraryService.forDevice(hotel, tags) : [],
+      iptv: shared?.iptv ?? null,
       generatedAt: nowIso(),
     };
   }
@@ -500,7 +553,7 @@ export class DeviceService {
         await this.devices.withTransaction(trx).update(id, { ...patch, updated_at: nowIso() });
         await auditService.record(actor.ctx, { action: 'device.update', entityType: 'device', entityId: id, metadata: { changes } }, trx);
       });
-      await this.publish(id);
+      this.publish(id);
       eventBus.emit('device.config_changed', { deviceId: id });
     }
     return this.get(actor.hotelScope, id);

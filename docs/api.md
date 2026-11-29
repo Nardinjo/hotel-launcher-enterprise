@@ -146,6 +146,10 @@ other hotels answer 404.
 | GET | `/device/config` | `Authorization: Device <deviceId>:<secret>` | `DeviceConfig`: the TV's name, its hotel's guest settings (languages, welcome messages, times, Wi-Fi, logo, colour), its room, `guest` (`{ name, language, departureDate }` of the checked-in guest, or null), and `branding`: the live theme settings with `themeId`, `version`, the resolved `accentColor` and `wallpaperUrls` (the built-in look when the hotel has no published theme), `iptv`: `{ lineupId, version, channelCount, guideUpdatedAt }` of the hotel's channel lineup, or null, and `apps`: the hotel's apps in home-screen order (`appId`, `packageName`, `label`, `iconUrl`, `showOnHome`, and `release` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, or null to only show the app where it is installed), and `ota`: the launcher update a running campaign offers this TV (`campaignId`, `build` with `id`, `versionCode`, `versionName`, `sha256`, `sizeBytes`, `downloadPath`, and the hotel-local `windowStart`/`windowEnd`, equal for any time), or null, and `media`: the signage and screensaver schedules that reach the TV and have not ended (`id`, `placement`, `startDate`, `endDate`, `daysOfWeek`, `startTime`, `endTime`, `idleMinutes`, `priority`, and `items` with `assetId`, `kind`, `url`, `sha256`, `sizeBytes`, `durationSeconds`), in the hotel's time zone, and `messages`: the messages showing on the TV now, newest first, in its guest's language with `{guest}` and `{room}` filled in (`id`, `kind`, `title`, `body`, `sentAt`, `expiresAt`, `read`); fetching marks them delivered |
 | GET | `/device/channels` | Device | `DeviceChannelList`: `lineupId`, `version` and the lineup's enabled channels in number order (`id`, `number`, `name`, `streamUrl`, `logoUrl`, `category`, `language`). Fetch again when `iptv.version` changes |
 | GET | `/device/epg?hours=24` | Device | `Guide` from an hour ago for `hours` (1–48) more: `programmes` with `channelId`, `title`, `description`, `category`, `start`, `end`. Fetch again when `iptv.guideUpdatedAt` changes |
+
+These three answer with an `ETag` and `Cache-Control: private, no-cache`. Send it back as
+`If-None-Match` and an unchanged answer is `304` with no body (`generatedAt` in the settings, and
+the guide's `from`/`to`, do not count as changes). Each TV may make 120 requests a minute.
 | GET | `/device/apps/releases/:releaseId/apk` | Device | The APK of a release the TV's hotel rolls out (404 for any other), with `X-Checksum-Sha256` |
 | POST | `/device/apps/report` | Device | Body: `apps`, up to 500 of `{ packageName, versionCode, versionName, state, error }` (`state`: `installed`, `pending`, `downloading`, `installing`, `failed`, `needs_device_owner`, `not_installed`; missing versions mean not installed). Answers 204 |
 | GET | `/device/ota/builds/:buildId/apk` | Device | The launcher build a campaign offers this TV (404 otherwise), with `X-Checksum-Sha256` |
@@ -446,7 +450,10 @@ System settings, API keys, backups and system status.
 | GET | `/settings/public` | No sign-in: `platformName`, `supportEmail`, `supportPhone`, `passwordMinLength` for the sign-in page and password forms |
 | GET | `/settings` | `settings.read`. `SettingsResponse`: `settings`, `updatedAt`, `updatedBy` |
 | PUT | `/settings` | `settings.manage`. Any subset of `SystemSettings` (`requireTwoFactor` can only be turned on by someone who uses two-step sign-in); limits in `SETTING_LIMITS`; a non-zero audit retention under 90 days is refused. Takes effect within 10 seconds on every API process |
-| GET | `/system` | `settings.read`. `SystemInfo`: version, database type and schema, row counts, hotels, TVs online, users, sessions, active keys, storage folders and the backup schedule |
+| GET | `/system` | `settings.read`. `SystemInfo`: version, database type and schema, row counts, hotels, TVs online, users, sessions, active keys, storage folders, the backup schedule, `jobs` (`queued`, `running`, `failed`, `succeededLastDay`, `oldestWaitingSeconds`) and `realtime` (`tvsConnected`, `adminClients` on this server) |
+| GET | `/system/jobs?status=&type=&page=&pageSize=` | `settings.read` | Background jobs, newest first: `BackgroundJob` with `type`, `label`, `status` (`queued`, `running`, `succeeded`, `failed`), `attempts`, `maxAttempts`, `runAt`, `lastError`, `createdAt`, `finishedAt`. Finished jobs are kept 7 days |
+| GET | `/system/jobs/types` | `settings.read` | Job types present, for the filter |
+| POST | `/system/jobs/:id/retry` | `settings.manage` | Runs a failed job again with its tries counted afresh; 409 unless it failed. Audited as `job.retry` |
 | GET | `/api-keys` | `apikeys.manage`. Every key with its status (`active`, `expired`, `revoked`), last use and creator |
 | POST | `/api-keys` | `apikeys.manage`. `{ name, permissions, allHotels, hotelIds, expiresInDays }` (30, 90, 180, 365 or null) → `{ apiKey, secret }`; the secret is never shown again |
 | POST | `/api-keys/:id/revoke` | `apikeys.manage`. Ends the key at once |
@@ -540,7 +547,7 @@ Authenticated with `auth: { token: <accessToken> }`; failed handshakes carry `er
 | server → client | `audit:created` | `AuditLogEntry` |
 | server → client | `session:revoked` | `{ reason }`, then the socket is disconnected |
 | server → client | `deviceOnline` / `deviceOffline` | `{ deviceId, hotelId }` |
-| server → client | `deviceUpdate` | `Device` |
+| server → client | `deviceUpdates` | `Device[]`: TVs that changed, batched at most once a second |
 | server → client | `alerts` | `Alert` (raised, acknowledged or resolved) |
 | server → client | `commandUpdate` | `{ batchId, commandId, deviceId, hotelId, status }` whenever a TV's command changes status |
 | client → server | `assist:join` (ack) | `{ sessionId }`; requires `remote.assist` and access to the TV's hotel → `{ ok, error? }`, then the current `assist:session` |

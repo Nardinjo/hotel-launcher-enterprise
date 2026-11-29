@@ -9,6 +9,8 @@ import { startMaintenanceJobs } from './jobs/maintenance.job.js';
 import { createSocketServer } from './socket/index.js';
 import { notificationService } from './services/notification.service.js';
 import { assistService } from './services/assist.service.js';
+import { deviceService } from './services/device.service.js';
+import { jobQueue } from './services/job-queue.service.js';
 
 async function main(): Promise<void> {
   await prepareDatabase();
@@ -20,10 +22,14 @@ async function main(): Promise<void> {
   const stopMaintenance = startMaintenanceJobs();
   const stopFleet = startFleetJobs();
   const stopNotifications = notificationService.start();
-  const stopJobs = () => {
+  // After every job type is defined above.
+  const stopQueue = jobQueue.start();
+  const stopJobs = async () => {
     stopNotifications();
     stopMaintenance();
     stopFleet();
+    await stopQueue();
+    await deviceService.flushPublished();
   };
 
   httpServer.listen(env.PORT, () => logger.info({ port: env.PORT, env: env.NODE_ENV, db: env.DB_CLIENT }, 'Hotel Launcher Enterprise API listening'));
@@ -33,9 +39,9 @@ async function main(): Promise<void> {
     if (shuttingDown) return;
     shuttingDown = true;
     logger.info({ signal }, 'Shutting down');
-    stopJobs();
     const force = setTimeout(() => process.exit(1), 10_000);
     force.unref();
+    await stopJobs();
     await sockets.close();
     await new Promise<void>((resolve) => httpServer.close(() => resolve()));
     await db.destroy();

@@ -1,6 +1,7 @@
 import { db, type DbOrTrx } from '../database/knex.js';
 import { applyHotelScope, type HotelScope } from '../services/hotel-scope.js';
 import { secretBox } from '../security/secret-box.js';
+import { ACTIVE_ALERT_STATUSES } from './alert.repository.js';
 
 export interface AlertRuleRow {
   scope: string;
@@ -215,7 +216,7 @@ export class MonitoringRepository {
       .whereNotNull('devices.last_seen_at')
       .andWhere('devices.last_seen_at', '<', cutoff)
       .whereNotExists((s) =>
-        s.select(this.conn.raw('1')).from('alerts').whereRaw('alerts.device_id = devices.id').andWhere('alerts.type', 'device_offline').whereNot('alerts.status', 'resolved'),
+        s.select(this.conn.raw('1')).from('alerts').whereRaw('alerts.device_id = devices.id').andWhere('alerts.type', 'device_offline').whereIn('alerts.status', ACTIVE_ALERT_STATUSES),
       )
       .select('devices.id', 'devices.hotel_id', 'devices.name', 'devices.last_seen_at');
   }
@@ -240,7 +241,7 @@ export class MonitoringRepository {
 
   /** Unresolved alerts per hotel. */
   async activeAlertCounts(scope: HotelScope): Promise<Map<string, { active: number; critical: number }>> {
-    const rows = (await applyHotelScope(this.conn('alerts').whereNot('status', 'resolved').whereNotNull('hotel_id'), 'hotel_id', scope)
+    const rows = (await applyHotelScope(this.conn('alerts').whereIn('status', ACTIVE_ALERT_STATUSES).whereNotNull('hotel_id'), 'hotel_id', scope)
       .groupBy('hotel_id', 'severity')
       .select('hotel_id', 'severity')
       .count({ n: '*' })) as { hotel_id: string; severity: string; n: number | string }[];
@@ -257,7 +258,7 @@ export class MonitoringRepository {
   /** Alerts raised since `since`, plus those still unresolved, within the scope. */
   alertFacts(scope: HotelScope, since: string, hotelId?: string): Promise<AlertFactRow[]> {
     const q = applyHotelScope(this.conn('alerts'), 'hotel_id', scope)
-      .where((w) => w.where('raised_at', '>=', since).orWhereNot('status', 'resolved'))
+      .where((w) => w.where('raised_at', '>=', since).orWhereIn('status', ACTIVE_ALERT_STATUSES))
       .select('type', 'severity', 'device_id', 'raised_at', 'resolved_at');
     if (hotelId) q.where('hotel_id', hotelId);
     return q;

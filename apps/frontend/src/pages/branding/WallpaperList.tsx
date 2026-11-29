@@ -5,7 +5,7 @@ import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { THEME_WALLPAPER_MAX, WALLPAPER_MAX_BYTES } from '@hle/shared';
-import { IMAGE_TYPES } from '../../utils/images';
+import { IMAGE_TYPES, responsiveImage } from '../../utils/images';
 
 interface Props {
   files: string[];
@@ -50,7 +50,7 @@ export function WallpaperList({ files, mediaPath, disabled, uploading, onUpload,
         <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', mb: 1.5 }}>
           {files.map((f, i) => (
             <Box key={f} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
-              <Box component="img" src={`${mediaPath}${f}`} alt={`Wallpaper ${i + 1}`} sx={{ display: 'block', width: '100%', aspectRatio: '16 / 9', objectFit: 'cover' }} />
+              <Box component="img" {...responsiveImage(`${mediaPath}${f}`, 320)} loading="lazy" decoding="async" alt={`Wallpaper ${i + 1}`} sx={{ display: 'block', width: '100%', aspectRatio: '16 / 9', objectFit: 'cover' }} />
               <Stack direction="row" sx={{ alignItems: 'center', px: 0.5 }}>
                 <Typography variant="caption" color="text.secondary" sx={{ flex: 1, pl: 0.5 }}>{i + 1}</Typography>
                 <Tooltip title="Show earlier"><span><IconButton size="small" disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label={`Move wallpaper ${i + 1} earlier`}><ArrowBackIosNewIcon sx={{ fontSize: 14 }} /></IconButton></span></Tooltip>

@@ -3,6 +3,7 @@ import { Box, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import SkipNext from '@mui/icons-material/SkipNext';
 import SkipPrevious from '@mui/icons-material/SkipPrevious';
 import type { PlaylistItemDetail } from '@hle/shared';
+import { responsiveImage } from '../../utils/images';
 
 /**
  * Plays a playlist the way a TV does: images for their seconds, videos to the end, then around
@@ -30,7 +31,7 @@ export function PlaylistPreview({ items }: { items: PlaylistItemDetail[] }) {
           </Box>
         )}
         {current?.asset.kind === 'image' && (
-          <Box component="img" key={`${index}-${current.assetId}`} src={current.asset.url} alt={current.asset.name} sx={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+          <Box component="img" key={`${index}-${current.assetId}`} {...responsiveImage(current.asset.url, 640)} decoding="async" alt={current.asset.name} sx={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
         )}
         {current?.asset.kind === 'video' && (
           <Box

@@ -8,10 +8,11 @@ import { API_PREFIX } from '@hle/shared';
 import { corsOrigins, env, httpsEnforced } from './config/env.js';
 import { logger } from './config/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
-import { apiLimiter } from './middleware/rate-limit.js';
+import { failureLimiter } from './middleware/rate-limit.js';
 import { requestContext } from './middleware/request-context.js';
 import { requireHttps, requireJsonBodies } from './middleware/transport.js';
 import { apiRouter } from './routes/index.js';
+import { imageVariants } from './middleware/image-variants.js';
 import { MEDIA_ROOT } from './services/media.service.js';
 
 export function createApp(): Express {
@@ -51,6 +52,7 @@ export function createApp(): Express {
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   // Uploaded media is public and content-addressed (file names change with content), so it can be cached forever.
+  app.use('/media', imageVariants(MEDIA_ROOT));
   app.use(
     '/media',
     express.static(MEDIA_ROOT, { immutable: true, maxAge: '365d', index: false, dotfiles: 'deny', fallthrough: true, redirect: false }),
@@ -60,7 +62,7 @@ export function createApp(): Express {
     next();
   });
 
-  app.use(API_PREFIX, apiLimiter, apiRouter);
+  app.use(API_PREFIX, failureLimiter, apiRouter);
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;

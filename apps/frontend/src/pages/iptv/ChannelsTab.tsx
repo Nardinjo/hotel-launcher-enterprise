@@ -32,6 +32,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { QueryState } from '../../components/QueryState';
 import { useChannels, useIptvMutations } from '../../hooks/iptvQueries';
 import { useDebounce } from '../../hooks/useDebounce';
+import { SpacerRow, useVirtualRows } from '../../components/VirtualRows';
 import { ChannelDialog } from './ChannelDialog';
 import { M3uImportDialog } from './M3uImportDialog';
 
@@ -48,6 +49,7 @@ export function ChannelsTab({ lineup, editable }: { lineup: ChannelLineup; edita
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const list = useMemo(() => channels.data ?? [], [channels.data]);
+  const rows = useVirtualRows(list.length, 49);
   const visibleSelected = selected.filter((id) => list.some((c) => c.id === id));
   const allChecked = list.length > 0 && visibleSelected.length === list.length;
   // Next number after the highest one, for a new channel; the server checks it is free.
@@ -111,8 +113,8 @@ export function ChannelsTab({ lineup, editable }: { lineup: ChannelLineup; edita
             {debounced ? 'No channels match your search.' : 'No channels yet. Import an M3U playlist or add channels one by one.'}
           </Typography>
         ) : (
-          <TableContainer sx={{ maxHeight: 'calc(100vh - 320px)' }}>
-            <Table size="small" stickyHeader>
+          <TableContainer ref={rows.scrollRef} sx={{ maxHeight: 'calc(100vh - 320px)' }}>
+            <Table size="small" stickyHeader {...rows.tableProps}>
               <TableHead>
                 <TableRow>
                   {editable && (
@@ -136,8 +138,9 @@ export function ChannelsTab({ lineup, editable }: { lineup: ChannelLineup; edita
                 </TableRow>
               </TableHead>
               <TableBody>
-                {list.map((c) => (
-                  <TableRow key={c.id} hover selected={selected.includes(c.id)} sx={{ opacity: c.enabled ? 1 : 0.6 }}>
+                <SpacerRow height={rows.padTop} colSpan={editable ? 9 : 7} />
+                {rows.indexes.map((i) => list[i]!).map((c, n) => (
+                  <TableRow key={c.id} ref={rows.measure} data-index={rows.indexes[n]} hover selected={selected.includes(c.id)} sx={{ opacity: c.enabled ? 1 : 0.6 }}>
                     {editable && (
                       <TableCell padding="checkbox">
                         <Checkbox
@@ -173,6 +176,7 @@ export function ChannelsTab({ lineup, editable }: { lineup: ChannelLineup; edita
                     )}
                   </TableRow>
                 ))}
+                <SpacerRow height={rows.padBottom} colSpan={editable ? 9 : 7} />
               </TableBody>
             </Table>
           </TableContainer>

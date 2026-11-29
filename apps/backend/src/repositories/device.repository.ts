@@ -55,6 +55,10 @@ export class DeviceRepository {
     return this.joined().where('devices.id', id).first();
   }
 
+  findDetailedMany(ids: string[]): Promise<DeviceListRow[]> {
+    return ids.length ? this.joined().whereIn('devices.id', ids) : Promise.resolve([]);
+  }
+
   findByHardwareId(hardwareId: string): Promise<DeviceRow | undefined> {
     return this.conn<DeviceRow>('devices').where({ hardware_id: hardwareId }).first();
   }
