@@ -1,11 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { BulkDeviceTagsRequest, BulkRoomStatusRequest, CheckInRequest, HotelInput, RoomInput } from '@hle/shared';
+import type { BulkDeviceTagsRequest, BulkRoomStatusRequest, CheckInRequest, ClaimPendingDeviceRequest, HotelInput, RoomInput } from '@hle/shared';
 import {
   alertsApi,
   dashboardApi,
   devicesApi,
   enrollmentApi,
   hotelsApi,
+  pendingDevicesApi,
   roomsApi,
   type AlertListParams,
   type DeviceListParams,
@@ -28,6 +29,7 @@ export const fleetKeys = {
   // Kept outside the 'devices' prefix: live heartbeats refresh device lists every second, history needn't.
   deviceHistory: (id: string, hours: number) => ['deviceHistory', id, hours] as const,
   deviceFacets: (hotelId: string | undefined) => ['deviceFacets', hotelId ?? 'all'] as const,
+  pendingDevices: ['pendingDevices'] as const,
   alerts: ['alerts'] as const,
   alertList: (p: AlertListParams) => ['alerts', 'list', p] as const,
   dashboard: ['dashboard'] as const,
@@ -125,6 +127,21 @@ export function useDeviceMutations() {
       mutationFn: ({ id, replacementId }: { id: string; replacementId: string }) => devicesApi.replace(id, replacementId),
       onSuccess: () => { done(); invalidate(['deviceFacets'], ['deviceHistory']); },
     }),
+  };
+}
+
+/** New TVs waiting to be added; refreshed every few seconds so a TV that was just switched on shows up. */
+export const usePendingDevices = (enabled = true) =>
+  useQuery({ queryKey: fleetKeys.pendingDevices, queryFn: pendingDevicesApi.list, refetchInterval: 5_000, enabled });
+
+export function usePendingDeviceMutations() {
+  const invalidate = useInvalidate();
+  return {
+    claim: useMutation({
+      mutationFn: ({ id, body }: { id: string; body: ClaimPendingDeviceRequest }) => pendingDevicesApi.claim(id, body),
+      onSuccess: () => invalidate(fleetKeys.pendingDevices, fleetKeys.devices, ['rooms'], fleetKeys.hotels, fleetKeys.dashboard, ['deviceFacets']),
+    }),
+    dismiss: useMutation({ mutationFn: (id: string) => pendingDevicesApi.dismiss(id), onSuccess: () => invalidate(fleetKeys.pendingDevices) }),
   };
 }
 

@@ -56,3 +56,20 @@ export const sensitiveLimiter = rateLimit({
   skip,
   keyGenerator: (req) => (req.auth ? `user:${req.auth.user.id}` : `ip:${ipKeyGenerator(req.ip ?? '')}`),
 });
+
+/**
+ * A TV waiting to be added polls every few seconds: counted per waiting TV (by the id it sends),
+ * so a hotel's TVs behind one address are not throttled together.
+ */
+export const pairingStatusLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  handler,
+  skip,
+  keyGenerator: (req) => {
+    const id = /^Pending ([0-9a-fA-F-]{36}):/.exec(req.headers.authorization ?? '')?.[1];
+    return id ? `pending:${id.toLowerCase()}` : `ip:${ipKeyGenerator(req.ip ?? '')}`;
+  },
+});

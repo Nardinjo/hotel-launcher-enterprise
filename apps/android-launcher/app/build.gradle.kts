@@ -16,7 +16,7 @@ android {
         // Release builds get both from the git tag (see .github/workflows/release.yml); OTA needs the code to grow.
         versionCode = (project.findProperty("hle.versionCode") as String?)?.toInt() ?: 1
         versionName = (project.findProperty("hle.versionName") as String?) ?: "0.1.0"
-        // Optional factory default; installers can preset it so TVs connect on first boot.
+        // Factory default from gradle.properties (hle.serverUrl): new TVs connect and ask to be added on first boot.
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"${project.findProperty("hle.serverUrl") ?: ""}\"")
     }
 

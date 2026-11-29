@@ -9,6 +9,7 @@ import com.hle.launcher.R
 import com.hle.launcher.apps.AppPlan
 import com.hle.launcher.branding.ThemeStyle
 import com.hle.launcher.container
+import com.hle.launcher.enrollment.PairingState
 import com.hle.launcher.guest.GuestContent
 import com.hle.launcher.fleet.FleetState
 import com.hle.launcher.network.ServerStatus
@@ -46,6 +47,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ServerStatus.NotConfigured)
+
+    /** How far a TV without credentials is in being added to a hotel. */
+    val pairing: StateFlow<PairingState> = container.pairing.state
 
     /** Live state of the management connection kept by the fleet service. */
     val fleetState: StateFlow<FleetState> = container.fleetConnection.state

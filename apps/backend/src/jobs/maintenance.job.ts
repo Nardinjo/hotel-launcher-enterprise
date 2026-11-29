@@ -8,6 +8,7 @@ import { DeviceHistoryRepository } from '../repositories/device-history.reposito
 import { RefreshTokenRepository } from '../repositories/refresh-token.repository.js';
 import { AuditLogRepository } from '../repositories/audit-log.repository.js';
 import { analyticsService } from '../services/analytics.service.js';
+import { pairingService } from '../services/pairing.service.js';
 import { backupService } from '../services/backup.service.js';
 import { settingsService } from '../services/settings.service.js';
 import { iptvService } from '../services/iptv.service.js';
@@ -46,6 +47,7 @@ const MAINTENANCE: Record<string, () => Promise<Record<string, number> | null>> 
     const auditDays = (await settingsService.current()).auditRetentionDays;
     return { entries: auditDays > 0 ? await new AuditLogRepository().purgeOlderThan(auditDays) : 0 };
   },
+  'cleanup.pending_devices': async () => ({ pendingTvs: await pairingService.purge() }),
   'cleanup.usage': async () => ({ usage: await analyticsService.purge() }),
   'cleanup.notifications': async () => ({ deliveries: await notificationService.purge() }),
   'cleanup.jobs': async () => ({ jobs: await jobQueue.purge(JOB_RETENTION_DAYS) }),

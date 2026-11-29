@@ -25,12 +25,13 @@ import { appController } from '../controllers/app.controller.js';
 import { iptvController } from '../controllers/iptv.controller.js';
 import { themeRouter } from './theme.routes.js';
 import { userRouter } from './user.routes.js';
-import { alertRouter, commandRouter, dashboardRouter, deviceRouter, hotelRouter } from './fleet.routes.js';
+import { alertRouter, commandRouter, dashboardRouter, deviceRouter, hotelRouter, pendingDeviceRouter } from './fleet.routes.js';
 import { deviceController } from '../controllers/device.controller.js';
 import { welcomeController } from '../controllers/welcome.controller.js';
 import { welcomeRouter } from './welcome.routes.js';
 import { authenticateDevice } from '../middleware/device-auth.js';
-import { deviceLimiter, deviceRegistrationLimiter, publicLimiter, userLimiter } from '../middleware/rate-limit.js';
+import { deviceLimiter, deviceRegistrationLimiter, pairingStatusLimiter, publicLimiter, userLimiter } from '../middleware/rate-limit.js';
+import { pairingController } from '../controllers/pairing.controller.js';
 
 export const apiRouter = Router();
 
@@ -42,6 +43,10 @@ apiRouter.use('/auth', publicLimiter, authRouter);
 apiRouter.get('/settings/public', publicLimiter, settingsController.publicSettings);
 // TVs enrol themselves with a code; they have no user session.
 apiRouter.post('/devices/register', deviceRegistrationLimiter, deviceController.register);
+// New TVs announce themselves without a code and wait until staff add them in the web admin.
+// Registered before the TV router so they skip device authentication.
+apiRouter.post('/device/pairing', deviceRegistrationLimiter, pairingController.announce);
+apiRouter.get('/device/pairing', pairingStatusLimiter, pairingController.status);
 
 // Endpoints for enrolled TVs, authenticated with their device credentials and limited per TV.
 const tvRouter = Router();
@@ -68,6 +73,7 @@ protectedRouter.use('/permissions', permissionRouter);
 protectedRouter.use('/audit-logs', auditRouter);
 protectedRouter.use('/hotels', hotelRouter);
 protectedRouter.use('/devices', deviceRouter);
+protectedRouter.use('/pending-devices', pendingDeviceRouter);
 protectedRouter.use('/dashboard', dashboardRouter);
 protectedRouter.use('/alerts', alertRouter);
 protectedRouter.use('/commands', commandRouter);
