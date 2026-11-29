@@ -54,6 +54,8 @@ const schema = z
     BACKUP_DIR: z.string().default('./data/backups'),
     /** Package name of the launcher; OTA only accepts builds of this package. */
     LAUNCHER_PACKAGE: z.string().regex(PACKAGE_NAME_PATTERN).default(LAUNCHER_PACKAGE_DEFAULT),
+    /** Launcher APKs shipped inside the release image; listed under Launcher updates at start. */
+    BUNDLED_LAUNCHER_DIR: z.string().default(''),
 
     /** SMTP server for email alerts, e.g. smtp://user:pass@mail.example.com:587 or smtps://…:465. Email channels need it. */
     SMTP_URL: z.string().regex(/^smtps?:\/\//, 'SMTP_URL must start with smtp:// or smtps://').optional(),

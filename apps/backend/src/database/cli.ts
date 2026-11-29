@@ -46,8 +46,19 @@ async function main(): Promise<void> {
       console.log(`Created Super Administrator ${email} (${id})`);
       break;
     }
+    case 'add-launcher-build': {
+      // Used by update.sh: the release's launcher APK appears under Launcher updates.
+      const { values, positionals } = parseArgs({ args: process.argv.slice(3), options: { notes: { type: 'string' } }, allowPositionals: true });
+      const file = positionals[0];
+      if (!file) throw new Error('Usage: cli.ts add-launcher-build <file.apk> [--notes text]');
+      await migrateLatest();
+      const { otaService } = await import('../services/ota.service.js');
+      const { build, added } = await otaService.importReleaseBuild(file, values.notes ?? '');
+      console.log(`${added ? 'Added' : 'Already listed:'} launcher ${build.versionName || build.versionCode} (code ${build.versionCode}) under Launcher updates`);
+      break;
+    }
     default:
-      console.error('Usage: cli.ts <migrate|rollback|seed|create-admin [--email x --name y]>');
+      console.error('Usage: cli.ts <migrate|rollback|seed|create-admin [--email x --name y]|add-launcher-build <file.apk> [--notes text]>');
       process.exitCode = 1;
   }
 }

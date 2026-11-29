@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { copyFile, mkdir, readdir } from 'node:fs/promises';
+import path from 'node:path';
 import type {
   DeviceOta,
   DeviceOtaReport,
@@ -12,6 +14,8 @@ import type {
   OtaProgress,
 } from '@hle/shared';
 import { env } from '../config/env.js';
+import { logger } from '../config/logger.js';
+import { appVersion } from '../config/version.js';
 import { db } from '../database/knex.js';
 import { eventBus } from '../realtime/event-bus.js';
 import { DeviceRepository } from '../repositories/device.repository.js';
@@ -25,10 +29,10 @@ import {
 import { isUniqueViolation } from '../utils/db-errors.js';
 import { Errors } from '../utils/errors.js';
 import { nowIso, parseJson, toIso, toIsoRequired } from '../utils/time.js';
-import { appStorage } from './app-storage.js';
+import { APK_UPLOAD_DIR, appStorage } from './app-storage.js';
 import { auditService } from './audit.service.js';
-import { canAccessHotel, type HotelScope } from './hotel-scope.js';
-import { systemContext } from './request-context.js';
+import { ALL_HOTELS, canAccessHotel, type HotelScope } from './hotel-scope.js';
+import { systemContext, type RequestContext } from './request-context.js';
 import type { Actor } from './user.service.js';
 
 /** Launcher builds are stored with app APKs, in a folder of their own. */
@@ -118,6 +122,49 @@ export class OtaService {
 
   /** Adds an uploaded launcher APK. Only the configured launcher package is accepted. */
   async uploadBuild(actor: Actor, tmpFile: string, notes: string): Promise<LauncherBuild> {
+    const id = await this.addBuild(actor.ctx, tmpFile, notes);
+    return this.getBuild(actor.hotelScope, id);
+  }
+
+  /**
+   * Adds the launcher APK of a release from the server itself (`update.sh`), so each release shows
+   * under Launcher updates without an upload. The file is copied, not moved. A version already there
+   * is left as it is.
+   */
+  async importReleaseBuild(file: string, notes: string): Promise<{ build: LauncherBuild; added: boolean }> {
+    const info = await appStorage.inspect(file);
+    const existing = await this.ota.buildByVersion(info.versionCode);
+    if (existing) return { build: await this.getBuild(ALL_HOTELS, existing.id), added: false };
+    await mkdir(APK_UPLOAD_DIR, { recursive: true });
+    const tmpFile = path.join(APK_UPLOAD_DIR, `release-${randomUUID()}.apk`);
+    await copyFile(file, tmpFile);
+    const id = await this.addBuild(systemContext, tmpFile, notes);
+    return { build: await this.getBuild(ALL_HOTELS, id), added: true };
+  }
+
+  /**
+   * Lists the launcher APKs the release image carries (`BUNDLED_LAUNCHER_DIR`) under Launcher
+   * updates, so every server update brings its TV app along. Problems are logged, never fatal.
+   */
+  async importBundledBuilds(dir = env.BUNDLED_LAUNCHER_DIR): Promise<void> {
+    if (!dir) return;
+    let files: string[];
+    try {
+      files = (await readdir(dir)).filter((f) => f.endsWith('.apk')).sort();
+    } catch {
+      return;
+    }
+    for (const f of files) {
+      try {
+        const { build, added } = await this.importReleaseBuild(path.join(dir, f), `Included in release ${appVersion}`);
+        if (added) logger.info({ versionCode: build.versionCode, versionName: build.versionName }, 'Listed the launcher of this release under Launcher updates');
+      } catch (err) {
+        logger.warn({ err, file: f }, 'Could not list the bundled launcher APK under Launcher updates');
+      }
+    }
+  }
+
+  private async addBuild(ctx: RequestContext, tmpFile: string, notes: string): Promise<string> {
     try {
       const info = await appStorage.inspect(tmpFile);
       if (info.packageName !== env.LAUNCHER_PACKAGE) {
@@ -131,10 +178,10 @@ export class OtaService {
         await db.transaction(async (trx) => {
           await new OtaRepository(trx).insertBuild({
             id, version_code: info.versionCode, version_name: info.versionName, min_sdk: info.minSdk, target_sdk: info.targetSdk,
-            size_bytes: info.size, sha256: info.sha256, notes, uploaded_by: actor.ctx.actorId, uploaded_at: nowIso(),
+            size_bytes: info.size, sha256: info.sha256, notes, uploaded_by: ctx.actorId, uploaded_at: nowIso(),
           });
           await auditService.record(
-            actor.ctx,
+            ctx,
             { action: 'ota.build_upload', entityType: 'launcher_build', entityId: id, metadata: { versionCode: info.versionCode, versionName: info.versionName, sha256: info.sha256, sizeBytes: info.size } },
             trx,
           );
@@ -144,7 +191,7 @@ export class OtaService {
         if (isUniqueViolation(err)) throw Errors.conflict('This version was uploaded at the same moment by someone else');
         throw err;
       }
-      return this.getBuild(actor.hotelScope, id);
+      return id;
     } finally {
       await appStorage.discard(tmpFile);
     }

@@ -3,6 +3,7 @@ name: Release
 # Push a tag to release:  git tag v1.4.0 && git push origin v1.4.0   (v1.4.0-rc.1 for a pre-release)
 # Builds the API and web images for amd64 and arm64 and pushes them to GitHub's container registry,
 # builds the signed launcher APK, and publishes a GitHub release with notes and both attached.
+# The API image carries the APK too, so the server lists it under Launcher updates after ./update.sh.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
@@ -33,7 +34,7 @@ jobs:
 
   images:
     name: Image (${{ matrix.target }})
-    needs: version
+    needs: [version, launcher]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -43,6 +44,11 @@ jobs:
         target: [api, web]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: matrix.target == 'api' && needs.launcher.outputs.signed == 'true'
+        with:
+          name: launcher-apk
+          path: deploy/launcher
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -158,7 +164,7 @@ jobs:
             echo "Images: \`$REGISTRY/api:$VERSION\` and \`$REGISTRY/web:$VERSION\` (linux/amd64 and linux/arm64)."
             if [ -n "$(ls out/*.apk 2>/dev/null)" ]; then
               echo
-              echo "Launcher: \`hotel-launcher-$VERSION.apk\` (version code ${{ needs.version.outputs.version_code }}). Upload it in the web admin under OTA to update TVs."
+              echo "Launcher: \`hotel-launcher-$VERSION.apk\` (version code ${{ needs.version.outputs.version_code }}). The server lists it under Launcher updates after \`./update.sh $VERSION\`; start a campaign there to update TVs."
             fi
             echo
           } > notes.md
