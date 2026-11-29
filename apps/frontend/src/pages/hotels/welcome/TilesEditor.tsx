@@ -12,6 +12,7 @@ import { MediaField } from './MediaField';
 import { TranslationField } from './TranslationField';
 
 export const KIND_LABELS: Record<WelcomeTileKind, string> = {
+  about: 'About the hotel',
   hotel_info: 'Hotel info',
   dining: 'Restaurant / room service',
   spa: 'Spa',

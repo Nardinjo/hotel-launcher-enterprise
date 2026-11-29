@@ -16,6 +16,17 @@
     <!-- Installs, updates and rolls back the hotel's apps (silently only as device owner). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!--
+      Opens the home screen at boot and when the TV is switched on with another app in front, on TVs
+      where Hotel Launcher is not the device owner. Granted once per TV:
+      adb shell appops set com.hle.launcher SYSTEM_ALERT_WINDOW allow
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Wake-up alarms ring on time, also in standby. -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <!-- Android 11+ package visibility: remote "open app" and "clear app data" act on launchable apps. -->
     <queries>
@@ -85,7 +96,7 @@
             android:screenOrientation="landscape"
             android:theme="@style/Theme.HotelLauncher.Player" />
 
-        <!-- The hotel's welcome screen, shown when the TV is switched on and from "Hotel guide". -->
+        <!-- The hotel's welcome screen, shown when the TV is switched on. -->
         <activity
             android:name=".welcome.WelcomeActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
@@ -93,6 +104,41 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:screenOrientation="landscape" />
+
+        <!-- Guest menu pages: about the hotel, restaurant menu, weather, reception, restaurant hours. -->
+        <activity
+            android:name=".guide.GuideActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+
+        <!-- Streaming: the apps installed on the TV. -->
+        <activity
+            android:name=".streaming.StreamingActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+
+        <!-- Wake-up alarm: setting it, and ringing over standby. -->
+        <activity
+            android:name=".alarm.AlarmSetActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+
+        <activity
+            android:name=".alarm.AlarmRingActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:showWhenLocked="true"
+            android:taskAffinity="com.hle.launcher.alarm"
+            android:turnScreenOn="true" />
 
         <!-- Asks the checked-in guest before staff may see the screen (remote assistance). -->
         <activity

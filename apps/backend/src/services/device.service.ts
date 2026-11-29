@@ -47,6 +47,7 @@ import { assertHotelAccess, type HotelScope } from './hotel-scope.js';
 import type { RequestContext } from './request-context.js';
 import type { Actor } from './user.service.js';
 import { secretBox } from '../security/secret-box.js';
+import { wakeUpService } from './wake-up.service.js';
 import { welcomeService } from './welcome.service.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -525,6 +526,7 @@ export class DeviceService {
       guest: stay ? { name: stay.guest_name, language: stay.language, departureDate: stay.departure_date, stayId: stay.id } : null,
       branding: shared?.branding ?? resolveBranding(null, undefined),
       welcome: shared?.welcome ?? null,
+      wakeUpAlarm: await wakeUpService.forDevice(device, hotel, Boolean(shared?.welcome?.alarm)),
       apps: shared?.apps ?? [],
       ota: await otaService.forDevice(device.id, { device, tags }),
       messages: await messageService.forDevice(device.id, {

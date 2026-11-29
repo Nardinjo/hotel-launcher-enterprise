@@ -12,6 +12,8 @@ import com.hle.launcher.signage.MediaPlan
 object WelcomePlan {
     const val EVERY_POWER_ON = "every_power_on"
     const val NEW_GUEST = "new_guest"
+    /** No welcome screen at power-on; the settings still fill the guest menu. */
+    const val NEVER = "never"
 
     /** Words used before the server's labels arrive, or if a label is missing. */
     private val ENGLISH = mapOf(
@@ -20,7 +22,24 @@ object WelcomePlan {
         "dial" to "Dial", "extension" to "ext.", "callReception" to "Call reception", "callRequested" to "Reception will call you shortly",
         "callPending" to "Reception already has your request", "todaysOffers" to "Today's offers", "language" to "Language",
         "continue" to "Continue", "hotelGuide" to "Hotel guide", "back" to "Back",
+        "tile_about" to "About the hotel", "tile_hotel_info" to "Hotel info", "tile_dining" to "Restaurant & room service",
+        "lunch" to "Lunch", "dinner" to "Dinner", "mealTimes" to "Restaurant hours", "watchTv" to "Watch TV", "apps" to "Apps",
+        "messages" to "Messages", "weather" to "Weather", "wakeUp" to "Wake-up alarm", "noAlarm" to "No alarm set",
+        "alarmSetFor" to "Alarm set for", "setAlarm" to "Set alarm", "cancelAlarm" to "Turn off alarm", "everyDay" to "Every day",
+        "once" to "Once", "today" to "Today", "tomorrow" to "Tomorrow", "goodMorning" to "Good morning", "snooze" to "Snooze",
+        "stop" to "Stop", "setByReception" to "Set by reception", "streaming" to "Streaming",
     )
+
+    /** One of the screen's words in English, for TVs whose hotel has no welcome screen. */
+    fun english(key: String): String = ENGLISH[key] ?: key
+
+    /** Minutes since midnight of an HH:mm time; 0 when malformed. */
+    fun minuteOf(hhmm: String): Int {
+        val parts = hhmm.split(':')
+        val h = parts.getOrNull(0)?.toIntOrNull() ?: return 0
+        val m = parts.getOrNull(1)?.toIntOrNull() ?: return 0
+        return (h * 60 + m).coerceIn(0, 24 * 60 - 1)
+    }
 
     /**
      * Whether the welcome screen should open now. It opens only after the TV was switched on (or the
@@ -30,6 +49,7 @@ object WelcomePlan {
         if (welcome == null || !poweredOn) return false
         return when (welcome.showOn) {
             NEW_GUEST -> stayKey != null && stayKey != lastShownStay
+            NEVER -> false
             else -> true
         }
     }

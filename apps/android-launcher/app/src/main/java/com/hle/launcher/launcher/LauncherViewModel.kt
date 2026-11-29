@@ -14,7 +14,19 @@ import com.hle.launcher.guest.GuestContent
 import com.hle.launcher.fleet.FleetState
 import com.hle.launcher.network.ServerStatus
 import com.hle.launcher.welcome.WelcomePlan
+import com.hle.launcher.home.HomeMenu
+import com.hle.launcher.home.MenuEntry
+import com.hle.launcher.network.DeviceConfig
+import com.hle.launcher.signage.MediaPlan
+import com.hle.launcher.streaming.InstalledApp
+import com.hle.launcher.streaming.InstalledApps
+import com.hle.launcher.streaming.StreamingPlan
+import java.util.TimeZone
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -70,7 +82,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    /** Whether the hotel has live TV channels, for the Watch TV button. */
+    /** Whether the hotel has live TV channels, for the Watch TV card. */
     val hasLiveTv: StateFlow<Boolean> = container.guestConfig.config
         .map { (it?.iptv?.channelCount ?: 0) > 0 }
         .distinctUntilChanged()
@@ -108,9 +120,76 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (creds == null || config == null) ThemeStyle.DEFAULT else ThemeStyle.from(config.branding, creds.serverUrl)
     }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeStyle.DEFAULT)
 
-    /** The wallpaper on screen, advancing through the theme's slideshow; null when the theme has none. */
-    val wallpaper: StateFlow<Bitmap?> = style
-        .map { it.wallpaperUrls to it.slideshowMillis }
+    /** The hotel's welcome screen settings, which also fill the guest menu; null when switched off. */
+    val welcome: StateFlow<DeviceConfig.Welcome?> = container.guestConfig.config
+        .map { it?.welcome }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The guest's language: picked on the welcome screen, else the guest's, else the TV's, else the hotel's. */
+    val language: StateFlow<String> = combine(container.guestConfig.config, container.welcomeTrigger.picked) { config, _ ->
+        val w = config?.welcome
+        if (w == null) Locale.getDefault().language
+        else WelcomePlan.language(w.languages, container.welcomeTrigger.languageFor(WelcomePlan.stayKey(config.guest)), config.guest?.language, Locale.getDefault().toLanguageTag())
+    }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Locale.getDefault().language)
+
+    /** Minutes since midnight on the hotel's clock, updated every half minute. */
+    private val hotelMinute: Flow<Int> = container.guestConfig.config
+        .map { it?.hotel?.timezone ?: TimeZone.getDefault().id }
+        .distinctUntilChanged()
+        .flatMapLatest { zone ->
+            flow {
+                while (true) {
+                    emit(MediaPlan.clock(zone, System.currentTimeMillis()).minute)
+                    delay(30_000L)
+                }
+            }
+        }
+        .distinctUntilChanged()
+
+    private val _streaming = MutableStateFlow<List<InstalledApp>>(emptyList())
+
+    /** Apps the Streaming card lists, as the hotel set it up. */
+    val streamingApps: StateFlow<List<InstalledApp>> = combine(welcome, _streaming) { w, installed ->
+        w?.streaming?.let { StreamingPlan.apps(it, installed, app.packageName) }.orEmpty()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Looks again at what is installed; apps may have been added or removed since. */
+    fun refreshInstalledApps() {
+        viewModelScope.launch(Dispatchers.IO) { _streaming.value = InstalledApps.list(getApplication()) }
+    }
+
+    /** The guest menu's cards. */
+    val menu: StateFlow<List<MenuEntry>> = combine(
+        combine(welcome, language, hasLiveTv) { w, lang, tv -> Triple(w, lang, tv) },
+        combine(container.messages.inbox, container.weather.report, container.guestConfig.config.map { it?.wakeUpAlarm }) { inbox, weather, alarm -> Triple(inbox, weather, alarm) },
+        hotelMinute,
+        streamingApps,
+    ) { (w, lang, tv), (inbox, weather, alarm), minute, streaming ->
+        HomeMenu.entries(
+            w,
+            lang,
+            HomeMenu.State(
+                hasLiveTv = tv,
+                streamingApps = streaming.size,
+                streamingNames = streaming.map { it.label },
+                unreadMessages = inbox.unread,
+                messageCount = inbox.inbox.size,
+                weather = weather,
+                alarm = alarm,
+                minuteOfDay = minute,
+            ),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
+     * The photo on screen: the theme's wallpapers as a slideshow, else the hotel photo of the
+     * welcome screen; null when there is neither.
+     */
+    val wallpaper: StateFlow<Bitmap?> = combine(style, welcome, container.credentials.credentials) { s, w, creds ->
+        val photo = creds?.let { WelcomePlan.absolute(it.serverUrl, w?.photoUrl) }
+        s.wallpaperUrls.ifEmpty { listOfNotNull(photo) } to s.slideshowMillis
+    }
         .distinctUntilChanged()
         .flatMapLatest { (urls, slideMillis) ->
             flow {

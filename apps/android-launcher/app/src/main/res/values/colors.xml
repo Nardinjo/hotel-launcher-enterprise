@@ -13,4 +13,10 @@
     <color name="tv_panel">#D90B1220</color>
     <!-- Emergency broadcasts. -->
     <color name="emergency">#B91C1C</color>
+    <!-- Guest screens: frosted panels over the hotel photo. -->
+    <color name="glass">#66101828</color>
+    <color name="glass_focused">#CC1E293B</color>
+    <color name="glass_edge">#33FFFFFF</color>
+    <color name="ink">#0B1220</color>
+    <color name="text_soft">#CCFFFFFF</color>
 </resources>

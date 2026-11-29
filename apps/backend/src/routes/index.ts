@@ -27,6 +27,7 @@ import { themeRouter } from './theme.routes.js';
 import { userRouter } from './user.routes.js';
 import { alertRouter, commandRouter, dashboardRouter, deviceRouter, hotelRouter, pendingDeviceRouter } from './fleet.routes.js';
 import { deviceController } from '../controllers/device.controller.js';
+import { wakeUpController } from '../controllers/wake-up.controller.js';
 import { welcomeController } from '../controllers/welcome.controller.js';
 import { welcomeRouter } from './welcome.routes.js';
 import { authenticateDevice } from '../middleware/device-auth.js';
@@ -62,6 +63,9 @@ tvRouter.post('/messages/:id/read', messageController.deviceRead);
 tvRouter.post('/usage', analyticsController.deviceUpload);
 tvRouter.get('/weather', welcomeController.deviceWeather);
 tvRouter.post('/reception-call', welcomeController.deviceReceptionCall);
+tvRouter.put('/alarm', wakeUpController.deviceSet);
+tvRouter.delete('/alarm', wakeUpController.deviceClear);
+tvRouter.post('/alarm/rang', wakeUpController.deviceRang);
 apiRouter.use('/device', tvRouter);
 
 const protectedRouter = Router();

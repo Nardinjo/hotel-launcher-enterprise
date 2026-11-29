@@ -37,6 +37,14 @@ class WelcomePlanTest {
     }
 
     @Test
+    fun neverShowsWhenOnlyTheMenuIsWanted() {
+        assertFalse(WelcomePlan.shouldShow(welcome.copy(showOn = WelcomePlan.NEVER), true, "stay-1", null))
+        assertEquals(7 * 60 + 30, WelcomePlan.minuteOf("07:30"))
+        assertEquals(0, WelcomePlan.minuteOf("soon"))
+        assertEquals("Wake-up alarm", WelcomePlan.english("wakeUp"))
+    }
+
+    @Test
     fun identifiesStays() {
         assertEquals("s1", WelcomePlan.stayKey(DeviceConfig.Guest(name = "Anna", stayId = "s1")))
         assertEquals("Anna|2026-12-01", WelcomePlan.stayKey(DeviceConfig.Guest(name = "Anna", departureDate = "2026-12-01")))
@@ -113,7 +121,11 @@ class WelcomePlanTest {
                "tiles":[{"id":"dining","kind":"dining","title":{"en":"Restaurant & room service"},"body":{},"imageUrl":null,"items":[{"name":{"en":"Club sandwich"},"description":{},"price":"€12"}]}],
                "promotions":[{"id":"hh","title":{"en":"Happy hour"},"body":{},"imageUrl":null,"startDate":null,"endDate":null,"daysOfWeek":[5],"startTime":"17:00","endTime":"19:00"}],
                "intro":{"mode":"music","url":"/media/library/m.mp3","volumePercent":30,"maxSeconds":60},
-               "languages":["en","de"],"languageSwitcher":true,"labels":{"en":{"wifi":"Wi-Fi"}}}}
+               "languages":["en","de"],"languageSwitcher":true,"labels":{"en":{"wifi":"Wi-Fi"}},
+               "dinner":{"startTime":"19:00","endTime":"22:00","note":{}},
+               "alarm":{"soundUrl":null,"volumePercent":60,"snoozeMinutes":9,"ringMinutes":10},
+               "streaming":{"apps":[{"packageName":"com.netflix.ninja","label":"Netflix"}],"showOtherApps":true,"hiddenPackages":[]}},
+             "wakeUpAlarm":{"id":"a1","time":"06:45","date":"2026-11-30","repeatDaily":false,"updatedAt":"2026-11-29T20:00:00Z"}}
             """.trimIndent(),
         )
         val w = config.welcome!!
@@ -122,5 +134,10 @@ class WelcomePlanTest {
         assertEquals("€12", w.tiles.single().items.single().price)
         assertEquals("music", w.intro?.mode)
         assertEquals("Wi-Fi", WelcomePlan.label(w, "en", "wifi"))
+        assertEquals("19:00", w.dinner?.startTime)
+        assertNull(w.lunch)
+        assertEquals(9, w.alarm?.snoozeMinutes)
+        assertEquals("com.netflix.ninja", w.streaming?.apps?.single()?.packageName)
+        assertEquals("06:45", config.wakeUpAlarm?.time)
     }
 }

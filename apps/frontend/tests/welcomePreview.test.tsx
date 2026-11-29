@@ -42,6 +42,13 @@ describe('WelcomePreview', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
+  it('shows lunch and dinner hours next to breakfast', () => {
+    render(<WelcomePreview {...base({ dinner: { enabled: true, startTime: '19:00', endTime: '22:30', note: { en: 'Terrace' } } })} language="en" />);
+    expect(screen.getByText(/Dinner/).textContent).toContain('19:00–22:30');
+    expect(screen.getByText(/Terrace/)).toBeTruthy();
+    expect(screen.queryByText(/Lunch/)).toBeNull();
+  });
+
   it('follows the language, falling back to the default language for untranslated text', () => {
     render(<WelcomePreview {...base({ weather: { enabled: true, latitude: 41.3, longitude: 19.8, locationName: 'Tirana', unit: 'celsius' }, tiles: [{ id: 'golf', kind: 'custom', enabled: true, title: { en: 'Golf' }, body: {}, imageAssetId: null, items: [] }] })} language="de" />);
     expect(screen.getByText('Zimmer 204')).toBeTruthy();

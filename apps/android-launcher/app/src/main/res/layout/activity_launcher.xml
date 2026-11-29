@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen: the hotel photo edge to edge, a greeting, and the guest menu along the bottom. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background"
-    android:padding="48dp">
+    android:background="@color/background">
 
-    <!-- Theme wallpaper: two views so a new slide can fade in over the previous one. -->
+    <!-- Two views so a new photo can fade in over the previous one. -->
     <ImageView
         android:id="@+id/wallpaperBack"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_margin="-48dp"
         android:contentDescription="@null"
         android:importantForAccessibility="no"
         android:scaleType="centerCrop" />
@@ -19,7 +19,6 @@
         android:id="@+id/wallpaperFront"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_margin="-48dp"
         android:contentDescription="@null"
         android:importantForAccessibility="no"
         android:scaleType="centerCrop" />
@@ -28,81 +27,126 @@
         android:id="@+id/wallpaperOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_margin="-48dp"
         android:background="#000000"
         android:importantForAccessibility="no"
         android:visibility="gone" />
 
-    <LinearLayout
-        android:id="@+id/clockBlock"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:gravity="end"
-        android:orientation="vertical">
+    <View
+        android:id="@+id/scrimStart"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/scrim_start"
+        android:importantForAccessibility="no" />
 
-        <TextClock
-            android:id="@+id/clock"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:format12Hour="h:mm"
-            android:format24Hour="HH:mm"
-            android:textColor="@color/text_primary"
-            android:textSize="56sp" />
-
-        <TextClock
-            android:id="@+id/date"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:format12Hour="EEEE, d MMMM"
-            android:format24Hour="EEEE, d MMMM"
-            android:textColor="@color/text_secondary"
-            android:textSize="20sp" />
-    </LinearLayout>
+    <View
+        android:id="@+id/scrimBottom"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/scrim_bottom"
+        android:importantForAccessibility="no" />
 
     <View
         android:id="@+id/accentBar"
         android:layout_width="match_parent"
         android:layout_height="4dp"
         android:layout_gravity="top"
-        android:layout_marginHorizontal="-48dp"
-        android:layout_marginTop="-48dp"
         android:background="@color/primary" />
 
-    <ImageView
-        android:id="@+id/logo"
-        android:layout_width="wrap_content"
-        android:layout_height="72dp"
-        android:layout_gravity="top|start"
-        android:adjustViewBounds="true"
-        android:contentDescription="@null"
-        android:maxWidth="480dp"
-        android:scaleType="fitStart"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/hotelName"
-        android:layout_width="wrap_content"
+    <!-- Top bar: logo, then weather and clock. -->
+    <LinearLayout
+        android:id="@+id/topBar"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="top|start"
-        android:textColor="@color/text_primary"
-        android:textSize="28sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
+        android:layout_gravity="top"
+        android:layout_marginHorizontal="56dp"
+        android:layout_marginTop="36dp"
+        android:gravity="top"
+        android:orientation="horizontal">
 
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/logo"
+                android:layout_width="wrap_content"
+                android:layout_height="64dp"
+                android:adjustViewBounds="true"
+                android:contentDescription="@null"
+                android:maxWidth="420dp"
+                android:scaleType="fitStart"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/hotelName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-light"
+                android:letterSpacing="0.06"
+                android:textColor="@android:color/white"
+                android:textSize="28sp"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/weatherChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="32dp"
+            android:layout_marginTop="10dp"
+            android:fontFamily="sans-serif-light"
+            android:textColor="@android:color/white"
+            android:textSize="24sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/clockBlock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <TextClock
+                android:id="@+id/clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-thin"
+                android:format12Hour="h:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="@android:color/white"
+                android:textSize="64sp" />
+
+            <TextClock
+                android:id="@+id/date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:format12Hour="EEEE, d MMMM"
+                android:format24Hour="EEEE, d MMMM"
+                android:textColor="@color/text_soft"
+                android:textSize="18sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Greeting. -->
     <LinearLayout
         android:id="@+id/welcomeBlock"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="center_vertical|start"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="56dp"
+        android:layout_marginTop="150dp"
         android:orientation="vertical">
 
         <TextView
             android:id="@+id/roomLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="@color/primary"
-            android:textSize="22sp"
+            android:letterSpacing="0.2"
+            android:textAllCaps="true"
+            android:textColor="@color/primary_light"
+            android:textSize="16sp"
             android:textStyle="bold"
             android:visibility="gone" />
 
@@ -110,136 +154,157 @@
             android:id="@+id/guestGreeting"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:maxWidth="900dp"
-            android:textColor="@color/text_primary"
+            android:layout_marginTop="6dp"
+            android:fontFamily="sans-serif-light"
+            android:maxWidth="1000dp"
+            android:textColor="@android:color/white"
             android:textDirection="anyRtl"
-            android:textSize="30sp"
+            android:textSize="46sp"
             android:visibility="gone" />
 
         <TextView
             android:id="@+id/welcome"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:maxWidth="900dp"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-light"
+            android:maxLines="2"
+            android:maxWidth="820dp"
             android:text="@string/app_name"
-            android:textColor="@color/text_primary"
+            android:textColor="@color/text_soft"
             android:textDirection="anyRtl"
-            android:textSize="48sp"
-            android:textStyle="bold" />
+            android:textSize="22sp" />
 
         <TextView
             android:id="@+id/stayInfo"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:textColor="@color/text_secondary"
-            android:textSize="20sp"
+            android:layout_marginTop="14dp"
+            android:textColor="@color/text_soft"
+            android:textSize="16sp"
             android:visibility="gone" />
 
-        <Button
-            android:id="@+id/watchTvButton"
-            android:layout_width="wrap_content"
-            android:layout_height="56dp"
-            android:layout_marginTop="32dp"
-            android:background="@drawable/focus_button"
-            android:focusable="true"
-            android:paddingHorizontal="32dp"
-            android:text="@string/action_watch_tv"
-            android:textAllCaps="false"
-            android:textColor="@color/text_primary"
-            android:textSize="20sp"
-            android:visibility="gone" />
-
-        <!-- The hotel's apps, in the order set in the dashboard. -->
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/appsRow"
+        <!-- One of today's offers, if the hotel has any. -->
+        <LinearLayout
+            android:id="@+id/offerCard"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:clipToPadding="false"
-            android:orientation="horizontal"
-            android:visibility="gone" />
+            android:layout_marginTop="20dp"
+            android:background="@drawable/glass_card"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="12dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/offerLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:letterSpacing="0.15"
+                android:textAllCaps="true"
+                android:textColor="@color/primary_light"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/offerTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxWidth="560dp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@android:color/white"
+                android:textSize="18sp" />
+        </LinearLayout>
     </LinearLayout>
 
+    <!-- Guest menu, then the hotel's apps. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_marginBottom="36dp"
+        android:orientation="vertical">
 
-        <ImageView
-            android:id="@+id/statusDot"
-            android:layout_width="12dp"
-            android:layout_height="12dp"
-            android:importantForAccessibility="no"
-            android:src="@drawable/status_dot" />
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/menuRow"
+            android:layout_width="match_parent"
+            android:layout_height="236dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="horizontal"
+            android:paddingHorizontal="48dp"
+            android:paddingVertical="12dp" />
 
-        <LinearLayout
-            android:layout_width="0dp"
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/appsRow"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:layout_marginTop="8dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="horizontal"
+            android:paddingHorizontal="48dp"
+            android:paddingVertical="8dp"
+            android:visibility="gone" />
 
-            <TextView
-                android:id="@+id/statusText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp" />
+        <!-- Setup only: hidden from guests once the TV has connected (see LauncherActivity). -->
+        <LinearLayout
+            android:id="@+id/statusBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="56dp"
+            android:layout_marginTop="16dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/fleetText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/text_primary"
-                android:textSize="14sp" />
+            <ImageView
+                android:id="@+id/statusDot"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/status_dot" />
 
-            <TextView
-                android:id="@+id/deviceInfo"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/statusText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@android:color/white"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/fleetText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@android:color/white"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/deviceInfo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_soft"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/settingsButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:background="@drawable/pill_button"
+                android:focusable="true"
+                android:paddingHorizontal="24dp"
+                android:text="@string/action_server_settings"
+                android:textAllCaps="false"
+                android:textColor="@color/pill_text" />
         </LinearLayout>
-
-        <Button
-            android:id="@+id/guideButton"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:layout_marginEnd="16dp"
-            android:background="@drawable/focus_button"
-            android:focusable="true"
-            android:paddingHorizontal="24dp"
-            android:text="@string/action_hotel_guide"
-            android:textAllCaps="false"
-            android:textColor="@color/text_primary"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/messagesButton"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:layout_marginEnd="16dp"
-            android:background="@drawable/focus_button"
-            android:focusable="true"
-            android:paddingHorizontal="24dp"
-            android:text="@string/action_messages"
-            android:textAllCaps="false"
-            android:textColor="@color/text_primary"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/settingsButton"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:background="@drawable/focus_button"
-            android:focusable="true"
-            android:paddingHorizontal="24dp"
-            android:text="@string/action_server_settings"
-            android:textAllCaps="false"
-            android:textColor="@color/text_primary" />
     </LinearLayout>
 </FrameLayout>

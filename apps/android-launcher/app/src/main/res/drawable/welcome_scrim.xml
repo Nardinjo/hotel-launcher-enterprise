@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Darkens the hotel photo most where the text is, on the left. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient
-        android:angle="0"
-        android:centerColor="#73000000"
-        android:endColor="#40000000"
-        android:startColor="#B8000000" />
-</shape>

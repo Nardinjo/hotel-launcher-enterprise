@@ -4,6 +4,7 @@ import { appController } from '../controllers/app.controller.js';
 import { deviceController } from '../controllers/device.controller.js';
 import { alertController, dashboardController } from '../controllers/dashboard.controller.js';
 import { hotelController } from '../controllers/hotel.controller.js';
+import { wakeUpController } from '../controllers/wake-up.controller.js';
 import { welcomeController } from '../controllers/welcome.controller.js';
 import { pairingController } from '../controllers/pairing.controller.js';
 import { requirePermission } from '../middleware/auth.js';
@@ -28,6 +29,9 @@ hotelRouter.patch('/:hotelId/rooms/:roomId', requirePermission('rooms.update'), 
 hotelRouter.post('/:hotelId/rooms/:roomId/check-in', requirePermission('rooms.update'), hotelController.checkIn);
 hotelRouter.post('/:hotelId/rooms/:roomId/check-out', requirePermission('rooms.update'), hotelController.checkOut);
 hotelRouter.get('/:hotelId/rooms/:roomId/stays', requirePermission('rooms.read'), hotelController.roomStays);
+hotelRouter.get('/:hotelId/wake-up-alarms', requirePermission('rooms.read'), wakeUpController.list);
+hotelRouter.put('/:hotelId/rooms/:roomId/wake-up-alarm', requirePermission('rooms.update'), wakeUpController.set);
+hotelRouter.delete('/:hotelId/rooms/:roomId/wake-up-alarm', requirePermission('rooms.update'), wakeUpController.clear);
 hotelRouter.delete('/:hotelId/rooms/:roomId', requirePermission('rooms.delete'), hotelController.removeRoom);
 hotelRouter.get('/:hotelId/apps', requirePermission('apps.read'), appController.hotelApps);
 hotelRouter.put('/:hotelId/apps/order', requirePermission('apps.manage'), appController.setOrder);

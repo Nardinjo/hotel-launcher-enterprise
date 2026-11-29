@@ -4,7 +4,7 @@ import type { ManagementMode } from './commands.js';
 import type { DeviceOta } from './ota.js';
 import type { DeviceMediaSchedule } from './media.js';
 import type { DeviceMessage } from './messaging.js';
-import type { DeviceWelcome } from './welcome.js';
+import type { DeviceWakeUpAlarm, DeviceWelcome } from './welcome.js';
 export type HotelStatus = 'active' | 'inactive';
 
 export interface Hotel {
@@ -129,6 +129,8 @@ export interface DeviceConfig {
   branding: DeviceBranding;
   /** The hotel's welcome screen; null when it is switched off. */
   welcome: DeviceWelcome | null;
+  /** The room's wake-up alarm; null when none is set or guests cannot set alarms. */
+  wakeUpAlarm: DeviceWakeUpAlarm | null;
   /** Present when the hotel has a channel lineup; fetch GET /device/channels when `version` changes. */
   iptv: { lineupId: string; version: number; channelCount: number; guideUpdatedAt: string | null } | null;
   /** The hotel's apps in home-screen order; TVs install the given releases and report back. */
