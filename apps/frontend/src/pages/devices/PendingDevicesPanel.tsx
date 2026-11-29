@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Autocomplete,
@@ -23,10 +23,10 @@ import { useDebounce } from '../../hooks/useDebounce';
 import { useHotelOptions, usePendingDeviceMutations, usePendingDevices, useRoomList } from '../../hooks/fleetQueries';
 import { formatRelative } from '../../utils/format';
 
-const title = (d: PendingDevice) => [d.manufacturer, d.model].filter(Boolean).join(' ') || 'Android TV';
+import { tvTitle as title } from './FindTvDialog';
 
 /** Pick a hotel and (optionally) a room for a new TV. */
-function AddTvDialog({ device, onClose, onAdded }: { device: PendingDevice; onClose: () => void; onAdded: (message: string) => void }) {
+export function AddTvDialog({ device, onClose, onAdded }: { device: PendingDevice; onClose: () => void; onAdded: (message: string) => void }) {
   const { claim } = usePendingDeviceMutations();
   const hotels = useHotelOptions();
   const [hotel, setHotel] = useState<Hotel | null>(null);
@@ -35,6 +35,11 @@ function AddTvDialog({ device, onClose, onAdded }: { device: PendingDevice; onCl
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const search = useDebounce(roomSearch);
+  // With a single hotel there is nothing to choose.
+  const onlyHotel = hotels.data?.data.length === 1 ? hotels.data.data[0]! : null;
+  useEffect(() => {
+    if (onlyHotel) setHotel((h) => h ?? onlyHotel);
+  }, [onlyHotel]);
   const rooms = useRoomList(hotel?.id ?? '', { page: 1, pageSize: 100, sort: 'number', order: 'asc', search: search || undefined }, !!hotel);
 
   const submit = async () => {

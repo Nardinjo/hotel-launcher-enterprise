@@ -32,10 +32,10 @@ export const pairingController = {
   async status(req: Request, res: Response) {
     const creds = pendingCredentials(req);
     if (!creds) throw new AppError(401, 'PAIRING_UNKNOWN', 'Pending TV credentials required');
-    res.set('Cache-Control', 'no-store').json(await pairingService.status(creds.id, creds.secret));
+    res.set('Cache-Control', 'no-store').json(await pairingService.status(creds.id, creds.secret, req.ctx.ipAddress));
   },
-  async list(_req: Request, res: Response) {
-    res.json({ data: await pairingService.list() });
+  async list(req: Request, res: Response) {
+    res.json({ data: await pairingService.list(req.ctx.ipAddress) });
   },
   async claim(req: Request, res: Response) {
     res.json(await pairingService.claim(actorOf(req), parse(idSchema, req.params).id, parse(claimSchema, req.body)));

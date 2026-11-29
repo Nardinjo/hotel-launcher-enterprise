@@ -71,8 +71,8 @@ export type TestTv = DeviceRegistrationResponse;
 export const enrollTv = (code: string) => registerTv(UI_TEST_ORIGIN, code, unique('ui-tv').replace(' ', '-'), 0);
 
 /** A freshly installed TV (a Philips 50HFL5114U) that announces itself and waits to be added; `poll` asks whether it was. */
-export async function newWaitingTv() {
-  const pending = await announceTv(UI_TEST_ORIGIN, unique('waiting-tv').replace(' ', '-'));
+export async function newWaitingTv(ipAddress?: string) {
+  const pending = await announceTv(UI_TEST_ORIGIN, unique('waiting-tv').replace(' ', '-'), 0, ipAddress);
   return { pending, poll: () => pollPairing(UI_TEST_ORIGIN, pending) };
 }
 

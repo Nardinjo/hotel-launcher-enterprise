@@ -385,6 +385,8 @@ export interface PendingDevice {
   ipAddress: string;
   /** Polled within the last minute. */
   online: boolean;
+  /** Reaches the server from the same internet address as the staff member looking at the list, so it is on their network. */
+  sameNetwork: boolean;
   firstSeenAt: string;
   lastSeenAt: string;
   /** This TV was added before (same hardware id): adding it again keeps its history. */
