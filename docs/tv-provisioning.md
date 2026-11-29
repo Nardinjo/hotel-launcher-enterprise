@@ -12,6 +12,13 @@ shows it on the TV's **Commands** tab. The mode decides which remote commands wo
 A command a TV cannot carry out is answered as failed with a reason, such as
 `NOT_DEVICE_OWNER`, and shows up that way in **Remote commands**. Nothing is retried silently.
 
+## Setting up TVs from a laptop at the hotel
+
+On site, the [TV installer](../tools/tv-installer/README.md) does the adb steps for you: run it on a
+laptop on the hotel's network, let it find the TVs (or type a TV's IP address), and pick a room for
+each. It installs or updates Hotel Launcher from the latest release, makes it the home screen, and
+adds the TV straight to that room, so it never waits under **New TVs waiting to be added**.
+
 ## Device owner with adb
 
 Android only accepts a device owner on a TV that has no accounts on it, usually straight after a

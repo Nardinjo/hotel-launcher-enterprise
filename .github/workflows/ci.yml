@@ -38,6 +38,31 @@ jobs:
             apps/frontend/coverage/
           if-no-files-found: ignore
 
+  tv-installer:
+    name: TV installer (laptop tool)
+    # Python 3.9 is what macOS ships; setup-python has no 3.9 build for newer Ubuntu images.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+      - run: npm ci
+      - run: npm run build -w @hle/shared
+      - name: Start a test API server
+        run: |
+          PORT=4620 npm run test-server -w @hle/backend > test-server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:4620/api/v1/health > /dev/null && exit 0; sleep 1; done
+          cat test-server.log; exit 1
+      - name: Unit and end-to-end tests (simulated TV)
+        env:
+          HLE_TEST_SERVER: http://localhost:4620
+        run: python3 -W error::ResourceWarning -m unittest discover -s tools/tv-installer -v
+
   backend-postgres:
     name: Backend tests on PostgreSQL
     runs-on: ubuntu-latest
