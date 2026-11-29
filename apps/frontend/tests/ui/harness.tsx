@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { CommandMessage, CommandResultMessage, DeviceRegistrationResponse } from '@hle/shared';
 import { AdminClient } from '../../../backend/scripts/lib/admin-client';
 import { connectTv as connectSharedTv, hotelWithTvs, newUser as createUser, unique } from '../../../backend/scripts/lib/fixtures';
-import { deviceGet, registerTv } from '../../../backend/scripts/lib/tv-client';
+import { announceTv, deviceGet, pollPairing, registerTv } from '../../../backend/scripts/lib/tv-client';
 import { AppRoot, createQueryClient } from '../../src/AppRoot';
 import { UI_TEST_ADMIN, UI_TEST_ORIGIN } from './server';
 
@@ -69,6 +69,12 @@ export type TestTv = DeviceRegistrationResponse;
 
 /** Enrolls a TV with an enrollment code through the launcher's registration API (a Philips 50HFL5114U). */
 export const enrollTv = (code: string) => registerTv(UI_TEST_ORIGIN, code, unique('ui-tv').replace(' ', '-'), 0);
+
+/** A freshly installed TV (a Philips 50HFL5114U) that announces itself and waits to be added; `poll` asks whether it was. */
+export async function newWaitingTv() {
+  const pending = await announceTv(UI_TEST_ORIGIN, unique('waiting-tv').replace(' ', '-'));
+  return { pending, poll: () => pollPairing(UI_TEST_ORIGIN, pending) };
+}
 
 /** Calls the device API as an enrolled TV, the way the launcher does. */
 export const tvGet = <T = unknown>(tv: TestTv, url: string): Promise<T> => deviceGet<T>(UI_TEST_ORIGIN, tv, url);

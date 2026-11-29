@@ -5,6 +5,7 @@ import { deviceController } from '../controllers/device.controller.js';
 import { alertController, dashboardController } from '../controllers/dashboard.controller.js';
 import { hotelController } from '../controllers/hotel.controller.js';
 import { welcomeController } from '../controllers/welcome.controller.js';
+import { pairingController } from '../controllers/pairing.controller.js';
 import { requirePermission } from '../middleware/auth.js';
 import { singleFile } from '../middleware/upload.js';
 import { IMAGE_MIME_TYPES, LOGO_MAX_BYTES } from '../services/media.service.js';
@@ -48,6 +49,12 @@ deviceRouter.get('/:id/history', requirePermission('devices.read'), deviceContro
 deviceRouter.put('/:id/tags', requirePermission('devices.update'), deviceController.setTags);
 deviceRouter.post('/:id/replace', requirePermission('devices.update', 'devices.delete'), deviceController.replace);
 deviceRouter.delete('/:id', requirePermission('devices.delete'), deviceController.remove);
+
+/** TVs that announced themselves and wait to be added to a hotel. */
+export const pendingDeviceRouter = Router();
+pendingDeviceRouter.get('/', requirePermission('devices.update'), pairingController.list);
+pendingDeviceRouter.post('/:id/claim', requirePermission('devices.update'), pairingController.claim);
+pendingDeviceRouter.delete('/:id', requirePermission('devices.update'), pairingController.dismiss);
 
 export const dashboardRouter = Router();
 dashboardRouter.get('/summary', requirePermission('dashboard.read'), dashboardController.summary);

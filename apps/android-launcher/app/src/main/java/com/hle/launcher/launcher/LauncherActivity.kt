@@ -22,7 +22,7 @@ import com.hle.launcher.branding.ThemeStyle
 import com.hle.launcher.container
 import com.hle.launcher.databinding.ActivityLauncherBinding
 import com.hle.launcher.device.DeviceInfo
-import com.hle.launcher.enrollment.EnrollmentActivity
+import com.hle.launcher.enrollment.PairingState
 import com.hle.launcher.fleet.FleetService
 import com.hle.launcher.fleet.FleetState
 import com.hle.launcher.guest.GuestContent
@@ -58,9 +58,6 @@ class LauncherActivity : AppCompatActivity() {
         binding.settingsButton.setOnClickListener {
             startActivity(Intent(this, ServerSettingsActivity::class.java))
         }
-        binding.enrollButton.setOnClickListener {
-            startActivity(Intent(this, EnrollmentActivity::class.java))
-        }
         binding.messagesButton.setOnClickListener {
             startActivity(Intent(this, MessageActivity::class.java))
         }
@@ -83,6 +80,7 @@ class LauncherActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.serverStatus.collect(::render) }
                 launch { viewModel.fleetState.collect(::renderFleet) }
+                launch { viewModel.pairing.collect(::renderPairing) }
                 launch { viewModel.guestContent.collect(::renderGuest) }
                 launch { viewModel.style.collect(::applyStyle) }
                 launch { viewModel.wallpaper.collect(::showWallpaper) }
@@ -207,6 +205,7 @@ class LauncherActivity : AppCompatActivity() {
             binding.stayInfo.visibility = View.GONE
             binding.hotelName.visibility = View.GONE
             binding.guestGreeting.visibility = View.GONE
+            showPairingCode()
             return
         }
         binding.welcome.text = content.welcome
@@ -237,7 +236,7 @@ class LauncherActivity : AppCompatActivity() {
     private fun renderLiveTv(available: Boolean) {
         val wasVisible = binding.watchTvButton.visibility == View.VISIBLE
         binding.watchTvButton.visibility = if (available) View.VISIBLE else View.GONE
-        if (available && !wasVisible && binding.enrollButton.visibility != View.VISIBLE) binding.watchTvButton.requestFocus()
+        if (available && !wasVisible) binding.watchTvButton.requestFocus()
         if (!available && wasVisible && binding.watchTvButton.hasFocus()) binding.settingsButton.requestFocus()
     }
 
@@ -269,19 +268,38 @@ class LauncherActivity : AppCompatActivity() {
         return SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale).format(calendar.time)
     }
 
+    private var fleet: FleetState = FleetState.NotEnrolled()
+    private var pairing: PairingState = PairingState.Idle
+
+    private fun renderPairing(state: PairingState) {
+        pairing = state
+        renderFleet(fleet)
+        if (viewModel.guestContent.value == null) renderGuest(null)
+    }
+
+    /** Until the TV is added, its code fills the home screen so staff can find it in the web admin. */
+    private fun showPairingCode() {
+        val waiting = pairing as? PairingState.Waiting ?: return
+        binding.welcome.text = getString(R.string.pairing_code, waiting.pairingCode)
+        binding.guestGreeting.text = getString(R.string.pairing_waiting, waiting.pairingCode)
+        binding.guestGreeting.visibility = View.VISIBLE
+    }
+
     private fun renderFleet(state: FleetState) {
+        fleet = state
         binding.fleetText.text = when (state) {
-            is FleetState.NotEnrolled -> getString(if (state.revoked) R.string.fleet_revoked else R.string.fleet_not_enrolled)
+            is FleetState.NotEnrolled -> when (val p = pairing) {
+                PairingState.Announcing -> getString(R.string.pairing_announcing)
+                is PairingState.Waiting -> getString(R.string.pairing_waiting, p.pairingCode)
+                is PairingState.Retrying -> getString(R.string.pairing_retrying, p.message)
+                PairingState.Idle -> getString(if (state.revoked) R.string.fleet_revoked else R.string.fleet_not_enrolled)
+            }
             is FleetState.Connecting -> getString(R.string.fleet_connecting, state.hotelName)
             is FleetState.Connected ->
                 if (state.status != null) getString(R.string.fleet_connected_status, state.hotelName, state.status)
                 else getString(R.string.fleet_connected, state.hotelName)
             is FleetState.Disconnected -> getString(R.string.fleet_disconnected, state.hotelName, state.reason)
         }
-        val needsEnrollment = state is FleetState.NotEnrolled
-        val wasVisible = binding.enrollButton.visibility == View.VISIBLE
-        binding.enrollButton.visibility = if (needsEnrollment) View.VISIBLE else View.GONE
-        if (needsEnrollment && !wasVisible) binding.enrollButton.requestFocus()
     }
 
     private fun render(status: ServerStatus) {

@@ -6,11 +6,11 @@ import android.provider.Settings
 import com.hle.launcher.database.ConfigDao
 import com.hle.launcher.database.ConfigEntry
 import com.hle.launcher.device.DeviceInfo
-import com.hle.launcher.network.RegistrationRequest
+import com.hle.launcher.network.PairingAnnouncement
 import java.util.UUID
 
 /**
- * Stable identifier the server uses to recognise this TV when it enrolls again (for example after
+ * Stable identifier the server uses to recognise this TV when it is added again (for example after
  * the launcher is reinstalled), so it keeps its history instead of appearing as a new TV.
  */
 class DeviceIdentity(private val context: Context, private val dao: ConfigDao) {
@@ -26,10 +26,10 @@ class DeviceIdentity(private val context: Context, private val dao: ConfigDao) {
         return generated
     }
 
-    suspend fun registration(enrollmentCode: String): RegistrationRequest {
+    /** What the TV tells the server about itself when it asks to be added. */
+    suspend fun announcement(ipAddress: String?): PairingAnnouncement {
         val info = DeviceInfo.current()
-        return RegistrationRequest(
-            enrollmentCode = enrollmentCode,
+        return PairingAnnouncement(
             hardwareId = hardwareId(),
             manufacturer = info.manufacturer,
             model = info.model,
@@ -37,6 +37,7 @@ class DeviceIdentity(private val context: Context, private val dao: ConfigDao) {
             sdkInt = info.sdkInt,
             launcherVersion = info.launcherVersion,
             launcherVersionCode = info.launcherVersionCode,
+            ipAddress = ipAddress,
         )
     }
 

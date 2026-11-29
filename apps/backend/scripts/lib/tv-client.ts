@@ -1,6 +1,6 @@
 /** What the simulator, the load test and the test suites share: enrolling a virtual TV and acting as it. */
 import { io, type Socket } from 'socket.io-client';
-import { API_PREFIX, SOCKET_NAMESPACES, type DeviceMetrics, type DeviceRegistrationResponse, type ManagementMode } from '@hle/shared';
+import { API_PREFIX, SOCKET_NAMESPACES, type DeviceMetrics, type DeviceRegistrationResponse, type ManagementMode, type PairingAnnounceResponse, type PairingStatus } from '@hle/shared';
 
 const MODELS = [
   ['Philips', '50HFL5114U'],
@@ -34,6 +34,27 @@ export async function registerTv(server: string, code: string, prefix: string, i
   const body = (await res.json()) as DeviceRegistrationResponse & { error?: { message: string } };
   if (!res.ok) throw new Error(`TV ${i + 1}: ${res.status} ${body.error?.message ?? ''}`);
   return body;
+}
+
+/** A new TV announcing itself without a code, as the launcher does on first start; it then waits to be added. */
+export async function announceTv(server: string, hardwareId: string, i = 0): Promise<PairingAnnounceResponse> {
+  const [manufacturer, model] = MODELS[i % MODELS.length]!;
+  const [androidVersion, sdkInt] = ANDROID[i % ANDROID.length]!;
+  const res = await fetch(`${server}${API_PREFIX}/device/pairing`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ hardwareId, serial: `SN${(200000 + i).toString(36).toUpperCase()}`, manufacturer, model, androidVersion, sdkInt, launcherVersion: VERSIONS[i % VERSIONS.length]! }),
+  });
+  const body = (await res.json()) as PairingAnnounceResponse & { error?: { message: string } };
+  if (!res.ok) throw new Error(`Announce ${hardwareId}: ${res.status} ${body.error?.message ?? ''}`);
+  return body;
+}
+
+/** What a waiting TV learns when it polls. Once claimed, its credentials are `{ deviceId, deviceSecret: pendingSecret }`. */
+export async function pollPairing(server: string, pending: PairingAnnounceResponse): Promise<PairingStatus> {
+  const res = await fetch(`${server}${API_PREFIX}/device/pairing`, { headers: { authorization: `Pending ${pending.pendingId}:${pending.pendingSecret}` } });
+  if (!res.ok) throw new Error(`Pairing status: ${res.status}`);
+  return (await res.json()) as PairingStatus;
 }
 
 export const deviceAuthorization = (reg: DeviceRegistrationResponse) => `Device ${reg.deviceId}:${reg.deviceSecret}`;

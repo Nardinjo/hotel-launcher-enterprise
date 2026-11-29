@@ -13,6 +13,8 @@ import type {
   DeviceFacets,
   DeviceHistory,
   CheckInRequest,
+  ClaimPendingDeviceRequest,
+  PendingDevice,
   Room,
   RoomImportResult,
   RoomInput,
@@ -133,6 +135,13 @@ export const devicesApi = {
   bulkTags: (b: BulkDeviceTagsRequest) => api.post<{ updated: number }>('/devices/bulk-tags', b).then((r) => r.data),
   replace: (id: string, replacementId: string) => api.post<Device>(`/devices/${id}/replace`, { replacementId }).then((r) => r.data),
   exportCsv: (p: DeviceFilterParams) => api.get<Blob>('/devices/export', { params: clean(p), responseType: 'blob' }).then((r) => r.data),
+};
+
+/** TVs that announced themselves and wait to be added to a hotel. */
+export const pendingDevicesApi = {
+  list: () => api.get<{ data: PendingDevice[] }>('/pending-devices').then((r) => r.data.data),
+  claim: (id: string, b: ClaimPendingDeviceRequest) => api.post<Device>(`/pending-devices/${id}/claim`, b).then((r) => r.data),
+  dismiss: (id: string) => api.delete(`/pending-devices/${id}`).then(() => undefined),
 };
 
 export const alertsApi = {

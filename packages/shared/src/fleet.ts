@@ -339,6 +339,65 @@ export interface DeviceRegistrationResponse {
   hotelName: string;
 }
 
+/**
+ * Pairing without codes: a freshly installed TV announces itself and waits, with no access to
+ * anything, until an admin adds it to a hotel (and optionally a room) in the web admin.
+ */
+export interface PairingAnnounceRequest {
+  hardwareId: string;
+  serial?: string;
+  macAddress?: string;
+  manufacturer?: string;
+  model?: string;
+  androidVersion?: string;
+  sdkInt?: number;
+  launcherVersion?: string;
+  launcherVersionCode?: number;
+  /** The TV's own address on the hotel network, shown to staff. */
+  ipAddress?: string;
+}
+
+export interface PairingAnnounceResponse {
+  pendingId: string;
+  /** Shown only here. The TV polls with it and, once added, uses it as its device secret. */
+  pendingSecret: string;
+  /** Short code the TV shows on screen so staff can tell TVs apart in the list. Never typed. */
+  pairingCode: string;
+}
+
+export type PairingStatus =
+  | { status: 'pending'; pairingCode: string }
+  | { status: 'claimed'; deviceId: string; hotelId: string; hotelName: string };
+
+/** A TV waiting to be added, as the web admin lists it. */
+export interface PendingDevice {
+  id: string;
+  pairingCode: string;
+  hardwareId: string;
+  serial: string;
+  macAddress: string;
+  manufacturer: string;
+  model: string;
+  androidVersion: string;
+  launcherVersion: string;
+  ipAddress: string;
+  /** Polled within the last minute. */
+  online: boolean;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  /** This TV was added before (same hardware id): adding it again keeps its history. */
+  knownDevice: { id: string; name: string; hotelName: string | null; roomNumber: string | null } | null;
+}
+
+export interface ClaimPendingDeviceRequest {
+  hotelId: string;
+  roomId?: string | null;
+  name?: string;
+}
+
+/** A pending TV that has not polled for this long is counted offline in the list. */
+export const PENDING_DEVICE_ONLINE_SECONDS = 60;
+
 export type AlertSeverity = 'info' | 'warning' | 'critical';
 export type AlertStatus = 'open' | 'acknowledged' | 'resolved';
 
