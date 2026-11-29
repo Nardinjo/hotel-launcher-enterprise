@@ -47,10 +47,17 @@ cd apps/android-launcher
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Pass `-Phle.serverUrl=https://tv.hotel.example` to bake a default server address into the build.
-On the TV, choose **Server settings** on the home screen to enter or change it; the launcher tests
-the address against `/api/v1/health` before saving. Then choose **Enroll this TV** and type an
-enrollment code created in the web admin (Hotels → hotel → Enrollment codes). The TV keeps a
+The launcher ships with the production server address (`hle.serverUrl` in
+`apps/android-launcher/gradle.properties`; build with `-Phle.serverUrl=https://tv.hotel.example` to
+use another). Admins can change it on the TV under **Server settings** on the home screen; the
+launcher tests the address against `/api/v1/health` before saving.
+
+Adding a TV needs no typing. On first start the TV asks the server to be added and shows a short
+code such as `K7Q-2MX` on screen. In the web admin, **TV fleet** lists it under *New TVs waiting to
+be added* with its model, network address and code; click **Add to hotel**, pick the hotel and room,
+and the TV picks it up within seconds. Until then the server gives it no access to anything. A TV
+that is factory-reset or removed asks again by itself, and adding it again keeps its history.
+(Enrollment codes under Hotels → hotel still work for scripts such as the simulator.) The TV keeps a
 Socket.IO connection to the server and sends a heartbeat with health metrics every 30 seconds. Its
 home screen shows the hotel's logo, the welcome message in the guest's language, the room number,
 guest Wi-Fi and check-out time, and updates within seconds when they change in the web admin.

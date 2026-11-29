@@ -96,14 +96,16 @@ socket, `ConsentActivity` asks a checked-in guest, `ScreenCapturer` sends JPEG f
 Single `app` module organised by feature package (`launcher`, `settings`, `network`, `database`,
 `device`, `boot`, `enrollment`, `fleet`, `security`).
 
-- `enrollment`: exchanges an enrollment code for a device id and secret (`EnrollmentRepository`) and
-  stores them in Room with the secret encrypted by an Android Keystore AES-GCM key (`CredentialStore`).
-  Changing the server address forgets the credentials.
+- `enrollment`: while the TV has no credentials, `PairingRepository` announces it
+  (`POST /device/pairing`), shows the pairing code on the home screen and polls until staff add it in
+  the web admin; the secret it got when announcing becomes its device secret. Credentials are stored
+  in Room with the secret encrypted by an Android Keystore AES-GCM key (`CredentialStore`), as is the
+  pending ticket. Changing the server address forgets the credentials, and the TV asks again.
 - `fleet`: `FleetService` is a foreground service (type `specialUse`) started from the home screen
   and at boot. It hosts `FleetConnection`, which keeps a Socket.IO connection to `/device` and sends
   heartbeats built by `MetricsCollector` (memory, storage, CPU from `/proc/stat` when readable,
   SoC temperature from thermal zones, uptime, network type, Wi-Fi RSSI, LAN IP). If the server
-  rejects the credentials the TV forgets them and asks to be enrolled again.
+  rejects the credentials the TV forgets them and asks to be added again.
 - `guest`: `GuestConfigRepository` loads `GET /device/config` on connect and on every `configChanged`
   push and caches it in Room, so the home screen renders straight after a reboot. `GuestContent`
   picks the welcome message for the checked-in guest's language, then the TV's, and adds a personal

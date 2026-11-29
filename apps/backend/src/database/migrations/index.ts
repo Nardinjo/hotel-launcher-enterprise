@@ -16,6 +16,7 @@ import * as m20261129000015 from './20261129000015_analytics.js';
 import * as m20261129000016 from './20261129000016_administration.js';
 import * as m20261129000017 from './20261129000017_security.js';
 import * as m20261129000018 from './20261129000018_performance.js';
+import * as m20261129000020 from './20261129000020_tv_pairing.js';
 import * as m20261128000004 from './20261128000004_room_stays.js';
 
 interface Migration {
@@ -43,6 +44,7 @@ const migrations: Record<string, Migration> = {
   '20261129000016_administration': m20261129000016,
   '20261129000017_security': m20261129000017,
   '20261129000018_performance': m20261129000018,
+  '20261129000020_tv_pairing': m20261129000020,
 };
 
 /** Bundled migration source so migrations work identically from tsx and compiled dist. */

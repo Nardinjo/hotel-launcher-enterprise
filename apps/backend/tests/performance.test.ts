@@ -205,11 +205,11 @@ describe('Background jobs', () => {
   it('queues maintenance once an hour across server instances, and runs it', async () => {
     defineMaintenanceJobs();
     const hour = new Date('2026-11-29T03:20:00Z');
-    expect(await scheduleMaintenance(hour)).toBe(9);
+    expect(await scheduleMaintenance(hour)).toBe(10);
     expect(await scheduleMaintenance(new Date('2026-11-29T03:59:00Z'))).toBe(0);
     await jobQueue.drain();
     const jobs = (await db('background_jobs').where('unique_key', 'like', '%:2026-11-29T03')) as { status: string; type: string }[];
-    expect(jobs).toHaveLength(9);
+    expect(jobs).toHaveLength(10);
     expect(jobs.every((j) => j.status === 'succeeded')).toBe(true);
     const types = (await api().get('/api/v1/system/jobs/types').set(auth(token)).expect(200)).body as string[];
     expect(types).toEqual(expect.arrayContaining(['backup.scheduled', 'cleanup.audit_log']));

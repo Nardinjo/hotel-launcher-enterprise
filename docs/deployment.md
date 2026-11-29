@@ -50,8 +50,9 @@ webhook keys, authenticator secrets) cannot be read, also from backups. After th
 change the administrator's password under Account, set up two-step sign-in, and empty
 `BOOTSTRAP_ADMIN_PASSWORD` in `.env`.
 
-On the TVs, enter `https://tv.yourhotel.com` under **Server settings** (or bake it into the launcher
-build with `-Phle.serverUrl=…`), then enroll them as in the [README](../README.md#android-tv-launcher).
+Set `hle.serverUrl=https://tv.yourhotel.com` in `apps/android-launcher/gradle.properties` before
+building the launcher (or change it on a TV under **Server settings**). New TVs then show up under
+**TV fleet → New TVs waiting to be added**; add them as in the [README](../README.md#android-tv-launcher).
 
 ### Settings
 

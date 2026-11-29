@@ -14,9 +14,13 @@ interface PlatformApi {
     @GET("api/v1/health")
     suspend fun health(): HealthResponse
 
-    /** Public endpoint: the enrollment code is the credential. */
-    @POST("api/v1/devices/register")
-    suspend fun register(@Body body: RegistrationRequest): RegistrationResponse
+    /** Public: a new TV announces itself and waits, with no access, until staff add it in the web admin. */
+    @POST("api/v1/device/pairing")
+    suspend fun announce(@Body body: PairingAnnouncement): PairingTicketResponse
+
+    /** Whether staff added this TV yet. `authorization` is "Pending <pendingId>:<secret>". */
+    @GET("api/v1/device/pairing")
+    suspend fun pairingStatus(@Header("Authorization") authorization: String): PairingStatusResponse
 
     /** Guest home screen configuration. `authorization` is "Device <deviceId>:<secret>". */
     @GET("api/v1/device/config")
@@ -289,8 +293,7 @@ data class HealthResponse(
 )
 
 @Serializable
-data class RegistrationRequest(
-    val enrollmentCode: String,
+data class PairingAnnouncement(
     val hardwareId: String,
     val manufacturer: String? = null,
     val model: String? = null,
@@ -298,14 +301,26 @@ data class RegistrationRequest(
     val sdkInt: Int? = null,
     val launcherVersion: String? = null,
     val launcherVersionCode: Int? = null,
+    val ipAddress: String? = null,
 )
 
 @Serializable
-data class RegistrationResponse(
-    val deviceId: String,
-    val deviceSecret: String,
-    val hotelId: String,
-    val hotelName: String,
+data class PairingTicketResponse(
+    val pendingId: String,
+    /** Also the TV's device secret once it is added. */
+    val pendingSecret: String,
+    /** Shown on screen so staff can find this TV in the web admin; never typed. */
+    val pairingCode: String,
+)
+
+@Serializable
+data class PairingStatusResponse(
+    /** "pending" or "claimed". */
+    val status: String,
+    val pairingCode: String? = null,
+    val deviceId: String? = null,
+    val hotelId: String? = null,
+    val hotelName: String? = null,
 )
 
 @Serializable

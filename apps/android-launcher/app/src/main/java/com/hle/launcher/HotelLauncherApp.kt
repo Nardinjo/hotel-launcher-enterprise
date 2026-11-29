@@ -14,7 +14,8 @@ import com.hle.launcher.commands.CommandExecutor
 import com.hle.launcher.commands.ManagementMode
 import com.hle.launcher.database.AppDatabase
 import com.hle.launcher.enrollment.CredentialStore
-import com.hle.launcher.enrollment.EnrollmentRepository
+import com.hle.launcher.enrollment.PairingRepository
+import com.hle.launcher.enrollment.PairingTicketStore
 import com.hle.launcher.fleet.DeviceIdentity
 import com.hle.launcher.fleet.FleetConnection
 import com.hle.launcher.fleet.MetricsCollector
@@ -66,7 +67,16 @@ class AppContainer(app: Application) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val credentials = CredentialStore(database.configDao(), KeystoreSecretProtector())
     val deviceIdentity = DeviceIdentity(app, database.configDao())
-    val enrollment = EnrollmentRepository(apiClientFactory, serverConfig::current, credentials, deviceIdentity::registration)
+    private val metricsCollector = MetricsCollector(app)
+
+    /** Without credentials the TV asks to be added and waits for staff to add it in the web admin. */
+    val pairing = PairingRepository(
+        factory = apiClientFactory,
+        serverUrls = serverConfig.serverUrl,
+        store = credentials,
+        tickets = PairingTicketStore(database.configDao(), KeystoreSecretProtector()),
+        announcement = { deviceIdentity.announcement(metricsCollector.localIpAddress()) },
+    )
     val guestConfig = GuestConfigRepository(database.configDao(), credentials, apiClientFactory)
     val iptv = IptvRepository(database.configDao(), credentials, apiClientFactory, app.filesDir)
     val logoLoader = LogoLoader(apiClientFactory.http, app.cacheDir)
@@ -85,7 +95,7 @@ class AppContainer(app: Application) {
     val fleetConnection = FleetConnection(
         scope = appScope,
         store = credentials,
-        metrics = MetricsCollector(app),
+        metrics = metricsCollector,
         json = apiClientFactory.json,
         onConfigChanged = { guestConfig.refresh() },
         commands = commandExecutor,
@@ -119,6 +129,7 @@ class AppContainer(app: Application) {
     val usage = UsageRecorder(appScope, database.usageDao(), credentials, apiClientFactory)
 
     init {
+        pairing.start(appScope)
         messages.start()
         usage.start()
         signageLibrary.start()

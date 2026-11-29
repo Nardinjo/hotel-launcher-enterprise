@@ -75,12 +75,6 @@
             android:screenOrientation="landscape"
             android:theme="@style/Theme.HotelLauncher.GuidedStep" />
 
-        <activity
-            android:name=".enrollment.EnrollmentActivity"
-            android:exported="false"
-            android:screenOrientation="landscape"
-            android:theme="@style/Theme.HotelLauncher.GuidedStep" />
-
         <!-- Signage and screensaver playlists, full screen over the home screen. -->
         <activity
             android:name=".signage.SignageActivity"

@@ -18,8 +18,8 @@ const call = (r: RouteInfo, headers: Record<string, string> = {}) => {
   return r.method === 'GET' || r.method === 'DELETE' ? req : req.set('content-type', 'application/json').send('{}');
 };
 
-/** Routes anyone may call: health checks, signing in, and TV enrolment. */
-const PUBLIC = ['GET /health', 'GET /health/ready', 'POST /auth/login', 'POST /auth/login/two-factor', 'POST /auth/refresh', 'POST /auth/logout', 'GET /settings/public', 'POST /devices/register'];
+/** Routes anyone may call: health checks, signing in, TV enrolment, and new TVs announcing themselves. */
+const PUBLIC = ['GET /health', 'GET /health/ready', 'POST /auth/login', 'POST /auth/login/two-factor', 'POST /auth/refresh', 'POST /auth/logout', 'GET /settings/public', 'POST /devices/register', 'POST /device/pairing'];
 /** Routes with their own token instead of a user or a TV: Prometheus scraping with METRICS_TOKEN. */
 const OWN_TOKEN = ['GET /metrics'];
 /** Routes for any signed-in user, about their own account, whatever their permissions. */

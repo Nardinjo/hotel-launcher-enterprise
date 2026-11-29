@@ -42,6 +42,9 @@ class MetricsCollector(context: Context) {
         )
     }
 
+    /** The TV's IPv4 address on the local network, shown to staff when it asks to be added. */
+    fun localIpAddress(): String? = runCatching { networkInfo().ipAddress }.getOrNull()
+
     /** /proc/stat is readable on most TV builds; newer Android versions may deny it. */
     private fun cpuPercent(): Double? {
         val line = runCatching { File("/proc/stat").bufferedReader().use { it.readLine() } }.getOrNull() ?: return null

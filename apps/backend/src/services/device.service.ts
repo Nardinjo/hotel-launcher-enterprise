@@ -207,7 +207,7 @@ export class DeviceService {
    * as one batch: a fleet's heartbeats become one query and one socket message a second, not one
    * per heartbeat.
    */
-  private publish(id: string): void {
+  publish(id: string): void {
     this.toPublish.add(id);
     this.publishTimer ??= setTimeout(() => void this.flushPublished(), DEVICE_PUBLISH_WINDOW_MS).unref();
   }
