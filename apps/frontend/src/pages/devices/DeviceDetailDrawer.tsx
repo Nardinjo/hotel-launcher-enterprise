@@ -4,11 +4,14 @@ import {
   Autocomplete,
   Box,
   Button,
+  Chip,
   Divider,
   Drawer,
   IconButton,
   LinearProgress,
   Stack,
+  Tab,
+  Tabs,
   TextField,
   Typography,
 } from '@mui/material';
@@ -20,9 +23,12 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { QueryState } from '../../components/QueryState';
 import { DeviceStatusChip } from '../../components/fleet/DeviceStatusChip';
 import { useAuth } from '../../context/AuthContext';
-import { useDevice, useDeviceMutations, useRoomList } from '../../hooks/fleetQueries';
+import { useDevice, useDeviceFacets, useDeviceMutations, useRoomList } from '../../hooks/fleetQueries';
 import { useDebounce } from '../../hooks/useDebounce';
 import { formatDateTime, formatRelative } from '../../utils/format';
+import { DeviceHealthHistory } from './DeviceHealthHistory';
+import { ReplaceDeviceDialog } from './ReplaceDeviceDialog';
+import { TagInput, isValidTag } from './TagInput';
 
 function formatUptime(seconds: number): string {
   const d = Math.floor(seconds / 86400);
@@ -131,23 +137,65 @@ function EditForm({ device, onDone }: { device: Device; onDone: () => void }) {
   );
 }
 
-export function DeviceDetailDrawer({ deviceId, onClose }: { deviceId: string | null; onClose: () => void }) {
+function TagsForm({ device }: { device: Device }) {
+  const { setTags } = useDeviceMutations();
+  const facets = useDeviceFacets(device.hotelId ?? undefined);
+  const [tags, setTagsValue] = useState(device.tags);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setTagsValue(device.tags), [device.tags]);
+  const dirty = [...tags].sort().join(',') !== [...device.tags].sort().join(',');
+  const save = async () => {
+    setError(null);
+    try {
+      await setTags.mutateAsync({ id: device.id, tags });
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  return (
+    <Stack spacing={1.5}>
+      {error && <Alert severity="error">{error}</Alert>}
+      <TagInput value={tags} onChange={setTagsValue} options={facets.data?.tags.map((t) => t.value) ?? []} />
+      <Box>
+        <Button variant="outlined" onClick={() => void save()} disabled={!dirty || !tags.every(isValidTag)} loading={setTags.isPending}>Save tags</Button>
+      </Box>
+    </Stack>
+  );
+}
+
+type DrawerTab = 'overview' | 'history';
+
+export function DeviceDetailDrawer({ deviceId, onClose, onSelect }: { deviceId: string | null; onClose: () => void; onSelect?: (id: string) => void }) {
   const { can } = useAuth();
   const query = useDevice(deviceId);
   const { remove } = useDeviceMutations();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [replacing, setReplacing] = useState(false);
+  const [tab, setTab] = useState<DrawerTab>('overview');
+  useEffect(() => setTab('overview'), [deviceId]);
   const d = query.data;
 
   return (
-    <Drawer anchor="right" open={!!deviceId} onClose={onClose} slotProps={{ paper: { sx: { width: { xs: '100%', sm: 440 } } } }}>
+    <Drawer anchor="right" open={!!deviceId} onClose={onClose} slotProps={{ paper: { sx: { width: { xs: '100%', sm: 520 } } } }}>
       <Stack direction="row" sx={{ alignItems: 'center', px: 2, py: 1.5 }}>
-        <Typography variant="h6" sx={{ flex: 1 }} noWrap>{d?.name ?? 'TV'}</Typography>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography variant="h6" noWrap>{d?.name ?? 'TV'}</Typography>
+          {d && d.tags.length > 0 && (
+            <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap', mt: 0.5 }}>
+              {d.tags.map((t) => <Chip key={t} size="small" variant="outlined" label={t} />)}
+            </Stack>
+          )}
+        </Box>
         <IconButton onClick={onClose} aria-label="Close"><CloseIcon /></IconButton>
       </Stack>
-      <Divider />
+      <Tabs value={tab} onChange={(_e, v: DrawerTab) => setTab(v)} sx={{ px: 2, borderBottom: 1, borderColor: 'divider' }}>
+        <Tab value="overview" label="Overview" />
+        <Tab value="history" label="Health history" />
+      </Tabs>
       <Box sx={{ p: 2, overflowY: 'auto' }}>
+        {tab === 'history' && deviceId && <DeviceHealthHistory deviceId={deviceId} />}
         <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}>
-          {d && (
+          {d && tab === 'overview' && (
             <Stack spacing={3}>
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <DeviceStatusChip status={d.status} />
@@ -182,12 +230,21 @@ export function DeviceDetailDrawer({ deviceId, onClose }: { deviceId: string | n
                   <EditForm device={d} onDone={() => void query.refetch()} />
                 </Box>
               )}
+              {can('devices.update') && (
+                <Box>
+                  <Typography variant="subtitle2" sx={{ mb: 1.5 }}>Tags</Typography>
+                  <TagsForm device={d} />
+                </Box>
+              )}
               {can('devices.delete') && (
                 <Box>
                   <Divider sx={{ mb: 2 }} />
-                  <Button color="error" variant="outlined" onClick={() => setConfirmDelete(true)}>Remove TV</Button>
+                  <Stack direction="row" spacing={1}>
+                    {can('devices.update') && d.hotelId && <Button variant="outlined" onClick={() => setReplacing(true)}>Replace with a new TV</Button>}
+                    <Button color="error" variant="outlined" onClick={() => setConfirmDelete(true)}>Remove TV</Button>
+                  </Stack>
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                    The TV is disconnected and has to be enrolled again with a new code.
+                    Replacing moves this TV's name, room and tags to a newly enrolled TV. Removing disconnects it; it has to be enrolled again with a new code.
                   </Typography>
                 </Box>
               )}
@@ -204,6 +261,14 @@ export function DeviceDetailDrawer({ deviceId, onClose }: { deviceId: string | n
           destructive
           onConfirm={async () => { await remove.mutateAsync(d.id); onClose(); }}
           onClose={() => setConfirmDelete(false)}
+        />
+      )}
+      {d && (
+        <ReplaceDeviceDialog
+          device={d}
+          open={replacing}
+          onClose={() => setReplacing(false)}
+          onReplaced={(id) => (onSelect ? onSelect(id) : onClose())}
         />
       )}
     </Drawer>

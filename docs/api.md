@@ -119,8 +119,14 @@ other hotels answer 404.
 | Method | Path | Permission | Notes |
 | --- | --- | --- | --- |
 | POST | `/devices/register` | public, rate limited | Body: `enrollmentCode`, `hardwareId` (8–128 chars, stable per TV); optional `serial`, `macAddress`, `manufacturer`, `model`, `androidVersion`, `sdkInt`, `launcherVersion`. Returns `{ deviceId, deviceSecret, hotelId, hotelName }`. Enrolling the same `hardwareId` again keeps the TV and rotates its secret |
-| GET | `/devices` | `devices.read` | Filters: `search` (name, serial, hardware id, MAC, IP, model, room), `status` (`online`, `warning`, `offline`), `hotelId`, `roomId`, `unassigned=true`. Sort: `name`, `status`, `lastSeenAt`, `model`, `hotel`, `room`, `launcherVersion` |
-| GET | `/devices/:id` | `devices.read` | Includes the latest `metrics` |
+| GET | `/devices` | `devices.read` | Filters: `search` (name, serial, hardware id, MAC, IP, model, room), `status` (`online`, `warning`, `offline`), `hotelId`, `roomId`, `unassigned=true`, `tag`, and exact `manufacturer`, `model`, `launcherVersion`, `androidVersion`. Sort: `name`, `status`, `lastSeenAt`, `model`, `hotel`, `room`, `launcherVersion`. Each TV includes `tags` |
+| GET | `/devices/facets` | `devices.read` | Optional `hotelId`. Distinct `manufacturers`, `models`, `launcherVersions`, `androidVersions` and `tags`, each `[{ value, count }]`, across the TVs the user can see |
+| GET | `/devices/export` | `devices.read` | Same filters as the list. CSV of up to 20,000 TVs: name, hotel, room, status, last seen, hardware, versions, network, tags |
+| POST | `/devices/bulk-tags` | `devices.update` | Body: `deviceIds` (1–1,000, all visible to the user, else 422), `add` and/or `remove` (tags). A TV holds at most 20 tags. Returns `{ updated }`; audited once as `device.bulk_tags` |
+| GET | `/devices/:id` | `devices.read` | Includes the latest `metrics` and `tags` |
+| GET | `/devices/:id/history` | `devices.read` | `hours` 1–336 (default 24). Returns `{ from, to, samples, events, availabilityPercent }`: health readings kept every 5 minutes (CPU, memory and storage used %, temperature, Wi-Fi RSSI), connection events newest first (`registered`, `re_enrolled`, `online`, `offline`, `replaced`), and the share of the window the TV was connected. Readings are kept 14 days and events 90 days |
+| PUT | `/devices/:id/tags` | `devices.update` | Body: `tags`, up to 20; lower-case letters, digits and dashes, up to 40 characters (input is lower-cased) |
+| POST | `/devices/:id/replace` | `devices.update` + `devices.delete` | Body: `replacementId`, another TV enrolled to the same hotel. The replacement takes this TV's name, room and tags; this TV is removed and its credentials stop working. Returns the replacement |
 | PATCH | `/devices/:id` | `devices.update` | Body: `name`, `roomId` (a room of the TV's hotel, or `null`) |
 | DELETE | `/devices/:id` | `devices.delete` | Disconnects the TV; it must enroll again |
 

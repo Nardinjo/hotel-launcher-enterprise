@@ -211,6 +211,68 @@ export interface Device {
   metrics: DeviceMetrics | null;
   lastSeenAt: string | null;
   registeredAt: string;
+  /** Free-form labels such as "lobby" or "suites", used to filter and target TVs. */
+  tags: string[];
+}
+
+/** Lower-case letters, digits and dashes, 1-40 characters. */
+export const DEVICE_TAG_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
+export const DEVICE_MAX_TAGS = 20;
+/** How far back device health history can be requested. */
+export const DEVICE_HISTORY_MAX_HOURS = 14 * 24;
+
+/** Heartbeat metrics sampled every 5 minutes. Percentages are 0-100. */
+export interface DeviceMetricSample {
+  takenAt: string;
+  cpuPercent: number | null;
+  memoryUsedPercent: number | null;
+  storageUsedPercent: number | null;
+  temperatureC: number | null;
+  wifiRssi: number | null;
+}
+
+export type DeviceEventType = 'registered' | 're_enrolled' | 'online' | 'offline' | 'replaced';
+
+export interface DeviceEvent {
+  id: string;
+  type: DeviceEventType;
+  occurredAt: string;
+  details: Record<string, unknown> | null;
+}
+
+export interface DeviceHistory {
+  from: string;
+  to: string;
+  samples: DeviceMetricSample[];
+  /** Connection events in the window, newest first (at most 200). */
+  events: DeviceEvent[];
+  /** Share of the window the TV was connected, 0-100; null when nothing is known about it. */
+  availabilityPercent: number | null;
+}
+
+export interface FacetValue {
+  value: string;
+  count: number;
+}
+
+/** Distinct values across the TVs a user can see, for filters. */
+export interface DeviceFacets {
+  manufacturers: FacetValue[];
+  models: FacetValue[];
+  launcherVersions: FacetValue[];
+  androidVersions: FacetValue[];
+  tags: FacetValue[];
+}
+
+export interface BulkDeviceTagsRequest {
+  deviceIds: string[];
+  add?: string[];
+  remove?: string[];
+}
+
+export interface DeviceReplaceRequest {
+  /** The newly enrolled TV that takes over the old one's name, room and tags. */
+  replacementId: string;
 }
 
 export interface EnrollmentToken {

@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
+  DEVICE_MAX_TAGS,
   DEVICE_OFFLINE_AFTER_SECONDS,
   DEVICE_WARNING_THRESHOLDS,
   type Device,
@@ -8,19 +9,26 @@ import {
   type DeviceMetrics,
   type DeviceRegistrationRequest,
   type DeviceRegistrationResponse,
+  type DeviceEvent,
+  type DeviceFacets,
+  type DeviceHistory,
   type DeviceStatus,
   type Paginated,
+  type BulkDeviceTagsRequest,
 } from '@hle/shared';
 import { db } from '../database/knex.js';
-import { hotelGuestLanguages, hotelLogoUrl, toDevice, type DeviceRow } from '../models/fleet.model.js';
+import { hotelGuestLanguages, hotelLogoUrl, toDevice, type DeviceListRow, type DeviceRow } from '../models/fleet.model.js';
 import { DeviceRepository, type DEVICE_SORT_COLUMNS, type DeviceListFilter } from '../repositories/device.repository.js';
+import { DeviceHistoryRepository, type DeviceEventRow, type MetricSampleRow } from '../repositories/device-history.repository.js';
+import { DeviceTagRepository } from '../repositories/device-tag.repository.js';
+import { csvCell } from '../utils/csv.js';
 import { EnrollmentRepository } from '../repositories/enrollment.repository.js';
 import { HotelRepository } from '../repositories/hotel.repository.js';
 import { StayRepository } from '../repositories/stay.repository.js';
 import { RoomRepository } from '../repositories/room.repository.js';
 import { eventBus } from '../realtime/event-bus.js';
 import { Errors } from '../utils/errors.js';
-import { nowIso, parseJson } from '../utils/time.js';
+import { nowIso, parseJson, toIsoRequired } from '../utils/time.js';
 import { alertService, type AlertService } from './alert.service.js';
 import { auditService } from './audit.service.js';
 import { hashEnrollmentCode } from './enrollment.service.js';
@@ -61,18 +69,84 @@ export function evaluateHealth(m: DeviceMetrics): HealthIssue[] {
 
 const HEALTH_ALERT_TYPES = ['device_high_temperature', 'device_low_storage', 'device_low_memory'];
 
+/** Heartbeats are kept at most once per slot for charts. */
+export const METRIC_SAMPLE_INTERVAL_MS = 5 * 60_000;
+export const DEVICE_EXPORT_MAX_ROWS = 20_000;
+const HISTORY_EVENT_LIMIT = 200;
+
+const percent = (used: number | undefined, total: number | undefined) =>
+  used !== undefined && total ? Math.round((used / total) * 1000) / 10 : null;
+
+export function toMetricSample(deviceId: string, m: DeviceMetrics, at: number): MetricSampleRow {
+  return {
+    device_id: deviceId,
+    taken_at: new Date(Math.floor(at / METRIC_SAMPLE_INTERVAL_MS) * METRIC_SAMPLE_INTERVAL_MS).toISOString(),
+    cpu_percent: m.cpuPercent ?? null,
+    memory_used_percent: percent(m.memoryUsedMb, m.memoryTotalMb),
+    storage_used_percent: percent(m.storageUsedMb, m.storageTotalMb),
+    temperature_c: m.temperatureC ?? null,
+    wifi_rssi: m.wifiRssi ?? null,
+  };
+}
+
+const CONNECTED_AFTER: Record<string, boolean> = { online: true, offline: false, registered: false, re_enrolled: false };
+
+/**
+ * Share of [from, to] the TV was connected, from its connection events (oldest first) and the
+ * last event before the window. Time before anything is known is left out; null when nothing is.
+ */
+export function computeAvailability(fromMs: number, toMs: number, before: string | null, events: { type: string; at: number }[]): number | null {
+  let state: boolean | null = before === null ? null : (CONNECTED_AFTER[before] ?? null);
+  let cursor = fromMs;
+  let known = 0;
+  let up = 0;
+  for (const e of events) {
+    const at = Math.min(Math.max(e.at, fromMs), toMs);
+    if (state !== null) {
+      known += at - cursor;
+      if (state) up += at - cursor;
+    }
+    cursor = at;
+    state = CONNECTED_AFTER[e.type] ?? state;
+  }
+  if (state !== null) {
+    known += toMs - cursor;
+    if (state) up += toMs - cursor;
+  }
+  return known > 0 ? Math.round((up / known) * 1000) / 10 : null;
+}
+
+function toDeviceEvent(row: DeviceEventRow): DeviceEvent {
+  return { id: String(row.id), type: row.type, occurredAt: toIsoRequired(row.occurred_at), details: parseJson<Record<string, unknown>>(row.details) };
+}
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
 export class DeviceService {
   constructor(
     private readonly devices = new DeviceRepository(),
     private readonly alerts: AlertService = alertService,
   ) {}
 
+  private async hydrate(rows: DeviceListRow[]): Promise<Device[]> {
+    const tags = await new DeviceTagRepository().forDevices(rows.map((r) => r.id));
+    return rows.map((r) => toDevice(r, tags.get(r.id) ?? []));
+  }
+
   private async publish(id: string): Promise<Device | null> {
     const row = await this.devices.findDetailed(id);
     if (!row) return null;
-    const device = toDevice(row);
-    eventBus.emit('device.updated', device);
-    return device;
+    const [device] = await this.hydrate([row]);
+    eventBus.emit('device.updated', device!);
+    return device!;
+  }
+
+  /** Loads a device the actor may see, or 404. */
+  private async visible(scope: HotelScope, id: string): Promise<DeviceRow> {
+    const row = await this.devices.findById(id);
+    if (!row) throw Errors.notFound('Device');
+    assertHotelAccess(scope, row.hotel_id, 'Device');
+    return row;
   }
 
   async register(input: DeviceRegistrationRequest, ctx: RequestContext): Promise<DeviceRegistrationResponse> {
@@ -131,6 +205,7 @@ export class DeviceService {
           updated_at: now,
         });
       }
+      await new DeviceHistoryRepository(trx).addEvent(deviceId, existing ? 're_enrolled' : 'registered', now, { hotelId: hotel.id, model: facts.model });
       await auditService.record(
         { ...ctx, actorId: null, actorEmail: null },
         { action: 'device.register', entityType: 'device', entityId: deviceId, metadata: { hotelId: hotel.id, enrollmentTokenId: token.id, reEnrolled: Boolean(existing), model: facts.model } },
@@ -161,11 +236,15 @@ export class DeviceService {
     const issues = evaluateHealth(payload.metrics);
     const status: DeviceStatus = issues.length ? 'warning' : 'online';
     const wasOffline = row.status === 'offline';
+    const now = Date.now();
+    const history = new DeviceHistoryRepository();
+    if (wasOffline) await history.addEvent(deviceId, 'online', new Date(now).toISOString());
+    await history.addSample(toMetricSample(deviceId, payload.metrics, now));
     await this.devices.update(deviceId, {
       status,
       metrics: payload.metrics,
-      last_seen_at: nowIso(),
-      updated_at: nowIso(),
+      last_seen_at: new Date(now).toISOString(),
+      updated_at: new Date(now).toISOString(),
       ...(payload.launcherVersion ? { launcher_version: payload.launcherVersion } : {}),
       ...(payload.ipAddress || ipAddress ? { ip_address: payload.ipAddress ?? ipAddress ?? '' } : {}),
     });
@@ -182,7 +261,9 @@ export class DeviceService {
   async markOffline(deviceId: string): Promise<void> {
     const row = await this.devices.findById(deviceId);
     if (!row || row.status === 'offline') return;
-    await this.devices.update(deviceId, { status: 'offline', updated_at: nowIso() });
+    const now = nowIso();
+    await this.devices.update(deviceId, { status: 'offline', updated_at: now });
+    await new DeviceHistoryRepository().addEvent(deviceId, 'offline', now);
     eventBus.emit('device.offline', { deviceId, hotelId: row.hotel_id });
     await this.publish(deviceId);
   }
@@ -196,14 +277,132 @@ export class DeviceService {
   }
 
   list(scope: HotelScope, filter: DeviceListFilter, page: { page: number; pageSize: number }, sort: keyof typeof DEVICE_SORT_COLUMNS, order: 'asc' | 'desc'): Promise<Paginated<Device>> {
-    return this.devices.list(scope, filter, page, sort, order, (rows) => rows.map(toDevice));
+    return this.devices.list(scope, filter, page, sort, order, (rows) => this.hydrate(rows));
   }
 
   async get(scope: HotelScope, id: string): Promise<Device> {
     const row = await this.devices.findDetailed(id);
     if (!row) throw Errors.notFound('Device');
     assertHotelAccess(scope, row.hotel_id, 'Device');
-    return toDevice(row);
+    return (await this.hydrate([row]))[0]!;
+  }
+
+  /** Health samples, connection events and availability over the last `hours`. */
+  async history(scope: HotelScope, id: string, hours: number): Promise<DeviceHistory> {
+    await this.visible(scope, id);
+    const toMs = Date.now();
+    const fromMs = toMs - hours * 3_600_000;
+    const from = new Date(fromMs).toISOString();
+    const repo = new DeviceHistoryRepository();
+    const [samples, events, connection, before] = await Promise.all([
+      repo.samples(id, from),
+      repo.eventsSince(id, from, HISTORY_EVENT_LIMIT),
+      repo.connectionEvents(id, from),
+      repo.lastConnectionEventBefore(id, from),
+    ]);
+    return {
+      from,
+      to: new Date(toMs).toISOString(),
+      samples: samples.map((s) => ({
+        takenAt: toIsoRequired(s.taken_at),
+        cpuPercent: num(s.cpu_percent),
+        memoryUsedPercent: num(s.memory_used_percent),
+        storageUsedPercent: num(s.storage_used_percent),
+        temperatureC: num(s.temperature_c),
+        wifiRssi: num(s.wifi_rssi),
+      })),
+      events: events.map(toDeviceEvent),
+      availabilityPercent: computeAvailability(
+        fromMs,
+        toMs,
+        before?.type ?? null,
+        connection.map((e) => ({ type: e.type, at: new Date(toIsoRequired(e.occurred_at)).getTime() })),
+      ),
+    };
+  }
+
+  async facets(scope: HotelScope, hotelId?: string): Promise<DeviceFacets> {
+    if (hotelId) assertHotelAccess(scope, hotelId);
+    return this.devices.facets(scope, hotelId);
+  }
+
+  async exportCsv(scope: HotelScope, filter: DeviceListFilter): Promise<string> {
+    const rows = await this.hydrate(await this.devices.all(scope, filter, DEVICE_EXPORT_MAX_ROWS));
+    const header = ['name', 'hotel', 'room', 'status', 'last_seen', 'manufacturer', 'model', 'android_version', 'launcher_version', 'serial', 'mac_address', 'ip_address', 'hardware_id', 'tags', 'registered'];
+    const lines = [header.join(',')];
+    for (const d of rows) {
+      lines.push(
+        [d.name, d.hotelName ?? '', d.roomNumber ?? '', d.status, d.lastSeenAt ?? '', d.manufacturer, d.model, d.androidVersion, d.launcherVersion, d.serial, d.macAddress, d.ipAddress, d.hardwareId, d.tags.join(' '), d.registeredAt]
+          .map(csvCell)
+          .join(','),
+      );
+    }
+    return lines.join('\r\n') + '\r\n';
+  }
+
+  async setTags(actor: Actor, id: string, tags: string[]): Promise<Device> {
+    await this.visible(actor.hotelScope, id);
+    const next = [...new Set(tags)].sort();
+    const current = (await new DeviceTagRepository().forDevices([id])).get(id) ?? [];
+    if (next.join(',') !== current.join(',')) {
+      await db.transaction(async (trx) => {
+        await new DeviceTagRepository(trx).set(id, next);
+        await auditService.record(actor.ctx, { action: 'device.tags', entityType: 'device', entityId: id, metadata: { from: current, to: next } }, trx);
+      });
+      await this.publish(id);
+    }
+    return this.get(actor.hotelScope, id);
+  }
+
+  async bulkTags(actor: Actor, input: BulkDeviceTagsRequest): Promise<{ updated: number }> {
+    const ids = [...new Set(input.deviceIds)];
+    const visible = await this.devices.visibleIds(actor.hotelScope, ids);
+    if (visible.length !== ids.length) throw Errors.validation([{ path: 'deviceIds', message: 'One or more TVs do not exist or are outside your hotels' }]);
+    const add = [...new Set(input.add ?? [])];
+    const remove = [...new Set(input.remove ?? [])].filter((t) => !add.includes(t));
+    const tags = new DeviceTagRepository();
+    if (add.length) {
+      const over = [...(await tags.countsAfterAdd(ids, add)).values()].some((n) => n > DEVICE_MAX_TAGS);
+      if (over) throw Errors.validation([{ path: 'add', message: `A TV can have at most ${DEVICE_MAX_TAGS} tags` }]);
+    }
+    await db.transaction(async (trx) => {
+      const repo = new DeviceTagRepository(trx);
+      await repo.add(ids, add);
+      await repo.remove(ids, remove);
+      await auditService.record(actor.ctx, { action: 'device.bulk_tags', entityType: 'device', metadata: { devices: ids.length, deviceIds: ids.slice(0, 50), add, remove } }, trx);
+    });
+    for (const id of ids) await this.publish(id);
+    return { updated: ids.length };
+  }
+
+  /**
+   * A new TV takes over a broken one: it gets the old TV's name, room and tags, and the old TV is
+   * removed so its credentials stop working.
+   */
+  async replace(actor: Actor, id: string, replacementId: string): Promise<Device> {
+    if (id === replacementId) throw Errors.validation([{ path: 'replacementId', message: 'Choose a different TV as the replacement' }]);
+    const old = await this.visible(actor.hotelScope, id);
+    const replacement = await this.visible(actor.hotelScope, replacementId);
+    if (replacement.hotel_id !== old.hotel_id) throw Errors.validation([{ path: 'replacementId', message: 'The replacement must be enrolled to the same hotel' }]);
+    const oldTags = (await new DeviceTagRepository().forDevices([id])).get(id) ?? [];
+    const now = nowIso();
+    await db.transaction(async (trx) => {
+      const repo = this.devices.withTransaction(trx);
+      await repo.delete(id);
+      await repo.update(replacementId, { name: old.name, room_id: old.room_id, updated_at: now });
+      await new DeviceTagRepository(trx).add([replacementId], oldTags);
+      await new DeviceHistoryRepository(trx).addEvent(replacementId, 'replaced', now, { replacedName: old.name, replacedHardwareId: old.hardware_id, replacedModel: old.model });
+      await auditService.record(
+        actor.ctx,
+        { action: 'device.replace', entityType: 'device', entityId: replacementId, metadata: { replacedId: id, replacedName: old.name, replacedHardwareId: old.hardware_id, roomId: old.room_id } },
+        trx,
+      );
+    });
+    eventBus.emit('device.revoked', { deviceId: id });
+    eventBus.emit('device.offline', { deviceId: id, hotelId: old.hotel_id });
+    await this.publish(replacementId);
+    eventBus.emit('device.config_changed', { deviceId: replacementId });
+    return this.get(actor.hotelScope, replacementId);
   }
 
   /** Everything the TV needs to render its guest home screen. */

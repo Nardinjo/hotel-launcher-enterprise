@@ -31,8 +31,14 @@ hotelRouter.delete('/:hotelId/enrollment-codes/:tokenId', requirePermission('dev
 
 export const deviceRouter = Router();
 deviceRouter.get('/', requirePermission('devices.read'), deviceController.list);
+deviceRouter.get('/facets', requirePermission('devices.read'), deviceController.facets);
+deviceRouter.get('/export', requirePermission('devices.read'), deviceController.exportCsv);
+deviceRouter.post('/bulk-tags', requirePermission('devices.update'), deviceController.bulkTags);
 deviceRouter.get('/:id', requirePermission('devices.read'), deviceController.get);
 deviceRouter.patch('/:id', requirePermission('devices.update'), deviceController.update);
+deviceRouter.get('/:id/history', requirePermission('devices.read'), deviceController.history);
+deviceRouter.put('/:id/tags', requirePermission('devices.update'), deviceController.setTags);
+deviceRouter.post('/:id/replace', requirePermission('devices.update', 'devices.delete'), deviceController.replace);
 deviceRouter.delete('/:id', requirePermission('devices.delete'), deviceController.remove);
 
 export const dashboardRouter = Router();
