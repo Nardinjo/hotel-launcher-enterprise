@@ -21,6 +21,7 @@ import com.hle.launcher.guest.GuestConfigRepository
 import com.hle.launcher.branding.WallpaperLoader
 import com.hle.launcher.guest.LogoLoader
 import com.hle.launcher.iptv.IptvRepository
+import com.hle.launcher.messages.MessageCenter
 import com.hle.launcher.network.ApiClientFactory
 import com.hle.launcher.network.ServerHealthWorker
 import com.hle.launcher.network.ServerProbe
@@ -104,13 +105,17 @@ class AppContainer(app: Application) {
     val signage = SignageController(app, appScope, signageLibrary, homeVisible)
 
     /** Nobody is using the TV: the home screen, signage or the screensaver is showing. Launcher updates wait for it. */
-    private val unattended = combine(homeVisible, signage.showing) { home, playing -> home || playing }
+    val unattended = combine(homeVisible, signage.showing) { home, playing -> home || playing }
         .stateIn(appScope, SharingStarted.Eagerly, false)
     val ota = OtaManager(app, appScope, credentials, apiClientFactory, guestConfig.config, unattended, BuildConfig.VERSION_CODE) {
         deviceControls.managementMode() == ManagementMode.DEVICE_OWNER
     }
 
+    /** Messages and emergency broadcasts from the hotel. */
+    val messages = MessageCenter(app, appScope, credentials, apiClientFactory, guestConfig.config, unattended)
+
     init {
+        messages.start()
         signageLibrary.start()
         signage.start()
         // Keep the live TV channels and guide in step with the hotel's configuration.

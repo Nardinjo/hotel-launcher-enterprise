@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/emergency"
+    android:gravity="center"
+    android:keepScreenOn="true"
+    android:orientation="vertical"
+    android:padding="64dp">
+
+    <TextView
+        android:id="@+id/emergencyLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/emergency_label"
+        android:paddingHorizontal="24dp"
+        android:paddingVertical="8dp"
+        android:text="@string/emergency_label"
+        android:textColor="@color/emergency"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/emergencyTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:gravity="center"
+        android:maxWidth="1200dp"
+        android:textColor="@android:color/white"
+        android:textDirection="anyRtl"
+        android:textSize="56sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/emergencyBody"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:gravity="center"
+        android:lineSpacingMultiplier="1.15"
+        android:maxWidth="1100dp"
+        android:textColor="@android:color/white"
+        android:textDirection="anyRtl"
+        android:textSize="30sp" />
+
+    <Button
+        android:id="@+id/emergencyAcknowledge"
+        android:layout_width="wrap_content"
+        android:layout_height="64dp"
+        android:layout_marginTop="48dp"
+        android:background="@drawable/emergency_button"
+        android:paddingStart="48dp"
+        android:paddingEnd="48dp"
+        android:text="@string/emergency_acknowledge"
+        android:textAllCaps="false"
+        android:textColor="@color/emergency"
+        android:textSize="24sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/emergencyNote"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:gravity="center"
+        android:text="@string/emergency_note"
+        android:textColor="#FFE4E6"
+        android:textSize="18sp" />
+</LinearLayout>
