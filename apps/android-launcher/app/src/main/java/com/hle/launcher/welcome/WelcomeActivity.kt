@@ -243,6 +243,8 @@ class WelcomeActivity : AppCompatActivity() {
         binding.wifiQrFrame.visibility = if (qr != null) View.VISIBLE else View.GONE
         binding.wifiScan.text = label("scanToConnect")
         binding.wifiScan.visibility = if (qr != null) View.VISIBLE else View.GONE
+        // The QR code carries the network and password; they are written out only when there is no QR.
+        binding.wifiDetails.visibility = if (qr == null) View.VISIBLE else View.GONE
     }
 
     /** The hotel photo over the whole screen, drifting slowly so the screen feels alive. */

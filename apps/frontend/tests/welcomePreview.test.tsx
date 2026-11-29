@@ -30,9 +30,10 @@ describe('WelcomePreview', () => {
     expect(screen.getByText('Room 204')).toBeTruthy();
     expect(screen.getByText('Welcome, Anna Müller')).toBeTruthy();
     expect(screen.getByText('Welcome to the harbour')).toBeTruthy();
-    expect(screen.getByText('HV-Guest')).toBeTruthy();
-    expect(screen.getByText('sea-breeze')).toBeTruthy();
+    // With the QR code, the network and password are only inside it.
     expect(screen.getByLabelText('Wi-Fi QR code')).toBeTruthy();
+    expect(screen.queryByText('HV-Guest')).toBeNull();
+    expect(screen.queryByText('sea-breeze')).toBeNull();
     expect(screen.getByText('11:00')).toBeTruthy();
     expect(screen.getByText(/Ground floor/)).toBeTruthy();
     expect(screen.getByText('+355 4 111 2222')).toBeTruthy();
@@ -47,6 +48,13 @@ describe('WelcomePreview', () => {
     expect(screen.getByText(/Dinner/).textContent).toContain('19:00–22:30');
     expect(screen.getByText(/Terrace/)).toBeTruthy();
     expect(screen.queryByText(/Lunch/)).toBeNull();
+  });
+
+  it('writes out the Wi-Fi network and password only when the QR code is off', () => {
+    render(<WelcomePreview {...base({ wifi: { ...DEFAULT_WELCOME_SETTINGS.wifi, enabled: true, showQr: false } })} />);
+    expect(screen.queryByLabelText('Wi-Fi QR code')).toBeNull();
+    expect(screen.getByText('HV-Guest')).toBeTruthy();
+    expect(screen.getByText('sea-breeze')).toBeTruthy();
   });
 
   it('follows the language, falling back to the default language for untranslated text', () => {
