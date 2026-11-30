@@ -100,6 +100,34 @@ class LocalAdb(context: Context, private val scope: CoroutineScope) : SelfUpdate
         }
     }
 
+    /**
+     * A PNG of the whole screen, whatever app is showing, through adb on the TV. Null when adb is
+     * not allowed, busy with an install, or fails; it never waits for someone to press OK.
+     */
+    suspend fun screencap(): ByteArray? {
+        if (!allowed || !lock.tryLock()) return null
+        try {
+            return withContext(Dispatchers.IO) {
+                try {
+                    open(SCREENCAP_TIMEOUT_MS).use { adb ->
+                        adb.open("exec:screencap -p").use { it.source.readByteArray() }
+                    }.takeIf { it.size > PNG_HEADER_BYTES }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: AdbAuthException) {
+                    Log.w(TAG, "The TV no longer allows the launcher's adb key")
+                    setAllowed(false)
+                    null
+                } catch (e: Exception) {
+                    Log.w(TAG, "screencap through adb failed: ${e.message}")
+                    null
+                }
+            }
+        } finally {
+            lock.unlock()
+        }
+    }
+
     /** Checks the key is still allowed (quickly, so no question waits on screen), then runs [block]. */
     private suspend fun withAdb(block: (Dadb) -> PackageResult): PackageResult {
         if (!supported) return PackageResult(false, AppPlan.NEEDS_SETUP_MESSAGE)
@@ -183,6 +211,8 @@ class LocalAdb(context: Context, private val scope: CoroutineScope) : SelfUpdate
         const val ALLOW_TIMEOUT_MS = 120_000
         /** Streaming and optimising a large APK. */
         const val INSTALL_TIMEOUT_MS = 10 * 60_000
+        const val SCREENCAP_TIMEOUT_MS = 10_000
+        const val PNG_HEADER_BYTES = 8
         const val KEEP_ALIVE_MS = 20 * 60 * 60_000L
         const val CHECK_INTERVAL_MS = 60 * 60_000L
         const val NETWORK_DEBUGGING_OFF = "adb on the TV did not answer: check that Network debugging is still on in the TV's Developer options"

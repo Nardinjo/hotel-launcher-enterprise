@@ -26,6 +26,9 @@ class AssistPlanTest {
         assertEquals(AssistReach(Reach.LAUNCHER, Reach.LAUNCHER), AssistPlan.reach(accessibilityConnected = false, sdk = 34))
         assertEquals(AssistReach(Reach.LAUNCHER, Reach.FULL), AssistPlan.reach(accessibilityConnected = true, sdk = 29))
         assertEquals(AssistReach(Reach.FULL, Reach.FULL), AssistPlan.reach(accessibilityConnected = true, sdk = 30))
+        // The launcher's adb access shows the whole screen; keys still need the service.
+        assertEquals(AssistReach(Reach.FULL, Reach.LAUNCHER), AssistPlan.reach(accessibilityConnected = false, sdk = 26, adbAllowed = true))
+        assertEquals(AssistReach(Reach.FULL, Reach.FULL), AssistPlan.reach(accessibilityConnected = true, sdk = 29, adbAllowed = true))
     }
 
     @Test
@@ -62,5 +65,12 @@ class AssistPlanTest {
         // A multi-byte character cut in half is skipped rather than garbled.
         val kept = AssistPlan.keepNewest("ééééé\nlast", 6)
         assertEquals("last", kept)
+    }
+
+    @Test
+    fun `explains why a screenshot did not come`() {
+        assertEquals(AssistPlan.SCREENSHOT_OTHER_APP, AssistPlan.screenshotError(launcherInFront = false, fullReach = false))
+        assertEquals(AssistPlan.SCREENSHOT_FAILED, AssistPlan.screenshotError(launcherInFront = true, fullReach = false))
+        assertEquals(AssistPlan.SCREENSHOT_FAILED, AssistPlan.screenshotError(launcherInFront = false, fullReach = true))
     }
 }

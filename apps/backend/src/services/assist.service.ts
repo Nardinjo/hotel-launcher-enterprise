@@ -4,11 +4,16 @@ import {
   ASSIST_FRAME_MAX_BYTES,
   ASSIST_LOG_MAX_BYTES,
   ASSIST_MAX_MINUTES,
+  ASSIST_SCREENSHOT_TIMEOUT_SECONDS,
   type AssistAck,
   type AssistCapabilities,
   type AssistConsent,
   type AssistEndReason,
   type AssistKey,
+  type AssistReach,
+  type AssistScreenshot,
+  type AssistScreenshotAck,
+  type AssistScreenshotMessage,
   type AssistSession,
   type AssistStartMessage,
   type AssistStateMessage,
@@ -58,6 +63,15 @@ export function expiredReason(s: { status: string; startedAt: string }, now: num
   const age = now - Date.parse(s.startedAt);
   if (s.status === 'waiting_consent' && age > (ASSIST_CONSENT_SECONDS + 15) * 1000) return 'consent_timeout';
   if (s.status !== 'ended' && age > ASSIST_MAX_MINUTES * 60_000) return 'time_limit';
+  return null;
+}
+
+/** The TV sends the JPEG as base64 text; binary is accepted too. */
+function toBuffer(value: unknown): Buffer | null {
+  if (typeof value === 'string') return Buffer.from(value, 'base64');
+  if (Buffer.isBuffer(value)) return value;
+  if (value instanceof Uint8Array) return Buffer.from(value);
+  if (value instanceof ArrayBuffer) return Buffer.from(new Uint8Array(value));
   return null;
 }
 
@@ -148,6 +162,43 @@ export class AssistService {
     if (!(await this.finish(row.id, reason))) return null;
     if (reason !== 'ended_on_tv' && reason !== 'tv_disconnected') deviceGateway.emit(row.device_id, 'assistEnd', { sessionId: row.id, reason });
     return this.publish(row.id);
+  }
+
+  /**
+   * One picture of what the TV shows right now. Not while a guest is checked in, unless the guest
+   * already allowed a remote assistance session that is still going: they are asked first there.
+   */
+  async screenshot(actor: Actor, deviceId: string): Promise<AssistScreenshot> {
+    const device = await new DeviceRepository().findById(deviceId);
+    if (!device) throw Errors.notFound('Device');
+    assertHotelAccess(actor.hotelScope, device.hotel_id, 'Device');
+    if (!deviceGateway.isConnected(deviceId)) throw Errors.conflict('The TV is offline, so it cannot be reached right now');
+    const room = device.room_id ? await new RoomRepository().findById(device.room_id) : undefined;
+    if (room?.occupied) {
+      const open = await this.repo.openForDevice(deviceId);
+      if (open?.status !== 'active') {
+        throw Errors.conflict(`A guest is checked in to room ${room.number}, so a screenshot needs their permission. Use Remote assistance, which asks the guest first.`);
+      }
+    }
+    const staffName = ((await db('users').where({ id: actor.ctx.actorId }).first('full_name')) as { full_name: string } | undefined)?.full_name ?? 'Hotel staff';
+    const message: AssistScreenshotMessage = { staffName };
+    let ack: AssistScreenshotAck | undefined;
+    try {
+      ack = await deviceGateway.request<AssistScreenshotAck>(deviceId, 'assistScreenshot', message, ASSIST_SCREENSHOT_TIMEOUT_SECONDS * 1000);
+    } catch (err) {
+      if (!(err instanceof DeviceUnreachableError)) throw err;
+      throw Errors.conflict('The TV did not answer. If its Hotel Launcher is older than this feature, update it first, then try again.');
+    }
+    if (!ack?.ok) throw Errors.conflict(ack?.error ?? 'The TV could not take a screenshot');
+    const image = toBuffer(ack.image);
+    const width = Number(ack.width);
+    const height = Number(ack.height);
+    if (!image?.length || image.length > ASSIST_FRAME_MAX_BYTES || !(width > 0 && width <= 8192) || !(height > 0 && height <= 8192)) {
+      throw Errors.conflict('The TV sent a screenshot that could not be used');
+    }
+    const reach: AssistReach = ack.reach === 'full' || ack.reach === 'launcher' ? ack.reach : 'launcher';
+    await auditService.record(actor.ctx, { action: 'assist.screenshot', entityType: 'device', entityId: deviceId, metadata: { reach, occupied: Boolean(room?.occupied) } });
+    return { deviceId, image: `data:image/jpeg;base64,${image.toString('base64')}`, width, height, reach, takenAt: nowIso() };
   }
 
   async end(actor: Actor, id: string): Promise<AssistSession> {

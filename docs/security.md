@@ -86,6 +86,13 @@ refresh tokens, API keys, TV secrets and recovery codes are never stored, only t
 - Starting, the guest's answer, log collection and staff ending a session are recorded in the audit log; the session history keeps every session with its end reason and number of keys pressed.
 - The accessibility service is off unless the hotel turns it on during provisioning, and does
   nothing outside a session.
+- Screenshots ("See the screen now") need `remote.assist` and the TV's hotel. They are refused while
+  a guest is checked in, unless that guest allowed a remote assistance session that is still live.
+  The picture goes to the person who asked and is never stored; each one is recorded in the audit
+  log as `assist.screenshot`.
+- On TVs where the launcher has adb access (Allow self-updates) and no accessibility service, staff
+  in a session the guest allowed can see other apps, while the session notice shows only on the
+  hotel's own screens.
 
 ## Guest messages
 

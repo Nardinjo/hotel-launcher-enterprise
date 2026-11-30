@@ -100,9 +100,10 @@ class AppContainer(app: Application) {
         context = app,
         scope = appScope,
         tracker = activityTracker,
-        capturer = ScreenCapturer(activityTracker),
+        capturer = ScreenCapturer(activityTracker, localAdb),
         keys = KeyPresser(app, activityTracker, deviceControls),
         logs = LogCollector(),
+        adbAllowed = { localAdb.allowed },
     )
     val fleetConnection = FleetConnection(
         scope = appScope,

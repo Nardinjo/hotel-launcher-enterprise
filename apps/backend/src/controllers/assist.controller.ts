@@ -17,6 +17,10 @@ export const assistController = {
   async start(req: Request, res: Response) {
     res.status(201).json(await assistService.start(actorOf(req), parse(startSchema, req.body).deviceId));
   },
+  async screenshot(req: Request, res: Response) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await assistService.screenshot(actorOf(req), parse(startSchema, req.body).deviceId));
+  },
   async get(req: Request, res: Response) {
     res.json(await assistService.get(actorOf(req).hotelScope, parse(idParam, req.params).id));
   },

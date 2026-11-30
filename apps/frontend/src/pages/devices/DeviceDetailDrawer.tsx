@@ -33,6 +33,7 @@ import { DeviceCommands } from './DeviceCommands';
 import { DeviceHealthHistory } from './DeviceHealthHistory';
 import { NearbyTvs } from './NearbyTvs';
 import { ReplaceDeviceDialog } from './ReplaceDeviceDialog';
+import { ScreenshotButton } from './ScreenshotButton';
 import { TagInput, isValidTag } from './TagInput';
 
 function formatUptime(seconds: number): string {
@@ -240,6 +241,7 @@ export function DeviceDetailDrawer({ deviceId, onClose, onSelect }: { deviceId: 
                   {d.lastSeenAt ? `Last seen ${formatRelative(d.lastSeenAt)}` : 'Never connected'}
                 </Typography>
               </Stack>
+              {can('remote.assist') && <ScreenshotButton device={d} />}
               {can('remote.assist') && <AssistButton device={d} />}
               <Box>
                 <Typography variant="subtitle2" sx={{ mb: 1 }}>Live health</Typography>

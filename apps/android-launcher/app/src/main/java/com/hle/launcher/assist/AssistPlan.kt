@@ -70,9 +70,10 @@ object AssistPlan {
     /**
      * Without the assistance accessibility service the launcher can only show and drive its own
      * screens. With it, keys reach other apps, and on Android 11+ the whole screen is visible.
+     * The launcher's own adb access ("Allow self-updates") also shows the whole screen.
      */
-    fun reach(accessibilityConnected: Boolean, sdk: Int): AssistReach = AssistReach(
-        screen = if (accessibilityConnected && sdk >= SCREENSHOT_SDK) Reach.FULL else Reach.LAUNCHER,
+    fun reach(accessibilityConnected: Boolean, sdk: Int, adbAllowed: Boolean = false): AssistReach = AssistReach(
+        screen = if ((accessibilityConnected && sdk >= SCREENSHOT_SDK) || adbAllowed) Reach.FULL else Reach.LAUNCHER,
         keys = if (accessibilityConnected) Reach.FULL else Reach.LAUNCHER,
     )
 
@@ -109,6 +110,15 @@ object AssistPlan {
         val newline = tail.indexOf('\n')
         return if (newline in 0 until tail.length - 1) tail.substring(newline + 1) else tail
     }
+
+    const val SCREENSHOT_OTHER_APP =
+        "Another app is on the screen, and this TV only lets Hotel Launcher take pictures of its own screens. " +
+            "Press Allow self-updates for this TV (Commands tab) or turn on the Hotel Launcher assistance service to see every app."
+    const val SCREENSHOT_FAILED = "The TV could not take a picture of its screen. Try again in a moment."
+
+    /** Why no screenshot came, as staff read it. */
+    fun screenshotError(launcherInFront: Boolean, fullReach: Boolean): String =
+        if (!launcherInFront && !fullReach) SCREENSHOT_OTHER_APP else SCREENSHOT_FAILED
 
     const val NO_SERVICE = "Turn on the Hotel Launcher assistance service on this TV to use the remote outside the hotel's screens"
 }

@@ -21,6 +21,7 @@ export function useAssistMutations() {
     void qc.invalidateQueries({ queryKey: ['assist', 'list'] });
   };
   return {
+    screenshot: useMutation({ mutationFn: (deviceId: string) => assistApi.screenshot(deviceId) }),
     start: useMutation({ mutationFn: (deviceId: string) => assistApi.start(deviceId), onSuccess: store }),
     end: useMutation({ mutationFn: (id: string) => assistApi.end(id), onSuccess: store }),
     collectLogs: useMutation({ mutationFn: (id: string) => assistApi.collectLogs(id), onSuccess: store }),
