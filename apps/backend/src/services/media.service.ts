@@ -56,12 +56,16 @@ export class MediaService {
     });
   }
 
-  /** A wallpaper at TV resolution: cropped to fill 1920x1080 around the most interesting area, progressive JPEG. */
+  /**
+   * A wallpaper at TV resolution: the whole picture, fitted inside 1920x1080 and never cropped or
+   * enlarged, progressive JPEG. The TV shows it whole, over a soft blur of itself where its shape
+   * differs from the screen's (the launcher's WallpaperLoader).
+   */
   saveThemeWallpaper(themeId: string, input: Buffer): Promise<string> {
     return this.storeImage(input, {
       field: 'wallpaper', maxPixels: 100_000_000, dir: this.themeDir(themeId), prefix: 'wallpaper', ext: 'jpg',
       transform: (i) => i
-        .resize({ ...WALLPAPER_SIZE, fit: 'cover', position: sharp.strategy.attention })
+        .resize({ ...WALLPAPER_SIZE, fit: 'inside', withoutEnlargement: true })
         .flatten({ background: '#000000' })
         .jpeg({ quality: 84, progressive: true, mozjpeg: true }),
     });
