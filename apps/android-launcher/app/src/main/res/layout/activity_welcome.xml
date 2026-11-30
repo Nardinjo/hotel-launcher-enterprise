@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Welcome screen at power-on: the hotel photo edge to edge, the guest's name, the Wi-Fi with its QR
-  code, and a Continue button to the guest menu.
+  Welcome screen at power-on: the hotel photo, always whole (WallpaperLoader), the guest's name in
+  the hotel's serif, the Wi-Fi with its QR code, and a Continue button to the guest menu. Fonts are
+  set in code (ui/Luxury).
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -16,6 +17,12 @@
         android:contentDescription="@null"
         android:importantForAccessibility="no"
         android:scaleType="centerCrop" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/vignette"
+        android:importantForAccessibility="no" />
 
     <View
         android:id="@+id/scrim"
@@ -59,10 +66,9 @@
                 android:id="@+id/hotelName"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-light"
-                android:letterSpacing="0.06"
-                android:textColor="@android:color/white"
-                android:textSize="28sp" />
+                android:letterSpacing="0.08"
+                android:textColor="@color/ivory"
+                android:textSize="32sp" />
         </FrameLayout>
 
         <Button
@@ -84,9 +90,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="28dp"
-            android:layout_marginTop="14dp"
-            android:fontFamily="sans-serif-light"
-            android:textColor="@android:color/white"
+            android:layout_marginTop="16dp"
+            android:textColor="@color/ivory"
             android:textSize="22sp"
             android:visibility="gone" />
 
@@ -101,21 +106,23 @@
                 android:id="@+id/clock"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-thin"
                 android:format12Hour="h:mm"
                 android:format24Hour="HH:mm"
                 android:includeFontPadding="false"
-                android:textColor="@android:color/white"
-                android:textSize="64sp" />
+                android:textColor="@color/ivory"
+                android:textSize="72sp" />
 
             <TextClock
                 android:id="@+id/date"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
                 android:format12Hour="EEEE, d MMMM"
                 android:format24Hour="EEEE, d MMMM"
+                android:letterSpacing="0.16"
+                android:textAllCaps="true"
                 android:textColor="@color/text_soft"
-                android:textSize="18sp" />
+                android:textSize="14sp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -137,48 +144,60 @@
             android:layout_weight="1"
             android:orientation="vertical">
 
+            <!-- "Good evening · Room 204", in gold capitals. -->
             <TextView
                 android:id="@+id/roomLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:letterSpacing="0.2"
+                android:letterSpacing="0.28"
                 android:textAllCaps="true"
-                android:textColor="@color/primary_light"
-                android:textSize="18sp"
-                android:textStyle="bold"
+                android:textColor="@color/gold"
+                android:textDirection="anyRtl"
+                android:textSize="15sp"
                 android:visibility="gone" />
+
+            <View
+                android:id="@+id/goldRule"
+                android:layout_width="88dp"
+                android:layout_height="1dp"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/gold_rule"
+                android:importantForAccessibility="no" />
 
             <TextView
                 android:id="@+id/greeting"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:fontFamily="sans-serif-light"
+                android:layout_marginTop="14dp"
                 android:includeFontPadding="false"
-                android:textColor="@android:color/white"
+                android:shadowColor="#66000000"
+                android:shadowDy="2"
+                android:shadowRadius="14"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="@color/ivory"
                 android:textDirection="anyRtl"
-                android:textSize="64sp" />
+                android:textSize="62sp" />
 
             <TextView
                 android:id="@+id/message"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="16dp"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-light"
-                android:lineSpacingMultiplier="1.15"
-                android:maxLines="4"
+                android:lineSpacingMultiplier="1.2"
+                android:maxLines="3"
                 android:maxWidth="760dp"
                 android:textColor="@color/text_soft"
                 android:textDirection="anyRtl"
-                android:textSize="24sp" />
+                android:textSize="21sp" />
 
-            <!-- Check-out and meal times as small frosted chips. -->
+            <!-- Check-out and meal times as small glass chips; the check-out one in gold on the last days. -->
             <LinearLayout
                 android:id="@+id/chips"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
+                android:layout_marginTop="24dp"
                 android:orientation="horizontal" />
         </LinearLayout>
 
@@ -209,8 +228,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
-                    android:textColor="@android:color/white"
-                    android:textSize="22sp" />
+                    android:letterSpacing="0.04"
+                    android:textColor="@color/ivory"
+                    android:textSize="21sp" />
             </LinearLayout>
 
             <FrameLayout
@@ -244,7 +264,7 @@
                 android:layout_marginTop="14dp"
                 android:gravity="center_horizontal"
                 android:lineSpacingMultiplier="1.2"
-                android:textColor="@android:color/white"
+                android:textColor="@color/ivory"
                 android:textIsSelectable="false"
                 android:textSize="17sp" />
         </LinearLayout>

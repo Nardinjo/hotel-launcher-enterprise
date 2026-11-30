@@ -13,10 +13,15 @@
     <color name="tv_panel">#D90B1220</color>
     <!-- Emergency broadcasts. -->
     <color name="emergency">#B91C1C</color>
-    <!-- Guest screens: frosted panels over the hotel photo. -->
-    <color name="glass">#66101828</color>
-    <color name="glass_focused">#CC1E293B</color>
-    <color name="glass_edge">#33FFFFFF</color>
-    <color name="ink">#0B1220</color>
-    <color name="text_soft">#CCFFFFFF</color>
+    <!-- Guest screens: smoked-glass panels over the hotel photo, with champagne-gold details. -->
+    <color name="glass">#8C0A0B10</color>
+    <color name="glass_focused">#E6121318</color>
+    <color name="glass_edge">#2EFFFFFF</color>
+    <color name="ink">#0B0B0F</color>
+    <color name="text_soft">#D9F4EFE6</color>
+    <color name="ivory">#FFF8F3EA</color>
+    <color name="gold">#D4B67A</color>
+    <color name="gold_light">#EBDDB6</color>
+    <color name="gold_edge">#66D4B67A</color>
+    <color name="gold_glow">#40D4B67A</color>
 </resources>

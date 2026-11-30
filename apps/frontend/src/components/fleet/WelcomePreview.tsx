@@ -18,7 +18,7 @@ import {
   type WelcomeScreenSettings,
 } from '@hle/shared';
 import { responsiveImage } from '../../utils/images';
-import { FONT_STACK } from './TvPreview';
+import { FONT_STACK, WholePhoto } from './TvPreview';
 
 /** A 1080p TV is 960 dp wide, so 1 dp is 100/960 of the preview width. */
 const dp = (n: number) => `${(n * 100) / 960}cqw`;
@@ -87,7 +87,7 @@ export function WelcomePreview({ settings: s, assets, hotel, theme, themeMediaPa
       dir={language === 'ar' ? 'rtl' : 'ltr'}
       sx={{ containerType: 'inline-size', width: '100%', aspectRatio: '16 / 9', position: 'relative', overflow: 'hidden', borderRadius: 1.5, bgcolor: theme.backgroundColor, color: text, fontFamily: font.family, fontWeight: font.weight, boxShadow: 3, userSelect: 'none', lineHeight: 1.25 }}
     >
-      {background && <Box component="img" {...responsiveImage(background, 960)} alt="" decoding="async" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+      {background && <WholePhoto url={background} width={960} />}
       <Box sx={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.45) 55%, rgba(0,0,0,.25) 100%)', opacity: background ? 1 : 0 }} />
       <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: dp(4), bgcolor: accent }} />
 

@@ -11,6 +11,20 @@ export const FONT_STACK: Record<ThemeFont, { family: string; weight: number }> =
   light: { family: 'Roboto, "Helvetica Neue", Arial, sans-serif', weight: 300 },
 };
 
+/**
+ * An uploaded photo as the TV shows it (WallpaperLoader): whole, never cropped, over a soft dark
+ * blur of itself where its shape differs from the screen's.
+ */
+export function WholePhoto({ url, width, opacity = 1 }: { url: string; width: number; opacity?: number }) {
+  const img = responsiveImage(url, width);
+  return (
+    <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', opacity, transition: 'opacity 1.2s ease' }}>
+      <Box aria-hidden sx={{ position: 'absolute', inset: 0, backgroundImage: `url("${responsiveImage(url, 160).src}")`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'blur(14px) saturate(.85) brightness(.59)', transform: 'scale(1.15)' }} />
+      <Box component="img" {...img} alt="" decoding="async" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }} />
+    </Box>
+  );
+}
+
 /** A 1080p TV is 960 dp wide, so 1 dp is 100/960 of the preview width. */
 const dp = (n: number) => `${(n * 100) / 960}cqw`;
 
@@ -65,7 +79,7 @@ export function TvPreview({ settings: s, mediaPath, hotel, roomNumber }: Props) 
       sx={{ containerType: 'inline-size', width: '100%', aspectRatio: '16 / 9', position: 'relative', overflow: 'hidden', borderRadius: 1.5, bgcolor: s.backgroundColor, color: s.textColor, fontFamily: font.family, fontWeight: font.weight, boxShadow: 3, userSelect: 'none' }}
     >
       {s.wallpapers.map((f, i) => (
-        <Box key={f} component="img" {...responsiveImage(`${mediaPath}${f}`, 960)} decoding="async" alt="" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: i === slide ? 1 : 0, transition: 'opacity 1.2s ease' }} />
+        <WholePhoto key={f} url={`${mediaPath}${f}`} width={960} opacity={i === slide ? 1 : 0} />
       ))}
       {s.wallpapers.length > 0 && <Box sx={{ position: 'absolute', inset: 0, bgcolor: '#000', opacity: s.overlayPercent / 100 }} />}
       <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: dp(4), bgcolor: accent }} />
