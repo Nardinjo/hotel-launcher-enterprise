@@ -16,8 +16,10 @@ A command a TV cannot carry out is answered as failed with a reason, such as
 
 Once one TV of a hotel runs Hotel Launcher 1.1.6 or newer, the others need no laptop. On each new
 TV, turn on Developer options, then **USB debugging** and **Network debugging**. Then in the web
-admin open the TV that already runs the launcher, go to **Other TVs**, press **Find TVs on this
-network**, and press **Install** next to the new TV (pick its room). At the new TV, tick **Always
+admin open the hotel's room and press **Add TV to this room** (or **TV fleet > Add TV > Find on the
+hotel network** and pick the hotel). A switched-on TV of that hotel with launcher 1.1.6+ looks for new
+TVs straight away; press **Install** next to the new one. (The same list is on that TV's **Other
+TVs** tab.) A TV that already has Hotel Launcher but is not added yet shows **Add** instead. At the new TV, tick **Always
 allow** and press **OK** when it asks "Allow USB debugging?", and once more at the end, for its own
 updates. The launcher TV installs its own APK, makes it the home screen and turns off the adb key
 timeout, as the laptop installer does, and the web admin adds the TV to the room when it appears.

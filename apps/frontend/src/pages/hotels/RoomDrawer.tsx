@@ -9,6 +9,10 @@ import {
   Card,
   CardContent,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
   Drawer,
   IconButton,
@@ -25,6 +29,7 @@ import EditOutlined from '@mui/icons-material/EditOutlined';
 import LoginOutlined from '@mui/icons-material/LoginOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import SendOutlined from '@mui/icons-material/SendOutlined';
+import TvOutlined from '@mui/icons-material/TvOutlined';
 import { Link as RouterLink } from 'react-router-dom';
 import type { Hotel, Room, RoomStay } from '@hle/shared';
 import { errorMessage } from '../../api/client';
@@ -35,6 +40,7 @@ import { useRoom, useRoomMutations, useRoomStays } from '../../hooks/fleetQuerie
 import { formatDateTime } from '../../utils/format';
 import { hotelToday, languageName } from '../../utils/languages';
 import { ROOM_STATUS_LABEL } from './RoomFormDialog';
+import { HotelNetworkTvs } from '../devices/HotelNetworkTvs';
 
 const HISTORY_PAGE_SIZE = 10;
 
@@ -168,6 +174,7 @@ export function RoomDrawer({ hotel, roomId, onClose, onEdit }: { hotel: Hotel; r
   const room = useRoom(hotel.id, roomId);
   const { checkOut } = useRoomMutations(hotel.id);
   const [confirmOut, setConfirmOut] = useState(false);
+  const [addingTv, setAddingTv] = useState(false);
   const canEdit = can('rooms.update');
   const r = room.data;
 
@@ -195,6 +202,11 @@ export function RoomDrawer({ hotel, roomId, onClose, onEdit }: { hotel: Hotel; r
                 <Chip size="small" variant={r.occupied ? 'filled' : 'outlined'} color={r.occupied ? 'primary' : 'default'} label={r.occupied ? 'Occupied' : 'Vacant'} />
               </Stack>
               {r.notes && <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{r.notes}</Typography>}
+              {can('devices.update') && (
+                <Button variant={r.deviceCount ? 'outlined' : 'contained'} startIcon={<TvOutlined />} onClick={() => setAddingTv(true)} sx={{ alignSelf: 'flex-start' }}>
+                  Add TV to this room
+                </Button>
+              )}
               {can('messages.send') && r.deviceCount > 0 && (
                 <Button
                   component={RouterLink}
@@ -227,6 +239,17 @@ export function RoomDrawer({ hotel, roomId, onClose, onEdit }: { hotel: Hotel; r
           )}
         </QueryState>
       </Box>
+      {addingTv && r && (
+        <Dialog open onClose={() => setAddingTv(false)} maxWidth="sm" fullWidth>
+          <DialogTitle>Add a TV to room {r.number}</DialogTitle>
+          <DialogContent>
+            <HotelNetworkTvs hotelId={hotel.id} roomId={r.id} onAdded={() => void room.refetch()} />
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setAddingTv(false)}>Close</Button>
+          </DialogActions>
+        </Dialog>
+      )}
       <ConfirmDialog
         open={confirmOut}
         title={`Check out ${r?.currentStay?.guestName ?? 'the guest'}?`}
