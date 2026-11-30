@@ -19,7 +19,7 @@ export function WholePhoto({ url, width, opacity = 1 }: { url: string; width: nu
   const img = responsiveImage(url, width);
   return (
     <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', opacity, transition: 'opacity 1.2s ease' }}>
-      <Box component="img" {...responsiveImage(url, 160)} alt="" decoding="async" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(14px) saturate(.85) brightness(.59)', transform: 'scale(1.15)' }} />
+      <Box aria-hidden sx={{ position: 'absolute', inset: 0, backgroundImage: `url("${responsiveImage(url, 160).src}")`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'blur(14px) saturate(.85) brightness(.59)', transform: 'scale(1.15)' }} />
       <Box component="img" {...img} alt="" decoding="async" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }} />
     </Box>
   );
