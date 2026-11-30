@@ -3,8 +3,10 @@ package com.hle.launcher.assist
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.Base64
 import android.util.Log
 import com.hle.launcher.R
+import com.hle.launcher.apps.LocalAdb
 import io.socket.client.Ack
 import io.socket.client.Socket
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +41,7 @@ class AssistController(
     private val capturer: ScreenCapturer,
     private val keys: KeyPresser,
     private val logs: LogCollector,
+    private val adb: LocalAdb,
 ) {
     private val app = context.applicationContext
     private val _session = MutableStateFlow<AssistSessionState?>(null)
@@ -57,6 +60,7 @@ class AssistController(
             if (id != null && id == _session.value?.id) stop()
         }
         socket.on(EVENT_LOGS) { args -> onLogs(args.lastOrNull() as? Ack) }
+        socket.on(EVENT_SCREENSHOT) { args -> onScreenshot(args.firstOrNull() as? JSONObject, args.lastOrNull() as? Ack) }
     }
 
     /** The connection is going away for good: tell the server the TV ended the session. */
@@ -74,6 +78,7 @@ class AssistController(
         streamJob = null
         noticeJob = null
         if (_session.value != null) Log.i(TAG, "Remote assistance ended")
+        adb.closeKeyConnection()
         _session.value = null
         scope.launch(Dispatchers.Main) {
             AssistAccessibilityService.current?.hideNotice()
@@ -161,13 +166,40 @@ class AssistController(
 
     private suspend fun stateMessage(sessionId: String): JSONObject {
         val launcherInFront = withContext(Dispatchers.Main) { tracker.front != null }
-        val reach = AssistPlan.reach(AssistAccessibilityService.current != null, Build.VERSION.SDK_INT)
+        val reach = currentReach()
         val foreground = if (launcherInFront) app.packageName else AssistAccessibilityService.foregroundPackage
         return JSONObject()
             .put("sessionId", sessionId)
             .put("screen", reach.screen.wire)
             .put("keys", reach.keys.wire)
             .put("foregroundApp", foreground ?: JSONObject.NULL)
+    }
+
+    private fun currentReach(): AssistReach =
+        AssistPlan.reach(AssistAccessibilityService.current != null, Build.VERSION.SDK_INT, adb.allowed)
+
+    /** Staff asked for one picture of the screen. The server only asks when no guest is checked in, or the guest allowed a session. */
+    private fun onScreenshot(message: JSONObject?, ack: Ack?) {
+        if (ack == null) return
+        val staff = message?.optString("staffName").orEmpty().ifBlank { "staff" }
+        scope.launch {
+            Log.i(TAG, "Screenshot requested by $staff")
+            val frame = runCatching { capturer.capture() }.onFailure { Log.w(TAG, "Screenshot failed", it) }.getOrNull()
+            val reach = currentReach()
+            if (frame == null) {
+                val launcherInFront = withContext(Dispatchers.Main) { tracker.front != null }
+                ack.call(answer(false, AssistPlan.screenshotError(launcherInFront, reach.screen == Reach.FULL)))
+                return@launch
+            }
+            ack.call(
+                answer(true)
+                    // Base64 text, so the picture travels in the acknowledgement as plain JSON.
+                    .put("image", Base64.encodeToString(frame.jpeg, Base64.NO_WRAP))
+                    .put("width", frame.width)
+                    .put("height", frame.height)
+                    .put("reach", reach.screen.wire),
+            )
+        }
     }
 
     private fun onKey(message: JSONObject?, ack: Ack?) {
@@ -178,8 +210,15 @@ class AssistController(
             current == null || current.id != message?.optString("sessionId") -> ack.call(answer(false, "No assistance session on this TV"))
             !current.active -> ack.call(answer(false, "Waiting for the guest to allow it"))
             key == null -> ack.call(answer(false, "Unknown key"))
-            else -> scope.launch(Dispatchers.Main) {
-                val error = runCatching { keys.press(key) }.getOrElse { it.message ?: "The key could not be pressed" }
+            else -> scope.launch {
+                // A real key press through adb works in every app; otherwise the launcher's own ways.
+                if (AssistPlan.viaAdb(key, adb.allowed) && adb.pressKey(key.keyCode)) {
+                    ack.call(answer(true))
+                    return@launch
+                }
+                val error = withContext(Dispatchers.Main) {
+                    runCatching { keys.press(key) }.getOrElse { it.message ?: "The key could not be pressed" }
+                }
                 ack.call(answer(error == null, error))
             }
         }
@@ -203,6 +242,7 @@ class AssistController(
         const val EVENT_KEY = "assistKey"
         const val EVENT_END = "assistEnd"
         const val EVENT_LOGS = "assistLogs"
+        const val EVENT_SCREENSHOT = "assistScreenshot"
         const val EVENT_CONSENT = "assistConsent"
         const val EVENT_STATE = "assistState"
         const val EVENT_FRAME = "assistFrame"

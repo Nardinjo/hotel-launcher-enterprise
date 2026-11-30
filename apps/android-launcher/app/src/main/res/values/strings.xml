@@ -47,7 +47,7 @@
     <string name="assist_staff_fallback">Hotel staff</string>
     <string name="assist_notice">%1$s from the hotel is helping with this TV and can see the screen</string>
     <string name="assist_consent_title">Allow help from the hotel?</string>
-    <string name="assist_consent_message">%1$s from the hotel would like to see this TV\'s screen and use its remote to help you. The screen is not recorded, and help ends when they finish or after an hour.</string>
+    <string name="assist_consent_message">%1$s from the hotel would like to see this TV\'s screen and use its remote to help you. The screen is not recorded, and help ends when they finish or after an hour. If you allow it, you will not be asked again during your stay.</string>
     <string name="assist_consent_countdown">Declines automatically in %1$d s</string>
     <string name="assist_consent_allow">Allow</string>
     <string name="assist_consent_decline">Decline</string>

@@ -2,11 +2,13 @@ package com.hle.launcher.assist
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
+import com.hle.launcher.apps.LocalAdb
 import java.io.ByteArrayOutputStream
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
@@ -17,9 +19,10 @@ class Frame(val jpeg: ByteArray, val width: Int, val height: Int)
 
 /**
  * Captures what the guest sees as a JPEG: the whole screen through the accessibility service on
- * Android 11+, otherwise the launcher's own screen when it is in front.
+ * Android 11+, the launcher's own screen when it is in front, otherwise the whole screen through
+ * the launcher's adb access to the TV when it was allowed ("Allow self-updates").
  */
-class ScreenCapturer(private val tracker: ActivityTracker) {
+class ScreenCapturer(private val tracker: ActivityTracker, private val adb: LocalAdb) {
     private val main = Handler(Looper.getMainLooper())
 
     suspend fun capture(): Frame? {
@@ -33,7 +36,8 @@ class ScreenCapturer(private val tracker: ActivityTracker) {
             val full = suspendCancellableCoroutine { cont -> service.screenshot { cont.resume(it) } }
             if (full != null) return full
         }
-        return withContext(Dispatchers.Main) { tracker.front?.let { grabActivity(it) } }
+        withContext(Dispatchers.Main) { tracker.front?.let { grabActivity(it) } }?.let { return it }
+        return adb.screencap()?.let { png -> withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(png, 0, png.size) } }
     }
 
     /** Runs on the main thread. */

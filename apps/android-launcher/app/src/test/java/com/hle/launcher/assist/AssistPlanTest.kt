@@ -3,6 +3,7 @@ package com.hle.launcher.assist
 import android.view.KeyEvent
 import android.view.View
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,6 +27,9 @@ class AssistPlanTest {
         assertEquals(AssistReach(Reach.LAUNCHER, Reach.LAUNCHER), AssistPlan.reach(accessibilityConnected = false, sdk = 34))
         assertEquals(AssistReach(Reach.LAUNCHER, Reach.FULL), AssistPlan.reach(accessibilityConnected = true, sdk = 29))
         assertEquals(AssistReach(Reach.FULL, Reach.FULL), AssistPlan.reach(accessibilityConnected = true, sdk = 30))
+        // The launcher's adb access shows the whole screen and presses keys in every app.
+        assertEquals(AssistReach(Reach.FULL, Reach.FULL), AssistPlan.reach(accessibilityConnected = false, sdk = 26, adbAllowed = true))
+        assertEquals(AssistReach(Reach.FULL, Reach.FULL), AssistPlan.reach(accessibilityConnected = true, sdk = 29, adbAllowed = true))
     }
 
     @Test
@@ -62,5 +66,22 @@ class AssistPlanTest {
         // A multi-byte character cut in half is skipped rather than garbled.
         val kept = AssistPlan.keepNewest("ééééé\nlast", 6)
         assertEquals("last", kept)
+    }
+
+    @Test
+    fun `explains why a screenshot did not come`() {
+        assertEquals(AssistPlan.SCREENSHOT_OTHER_APP, AssistPlan.screenshotError(launcherInFront = false, fullReach = false))
+        assertEquals(AssistPlan.SCREENSHOT_FAILED, AssistPlan.screenshotError(launcherInFront = true, fullReach = false))
+        assertEquals(AssistPlan.SCREENSHOT_FAILED, AssistPlan.screenshotError(launcherInFront = false, fullReach = true))
+    }
+
+    @Test
+    fun `presses keys through adb when allowed, except volume`() {
+        assertTrue(AssistPlan.viaAdb(AssistKey.UP, adbAllowed = true))
+        assertTrue(AssistPlan.viaAdb(AssistKey.MENU, adbAllowed = true))
+        assertTrue(AssistPlan.viaAdb(AssistKey.OK, adbAllowed = true))
+        assertFalse(AssistPlan.viaAdb(AssistKey.VOLUME_UP, adbAllowed = true))
+        assertFalse(AssistPlan.viaAdb(AssistKey.MUTE, adbAllowed = true))
+        assertFalse(AssistPlan.viaAdb(AssistKey.UP, adbAllowed = false))
     }
 }

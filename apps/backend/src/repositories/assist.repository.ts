@@ -57,6 +57,12 @@ export class AssistRepository {
     return this.joined().where('s.device_id', deviceId).whereNot('s.status', 'ended').first();
   }
 
+  /** Whether the guest allowed a session on this TV at or after `since` (the start of their stay). */
+  async guestAllowedSince(deviceId: string, since: string): Promise<boolean> {
+    const row = await this.conn('assist_sessions').where({ device_id: deviceId }).whereIn('consent', ['granted', 'granted_earlier']).where('started_at', '>=', since).first('id');
+    return Boolean(row);
+  }
+
   open(): Promise<AssistSessionListRow[]> {
     return this.joined().whereNot('s.status', 'ended');
   }

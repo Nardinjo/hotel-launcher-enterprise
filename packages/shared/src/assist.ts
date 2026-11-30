@@ -10,8 +10,11 @@ export type AssistKey = (typeof ASSIST_KEYS)[number];
 export const ASSIST_STATUSES = ['waiting_consent', 'active', 'ended'] as const;
 export type AssistStatus = (typeof ASSIST_STATUSES)[number];
 
-/** Guest consent is asked for when the TV's room is occupied. */
-export type AssistConsent = 'not_needed' | 'pending' | 'granted' | 'declined';
+/**
+ * Guest consent is asked for when the TV's room is occupied. Once the guest allowed a session,
+ * later sessions in the same stay start at once (`granted_earlier`).
+ */
+export type AssistConsent = 'not_needed' | 'pending' | 'granted' | 'granted_earlier' | 'declined';
 
 export const ASSIST_END_REASONS = ['ended_by_staff', 'declined', 'consent_timeout', 'tv_disconnected', 'tv_unreachable', 'time_limit', 'ended_on_tv'] as const;
 export type AssistEndReason = (typeof ASSIST_END_REASONS)[number];
@@ -109,3 +112,33 @@ export interface AssistAck {
   ok: boolean;
   error?: string;
 }
+
+/** Server → TV: take one picture of the screen now. */
+export interface AssistScreenshotMessage {
+  /** Who asked, for the TV's log. */
+  staffName: string;
+}
+
+/** TV → server, as the acknowledgement of assistScreenshot. */
+export interface AssistScreenshotAck extends AssistAck {
+  /** The JPEG, as base64 text (or bytes). */
+  image?: string | ArrayBuffer | Uint8Array;
+  width?: number;
+  height?: number;
+  /** `full`: the whole screen, any app. `launcher`: only Hotel Launcher's own screen could be captured. */
+  reach?: AssistReach;
+}
+
+/** A picture of what a TV showed, as the web admin receives it. Screenshots are never stored. */
+export interface AssistScreenshot {
+  deviceId: string;
+  /** `data:image/jpeg;base64,...` */
+  image: string;
+  width: number;
+  height: number;
+  reach: AssistReach;
+  takenAt: string;
+}
+
+/** How long the TV has to answer a screenshot request. */
+export const ASSIST_SCREENSHOT_TIMEOUT_SECONDS = 15;

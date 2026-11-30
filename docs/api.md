@@ -382,19 +382,25 @@ All routes need `remote.assist`; sessions on TVs outside the user's hotels answe
 | POST | `/assist/sessions/:id/end` | Ends it (`ended_by_staff`); 409 once ended |
 | POST | `/assist/sessions/:id/logs` | Asks the TV for Hotel Launcher's recent log (up to 20 s) and keeps the newest 512 KB with the session; live sessions only |
 | GET | `/assist/sessions/:id/logs` | The collected log as a `text/plain` attachment |
+| POST | `/assist/screenshot` | Body `{ deviceId }`. One picture of what the TV shows now: `AssistScreenshot` (`image` as a JPEG data URL, `width`, `height`, `reach`, `takenAt`). 409 when the TV is offline, does not answer within 15 s, cannot capture, or a guest is checked in who has not allowed remote assistance on this TV during their stay. Never stored |
 
 `AssistSession`: `deviceName`, `hotelName`, `roomNumber`, `startedBy`, `status`
-(`waiting_consent`, `active`, `ended`), `consent` (`not_needed`, `pending`, `granted`, `declined`),
+(`waiting_consent`, `active`, `ended`), `consent` (`not_needed`, `pending`, `granted`, `granted_earlier`, `declined`),
 `startedAt`, `endedAt`, `endReason` (`ended_by_staff`, `declined`, `consent_timeout`,
 `tv_disconnected`, `tv_unreachable`, `time_limit`, `ended_on_tv`), `keyCount`, `capabilities`
 (`screen` and `keys`: `full`, `launcher` or `none`; `foregroundApp`), `logsCollectedAt`, `logsBytes`.
 
-When the TV's room is occupied the guest must allow the session on the TV first; it ends as
+When the TV's room is occupied the guest must allow the session on the TV first, once per stay
+(later sessions in the same stay start at once with consent `granted_earlier`); it ends as
 `declined`, or as `consent_timeout` when no answer arrives within about 75 s (the TV itself declines after 60 s). Live sessions end after
 60 minutes. Screen frames are relayed to the people watching and never stored. Restarting the API
 ends every open session.
 
-Recorded actions: `assist.start`, `assist.consent_granted`, `assist.consent_declined`, `assist.logs`,
+A screenshot's `reach` is `full` when the TV captured the whole screen, whatever app is showing (the
+assistance accessibility service on Android 11+, or the launcher's own adb access from "Allow
+self-updates"), and `launcher` when it could only capture Hotel Launcher's own screen.
+
+Recorded actions: `assist.screenshot`, `assist.start`, `assist.consent_granted`, `assist.consent_declined`, `assist.logs`,
 `assist.end` (staff ending it, with the number of keys pressed).
 
 ## Guest messages

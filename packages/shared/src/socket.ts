@@ -1,5 +1,5 @@
 import type { AuditLogEntry } from './api.js';
-import type { AssistAck, AssistConsentMessage, AssistEndMessage, AssistFrameEvent, AssistFrameMessage, AssistKey, AssistKeyMessage, AssistSession, AssistStartMessage, AssistStateMessage } from './assist.js';
+import type { AssistAck, AssistConsentMessage, AssistEndMessage, AssistFrameEvent, AssistFrameMessage, AssistKey, AssistKeyMessage, AssistScreenshotAck, AssistScreenshotMessage, AssistSession, AssistStartMessage, AssistStateMessage } from './assist.js';
 import type { CommandMessage, CommandResultMessage, CommandStatus, ManagementMode } from './commands.js';
 import type { Alert, Device, DeviceMetrics, DeviceStatus } from './fleet.js';
 
@@ -66,4 +66,6 @@ export interface DeviceServerToClientEvents {
   assistEnd: (message: AssistEndMessage) => void;
   /** Asks for the launcher's recent log lines. */
   assistLogs: (message: { sessionId: string }, ack: (result: AssistAck & { text?: string }) => void) => void;
+  /** Asks for one picture of the screen, answered in the acknowledgement. */
+  assistScreenshot: (message: AssistScreenshotMessage, ack: (result: AssistScreenshotAck) => void) => void;
 }
