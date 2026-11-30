@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fill of a guest menu card; its edge is drawn over the photo by menu_card_edge. -->
+<!-- Fill of a guest menu card: warm bronze glass, solid champagne gold while it has the focus. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape android:shape="rectangle">
-            <solid android:color="@color/glass_focused" />
-            <corners android:radius="18dp" />
+            <gradient android:angle="315" android:endColor="@color/gold_light" android:startColor="@color/gold" />
+            <corners android:radius="12dp" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/glass" />
-            <corners android:radius="18dp" />
+            <solid android:color="@color/bronze_glass" />
+            <corners android:radius="12dp" />
         </shape>
     </item>
 </selector>

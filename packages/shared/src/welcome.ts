@@ -179,7 +179,7 @@ export const DEFAULT_WELCOME_SETTINGS: WelcomeScreenSettings = {
   showOn: 'every_power_on',
   photoAssetId: null,
   showGuestName: true,
-  showRoomNumber: true,
+  showRoomNumber: false,
   wifi: { enabled: true, showQr: true, security: 'WPA' },
   clock: { enabled: true },
   weather: { enabled: false, latitude: null, longitude: null, locationName: '', unit: 'celsius' },

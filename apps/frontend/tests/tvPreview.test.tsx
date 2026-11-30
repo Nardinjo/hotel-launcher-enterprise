@@ -10,7 +10,7 @@ const hotel = {
 
 describe('TvPreview', () => {
   it('shows the hotel content the theme allows', () => {
-    const { rerender, container } = render(<TvPreview settings={DEFAULT_THEME_SETTINGS} mediaPath="/media/themes/t/" hotel={hotel} roomNumber="214" />);
+    const { rerender, container } = render(<TvPreview settings={{ ...DEFAULT_THEME_SETTINGS, showRoomNumber: true }} mediaPath="/media/themes/t/" hotel={hotel} roomNumber="214" />);
     expect(screen.getByText('Welcome to the harbour')).toBeTruthy();
     expect(screen.getByText('Room 214')).toBeTruthy();
     expect(screen.getByText(/Wi-Fi HV-Guest · password sea/)).toBeTruthy();

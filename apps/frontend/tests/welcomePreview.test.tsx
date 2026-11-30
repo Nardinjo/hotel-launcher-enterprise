@@ -13,7 +13,7 @@ const now = new Date('2026-11-27T09:00:00Z');
 const photo = { id: 'p1', name: 'Lobby', kind: 'image' as const, url: '/media/library/lobby.jpg', thumbnailUrl: '/media/library/lobby-thumb.jpg' };
 
 const base = (s: Partial<WelcomeScreenSettings> = {}): WelcomePreviewProps => ({
-  settings: { ...DEFAULT_WELCOME_SETTINGS, enabled: true, ...s },
+  settings: { ...DEFAULT_WELCOME_SETTINGS, enabled: true, showRoomNumber: true, ...s },
   assets: { p1: photo },
   hotel,
   theme: DEFAULT_THEME_SETTINGS,

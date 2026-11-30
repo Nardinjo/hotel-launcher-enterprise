@@ -24,4 +24,8 @@
     <color name="gold_light">#EBDDB6</color>
     <color name="gold_edge">#66D4B67A</color>
     <color name="gold_glow">#40D4B67A</color>
+    <!-- Guest menu cards: warm bronze glass with a gold edge. -->
+    <color name="bronze_glass">#9E302618</color>
+    <color name="bronze_edge">#61D4B67A</color>
+    <color name="ink_soft">#B81A140B</color>
 </resources>

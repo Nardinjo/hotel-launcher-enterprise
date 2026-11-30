@@ -50,7 +50,7 @@ export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
   layout: 'left',
   clockFormat: '24h',
   showClock: true,
-  showRoomNumber: true,
+  showRoomNumber: false,
   showWifi: true,
   showCheckout: true,
   wallpapers: [],
