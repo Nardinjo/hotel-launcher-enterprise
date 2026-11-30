@@ -7,6 +7,7 @@ import { hotelController } from '../controllers/hotel.controller.js';
 import { wakeUpController } from '../controllers/wake-up.controller.js';
 import { welcomeController } from '../controllers/welcome.controller.js';
 import { pairingController } from '../controllers/pairing.controller.js';
+import { lanController } from '../controllers/lan.controller.js';
 import { requirePermission } from '../middleware/auth.js';
 import { singleFile } from '../middleware/upload.js';
 import { IMAGE_MIME_TYPES, LOGO_MAX_BYTES } from '../services/media.service.js';
@@ -50,6 +51,8 @@ deviceRouter.get('/:id', requirePermission('devices.read'), deviceController.get
 deviceRouter.patch('/:id', requirePermission('devices.update'), deviceController.update);
 deviceRouter.get('/:id/commands', requirePermission('devices.read'), commandController.forDevice);
 deviceRouter.get('/:id/history', requirePermission('devices.read'), deviceController.history);
+/** Other TVs on this TV's network, and installs it runs on them. */
+deviceRouter.get('/:id/lan', requirePermission('devices.read'), lanController.status);
 deviceRouter.put('/:id/tags', requirePermission('devices.update'), deviceController.setTags);
 deviceRouter.post('/:id/replace', requirePermission('devices.update', 'devices.delete'), deviceController.replace);
 deviceRouter.delete('/:id', requirePermission('devices.delete'), deviceController.remove);

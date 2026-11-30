@@ -142,11 +142,19 @@ class LocalAdb(context: Context, private val scope: CoroutineScope) : SelfUpdate
         }
     }
 
-    private fun open(socketTimeoutMs: Int): Dadb {
+    private fun open(socketTimeoutMs: Int): Dadb = connectTo(HOST, socketTimeoutMs)
+
+    /**
+     * An adb connection with the launcher's key to [host], this TV or another on its network. The
+     * handshake happens on first use; a TV that does not know the key asks "Allow USB debugging?"
+     * and the first call waits up to [socketTimeoutMs] for someone to press OK.
+     */
+    fun connectTo(host: String, socketTimeoutMs: Int): Dadb {
         if (!supported) throw IOException("adb from the TV itself needs Android 8 or newer")
-        return Dadb.create(HOST, PORT, keyPair(), CONNECT_TIMEOUT_MS, socketTimeoutMs)
+        return Dadb.create(host, PORT, keyPair(), CONNECT_TIMEOUT_MS, socketTimeoutMs)
     }
 
+    @Synchronized
     private fun keyPair(): AdbKeyPair {
         val private = File(keyDir, "adbkey")
         val public = File(keyDir, "adbkey.pub")

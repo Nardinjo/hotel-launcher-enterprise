@@ -36,6 +36,10 @@ interface PlatformApi {
     @GET("api/v1/device/epg")
     suspend fun deviceGuide(@Header("Authorization") authorization: String, @Query("hours") hours: Int): Guide
 
+    /** Other TVs found on this TV's network, or a step of setting one up; answers 204. */
+    @POST("api/v1/device/lan/report")
+    suspend fun reportLan(@Header("Authorization") authorization: String, @Body body: LanReport): Response<Unit>
+
     /** Progress of a launcher update; answers 204. */
     @POST("api/v1/device/ota/report")
     suspend fun reportOta(@Header("Authorization") authorization: String, @Body body: OtaReport): Response<Unit>
@@ -108,6 +112,16 @@ data class UsageUpload(val events: List<Event>) {
         val startedAt: String,
         val seconds: Int,
     )
+}
+
+@Serializable
+data class LanReport(val scan: Scan? = null, val install: Install? = null) {
+    @Serializable
+    data class Scan(val ownIp: String, val ips: List<String>)
+
+    /** state: connecting, waiting_allow, installing, finishing, done or failed. */
+    @Serializable
+    data class Install(val ip: String, val state: String, val message: String? = null)
 }
 
 @Serializable

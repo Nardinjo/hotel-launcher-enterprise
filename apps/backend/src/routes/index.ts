@@ -33,6 +33,7 @@ import { welcomeRouter } from './welcome.routes.js';
 import { authenticateDevice } from '../middleware/device-auth.js';
 import { deviceLimiter, deviceRegistrationLimiter, pairingStatusLimiter, publicLimiter, userLimiter } from '../middleware/rate-limit.js';
 import { pairingController } from '../controllers/pairing.controller.js';
+import { lanController } from '../controllers/lan.controller.js';
 
 export const apiRouter = Router();
 
@@ -66,6 +67,7 @@ tvRouter.post('/reception-call', welcomeController.deviceReceptionCall);
 tvRouter.put('/alarm', wakeUpController.deviceSet);
 tvRouter.delete('/alarm', wakeUpController.deviceClear);
 tvRouter.post('/alarm/rang', wakeUpController.deviceRang);
+tvRouter.post('/lan/report', lanController.deviceReport);
 apiRouter.use('/device', tvRouter);
 
 const protectedRouter = Router();

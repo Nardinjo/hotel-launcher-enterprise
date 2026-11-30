@@ -7,6 +7,7 @@ import {
   COMMAND_TTL_MAX_MINUTES,
   COMMAND_TYPES,
   DEVICE_TAG_PATTERN,
+  isPrivateIpv4,
   type CommandType,
 } from '@hle/shared';
 import { commandService } from '../services/command.service.js';
@@ -30,6 +31,8 @@ const PAYLOADS: Record<CommandType, z.ZodType<Record<string, unknown>>> = {
   reboot: none,
   clear_app_data: z.object({ packageName }).strict(),
   allow_self_updates: none,
+  lan_scan: none,
+  lan_install: z.object({ ip: z.string().trim().refine(isPrivateIpv4, 'Use an address on the hotel network, such as 192.168.1.101') }).strict(),
 };
 
 const target = z.union([

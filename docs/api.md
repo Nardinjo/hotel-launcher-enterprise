@@ -159,6 +159,7 @@ the guide's `from`/`to`, do not count as changes). Each TV may make 120 requests
 | GET | `/device/apps/releases/:releaseId/apk` | Device | The APK of a release the TV's hotel rolls out (404 for any other), with `X-Checksum-Sha256` |
 | POST | `/device/apps/report` | Device | Body: `apps`, up to 500 of `{ packageName, versionCode, versionName, state, error }` (`state`: `installed`, `pending`, `downloading`, `installing`, `failed`, `needs_device_owner`, `not_installed`; missing versions mean not installed). Answers 204 |
 | GET | `/device/ota/builds/:buildId/apk` | Device | The launcher build a campaign offers this TV (404 otherwise), with `X-Checksum-Sha256` |
+| POST | `/device/lan/report` | Device | Body: `scan` (`{ ownIp, ips }`) or `install` (`{ ip, state, message? }`); private IPv4 addresses only. Answers 204 |
 | POST | `/device/ota/report` | Device | Body: `campaignId`, `state` (`downloading`, `installing`, `updated`, `failed`, `needs_device_owner`), optional `error`. 404 for a campaign that does not include the TV's hotel. Answers 204 |
 | POST | `/device/messages/:id/read` | Device | The guest opened the message, or acknowledged an emergency broadcast. 404 when it was not sent to this TV. Answers 204 |
 | GET | `/device/weather` | Device | `WeatherReport` for the hotel's welcome screen: `temperature`, `high`, `low` (rounded, in `unit`), `unit` (`celsius` or `fahrenheit`), `condition` (`clear`, `partly_cloudy`, `cloudy`, `fog`, `drizzle`, `rain`, `snow`, `showers`, `thunderstorm`), `isDay`, `observedAt`. 204 when the hotel shows no weather, 503 `WEATHER_UNAVAILABLE` when Open-Meteo cannot be reached and no report from the last 6 hours is kept. The server asks Open-Meteo at most every 30 minutes per place |
@@ -293,11 +294,13 @@ includes other hotels. Recorded actions: `ota.build_upload`, `ota.build_update`,
 | GET | `/commands/:id/devices` | `devices.read` | Per-TV commands, optional `status`. Each has the TV's `status`, its answer `message` and times |
 | POST | `/commands/:id/cancel` | `devices.command` | Cancels the TVs that have not received it yet; audited as `device.command_cancel` |
 | GET | `/devices/:id/commands` | `devices.read` | Commands sent to one TV, newest first |
+| GET | `/devices/:id/lan` | `devices.read` | The TV's last `lan_scan` (`scannedAt`, `ownIp`, `tvs` matched to added and waiting TVs) and the `installs` it runs, with `state` (`connecting`, `waiting_allow`, `installing`, `finishing`, `done`, `failed`) and `message`. Kept in memory |
 
 Command types and payloads: `reload_config`, `go_home`, `set_volume` (`{ level: 0–100 }`), `mute`,
 `unmute`, `launch_app` (`{ packageName }`), `screen_off`, `screen_on`, `reboot`, `clear_app_data`
 (`{ packageName }`), `allow_self_updates` (the TV asks once to allow the launcher's adb key; see
-`docs/tv-provisioning.md`). Statuses: `queued` (waiting for the TV to connect), `sent`, `succeeded`,
+`docs/tv-provisioning.md`), `lan_scan` and `lan_install` (`{ ip }`, a 192.168/10/172.16-31 address: the TV
+installs Hotel Launcher on another TV of its network over adb; progress in `GET /devices/:id/lan`). Statuses: `queued` (waiting for the TV to connect), `sent`, `succeeded`,
 `failed`, `expired` (the TV did not connect within `ttlMinutes`), `cancelled`. Batches are kept 90
 days. Which commands a TV can carry out depends on how it is provisioned, see
 [TV provisioning](tv-provisioning.md).

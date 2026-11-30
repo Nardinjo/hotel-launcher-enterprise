@@ -12,6 +12,18 @@ shows it on the TV's **Commands** tab. The mode decides which remote commands wo
 A command a TV cannot carry out is answered as failed with a reason, such as
 `NOT_DEVICE_OWNER`, and shows up that way in **Remote commands**. Nothing is retried silently.
 
+## Setting up TVs from the web admin, through another TV
+
+Once one TV of a hotel runs Hotel Launcher 1.1.6 or newer, the others need no laptop. On each new
+TV, turn on Developer options, then **USB debugging** and **Network debugging**. Then in the web
+admin open the TV that already runs the launcher, go to **Other TVs**, press **Find TVs on this
+network**, and press **Install** next to the new TV (pick its room). At the new TV, tick **Always
+allow** and press **OK** when it asks "Allow USB debugging?", and once more at the end, for its own
+updates. The launcher TV installs its own APK, makes it the home screen and turns off the adb key
+timeout, as the laptop installer does, and the web admin adds the TV to the room when it appears.
+**Update** next to a TV that already has an older launcher (such as 1.1.2) updates it the same way.
+Only addresses on the hotel's own network (192.168, 10, 172.16-31) are accepted.
+
 ## Setting up TVs from a laptop at the hotel
 
 On site, the [TV installer](../tools/tv-installer/README.md) does the adb steps for you: run it on a

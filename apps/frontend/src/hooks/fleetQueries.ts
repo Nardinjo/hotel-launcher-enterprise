@@ -49,6 +49,9 @@ export const useDeviceList = (p: DeviceListParams, enabled = true) =>
 export const useDevice = (id: string | null) => useQuery({ queryKey: fleetKeys.device(id ?? ''), queryFn: () => devicesApi.get(id!), enabled: !!id });
 export const useDeviceHistory = (id: string | null, hours: number) =>
   useQuery({ queryKey: fleetKeys.deviceHistory(id ?? '', hours), queryFn: () => devicesApi.history(id!, hours), enabled: !!id, placeholderData: keepPreviousData, refetchInterval: 60_000 });
+/** What the TV last found on its network and is setting up there; polled while shown. */
+export const useDeviceLan = (id: string | null) =>
+  useQuery({ queryKey: ['devices', 'lan', id ?? ''], queryFn: () => devicesApi.lan(id!), enabled: !!id, refetchInterval: 3_000 });
 export const useDeviceFacets = (hotelId?: string) =>
   useQuery({ queryKey: fleetKeys.deviceFacets(hotelId), queryFn: () => devicesApi.facets(hotelId), staleTime: 60_000 });
 export const useAlertList = (p: AlertListParams, enabled = true) =>
