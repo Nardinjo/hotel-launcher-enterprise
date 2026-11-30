@@ -16,3 +16,4 @@ export * from './admin.js';
 export * from './security.js';
 export * from './jobs.js';
 export * from './welcome.js';
+export * from './lan.js';

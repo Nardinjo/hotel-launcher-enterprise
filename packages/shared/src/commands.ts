@@ -14,6 +14,8 @@ export const COMMAND_TYPES = [
   'reboot',
   'clear_app_data',
   'allow_self_updates',
+  'lan_scan',
+  'lan_install',
 ] as const;
 export type CommandType = (typeof COMMAND_TYPES)[number];
 
@@ -41,6 +43,12 @@ export const COMMAND_INFO: Record<CommandType, CommandTypeInfo> = {
     description: "Once per TV: the TV asks to allow Hotel Launcher and someone presses OK on it. Then launcher updates and apps install by themselves. Needs Network debugging on",
     privileged: false,
   },
+  lan_scan: { label: 'Find TVs on this network', description: "Look for other TVs with network debugging on, on this TV's network", privileged: false },
+  lan_install: {
+    label: 'Install Hotel Launcher on another TV',
+    description: 'This TV installs or updates Hotel Launcher on a TV on its network; someone presses OK on that TV',
+    privileged: false,
+  },
 };
 
 export interface CommandPayloads {
@@ -55,6 +63,8 @@ export interface CommandPayloads {
   reboot: Record<string, never>;
   clear_app_data: { packageName: string };
   allow_self_updates: Record<string, never>;
+  lan_scan: Record<string, never>;
+  lan_install: { ip: string };
 }
 
 /** Android package names, e.g. com.netflix.ninja. */

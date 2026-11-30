@@ -25,6 +25,7 @@ import com.hle.launcher.home.HomeKeeper
 import com.hle.launcher.branding.WallpaperLoader
 import com.hle.launcher.guest.LogoLoader
 import com.hle.launcher.iptv.IptvRepository
+import com.hle.launcher.lan.LanSetup
 import com.hle.launcher.messages.MessageCenter
 import com.hle.launcher.network.ApiClientFactory
 import com.hle.launcher.network.ServerHealthWorker
@@ -91,7 +92,9 @@ class AppContainer(app: Application) {
     val deviceControls = AndroidDeviceControls(app)
     /** adb on the TV itself: installs silently once the TV allowed the launcher's key. */
     val localAdb = LocalAdb(app, appScope).also { it.start() }
-    val commandExecutor = CommandExecutor(deviceControls, localAdb) { guestConfig.refresh() }
+    /** Sets up other TVs on this TV's network for the web admin. */
+    val lanSetup = LanSetup(app, appScope, credentials, apiClientFactory, localAdb) { metricsCollector.localIpAddress() }
+    val commandExecutor = CommandExecutor(deviceControls, localAdb, lanSetup) { guestConfig.refresh() }
     val activityTracker = ActivityTracker()
     val assist = AssistController(
         context = app,

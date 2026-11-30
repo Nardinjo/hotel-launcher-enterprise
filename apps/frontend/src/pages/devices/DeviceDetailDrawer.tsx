@@ -31,6 +31,7 @@ import { useDebounce } from '../../hooks/useDebounce';
 import { formatDateTime, formatRelative } from '../../utils/format';
 import { DeviceCommands } from './DeviceCommands';
 import { DeviceHealthHistory } from './DeviceHealthHistory';
+import { NearbyTvs } from './NearbyTvs';
 import { ReplaceDeviceDialog } from './ReplaceDeviceDialog';
 import { TagInput, isValidTag } from './TagInput';
 
@@ -195,7 +196,7 @@ function TagsForm({ device }: { device: Device }) {
   );
 }
 
-type DrawerTab = 'overview' | 'history' | 'commands';
+type DrawerTab = 'overview' | 'history' | 'commands' | 'nearby';
 
 export function DeviceDetailDrawer({ deviceId, onClose, onSelect }: { deviceId: string | null; onClose: () => void; onSelect?: (id: string) => void }) {
   const { can } = useAuth();
@@ -224,11 +225,13 @@ export function DeviceDetailDrawer({ deviceId, onClose, onSelect }: { deviceId: 
         <Tab value="overview" label="Overview" />
         <Tab value="history" label="Health history" />
         <Tab value="commands" label="Commands" />
+        <Tab value="nearby" label="Other TVs" />
       </Tabs>
       <Box sx={{ p: 2, overflowY: 'auto' }}>
         {tab === 'history' && deviceId && <DeviceHealthHistory deviceId={deviceId} />}
         <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}>
           {d && tab === 'commands' && <DeviceCommands device={d} />}
+          {d && tab === 'nearby' && <NearbyTvs device={d} />}
           {d && tab === 'overview' && (
             <Stack spacing={3}>
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>

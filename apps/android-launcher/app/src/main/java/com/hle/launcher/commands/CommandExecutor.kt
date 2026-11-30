@@ -1,6 +1,7 @@
 package com.hle.launcher.commands
 
 import com.hle.launcher.apps.LocalAdb
+import com.hle.launcher.lan.LanPlan
 import kotlinx.coroutines.delay
 
 /** A command as the server sends it; the payload is already decoded to plain values. */
@@ -47,10 +48,19 @@ interface SelfUpdateAccess {
     fun requestPermission()
 }
 
+/** Setting up other TVs on this TV's network ([com.hle.launcher.lan.LanSetup]). */
+interface LanAccess {
+    /** Scans and reports the TVs found; returns how many. */
+    suspend fun scan(): Int
+    /** Starts installing on [ip]; null when started, otherwise why not. */
+    fun startInstall(ip: String): String?
+}
+
 /** Validates and runs remote commands. Runs on a background thread. */
 class CommandExecutor(
     private val controls: DeviceControls,
     private val selfUpdates: SelfUpdateAccess? = null,
+    private val lan: LanAccess? = null,
     private val reloadConfig: suspend () -> Unit,
 ) {
     suspend fun execute(request: CommandRequest): CommandResult =
@@ -118,7 +128,23 @@ class CommandExecutor(
             }
         }
         "allow_self_updates" -> allowSelfUpdates()
+        "lan_scan" -> lanScan()
+        "lan_install" -> lanInstall(r)
         else -> CommandResult.fail("UNSUPPORTED", "This launcher version does not know ${r.type}")
+    }
+
+    private suspend fun lanScan(): CommandResult {
+        val access = lan ?: return CommandResult.fail("UNSUPPORTED", "This launcher version cannot find other TVs")
+        val found = access.scan()
+        return CommandResult.ok(if (found == 1) "Found 1 TV with network debugging on" else "Found $found TVs with network debugging on")
+    }
+
+    private fun lanInstall(r: CommandRequest): CommandResult {
+        val access = lan ?: return CommandResult.fail("UNSUPPORTED", "This launcher version cannot set up other TVs")
+        val ip = r.payload["ip"] as? String
+        if (ip == null || !LanPlan.isPrivateIpv4(ip)) return CommandResult.fail("INVALID_PAYLOAD", "ip must be an address on the hotel network")
+        val problem = access.startInstall(ip) ?: return CommandResult.ok("Setting up the TV at $ip. Someone there presses OK when it asks")
+        return CommandResult.fail("NOT_STARTED", problem)
     }
 
     /**

@@ -112,6 +112,27 @@ class CommandExecutorTest {
         assertEquals("UNSUPPORTED", allow(standard, null).code)
     }
 
+    private class FakeLan(private val found: Int, private val problem: String? = null) : LanAccess {
+        val started = mutableListOf<String>()
+        override suspend fun scan() = found
+        override fun startInstall(ip: String): String? { if (problem == null) started += ip; return problem }
+    }
+
+    private fun lan(access: LanAccess?, type: String, payload: Map<String, Any?> = emptyMap()) =
+        runBlocking { CommandExecutor(FakeControls(ManagementMode.STANDARD), null, access) {}.execute(CommandRequest("c1", type, payload)) }
+
+    @Test
+    fun `finds and sets up other TVs on the network`() {
+        val access = FakeLan(found = 2)
+        assertEquals(CommandResult.ok("Found 2 TVs with network debugging on"), lan(access, "lan_scan"))
+        assertTrue(lan(access, "lan_install", mapOf("ip" to "192.168.1.101")).succeeded)
+        assertEquals(listOf("192.168.1.101"), access.started)
+        assertEquals("INVALID_PAYLOAD", lan(access, "lan_install", mapOf("ip" to "77.216.148.197")).code)
+        assertEquals("INVALID_PAYLOAD", lan(access, "lan_install").code)
+        assertEquals("NOT_STARTED", lan(FakeLan(0, problem = "busy"), "lan_install", mapOf("ip" to "10.0.0.5")).code)
+        assertEquals("UNSUPPORTED", lan(null, "lan_scan").code)
+    }
+
     @Test
     fun `reads commands from the socket and writes answers`() {
         val request = CommandWire.parse(JSONObject("""{"id":"c9","type":"set_volume","payload":{"level":40,"x":null}}"""))!!
