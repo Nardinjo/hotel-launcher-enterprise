@@ -67,13 +67,21 @@ describe('adding TVs without codes', () => {
 
     // On this network: the test TVs reach the server from the same address as the browser.
     finder = await addTv();
+    await user.click(within(finder).getByRole('tab', { name: 'TVs on my network' }));
     await chooseRoom(await within(finder).findByRole('group', { name: new RegExp(second.pending.pairingCode) }), '102');
     expect(await screen.findByText(/Room 102 added to/)).toBeInTheDocument();
     expect(await second.poll()).toMatchObject({ status: 'claimed', hotelId: hotel.id });
 
-    // TVs without Hotel Launcher: how to install it from a laptop.
+    // Through a TV of the hotel: these test TVs are too old to set up others, so it says so and shows the laptop steps.
     finder = await addTv();
-    await user.click(within(finder).getByRole('tab', { name: 'TV without Hotel Launcher' }));
+    await user.click(within(finder).getByLabelText(/^Hotel/));
+    await user.click(await screen.findByRole('option', { name }));
+    expect(await within(finder).findByText(/No TV of this hotel can set up others right now/)).toBeInTheDocument();
+    await user.click(within(finder).getByRole('button', { name: 'Close' }));
+
+    // A hotel's first TV: how to install it from a laptop.
+    finder = await addTv();
+    await user.click(within(finder).getByRole('tab', { name: "Hotel's first TV" }));
     expect(within(finder).getByText(/python3 hle-tv-installer.py/)).toBeInTheDocument();
   });
 });
