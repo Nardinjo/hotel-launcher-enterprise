@@ -97,11 +97,20 @@ export function TvPreview({ settings: s, mediaPath, hotel, roomNumber }: Props) 
             <Box sx={{ fontSize: dp(20), color: secondary }}>{date}</Box>
           </Box>
         )}
-        <Box sx={{ position: 'absolute', top: '50%', transform: 'translateY(-50%)', left: dp(48), right: dp(48), display: 'flex', flexDirection: 'column', alignItems: centered ? 'center' : 'flex-start', textAlign: centered ? 'center' : 'left' }}>
+        <Box sx={{ position: 'absolute', top: s.layout === 'photo_tiles' ? '30%' : '50%', transform: 'translateY(-50%)', left: dp(48), right: dp(48), display: 'flex', flexDirection: 'column', alignItems: centered ? 'center' : 'flex-start', textAlign: centered ? 'center' : 'left' }}>
           {s.showRoomNumber && roomNumber && <Box sx={{ fontSize: dp(22), fontWeight: 700, color: accent }}>Room {roomNumber}</Box>}
           <Box sx={{ fontSize: dp(48), fontWeight: font.weight === 300 ? 300 : 700, maxWidth: dp(900), lineHeight: 1.2, whiteSpace: 'pre-line' }}>{welcome}</Box>
           {stay && <Box sx={{ fontSize: dp(20), color: secondary, mt: dp(16), whiteSpace: 'pre' }}>{stay}</Box>}
         </Box>
+        {s.layout === 'photo_tiles' && (
+          <Box aria-hidden sx={{ position: 'absolute', left: dp(48), right: dp(48), bottom: dp(40), display: 'flex', gap: dp(20), height: dp(300) }}>
+            {['Restaurant', 'Spa', 'Pool', 'Explore', 'Watch TV'].map((label, i) => (
+              <Box key={label} sx={{ flex: 1, borderRadius: dp(18), border: `${dp(i === 0 ? 3 : 1)} solid ${i === 0 ? accent : 'rgba(255,255,255,.25)'}`, bgcolor: 'rgba(0,0,0,.35)', display: 'flex', alignItems: 'flex-end', p: dp(18), fontSize: dp(22) }}>
+                {label}
+              </Box>
+            ))}
+          </Box>
+        )}
       </Box>
     </Box>
   );

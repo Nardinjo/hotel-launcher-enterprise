@@ -190,7 +190,7 @@ live version of its theme (`Hotel.themeId`, `themeName`), or the built-in look w
 
 Settings (`ThemeSettings`): `backgroundColor`, `textColor` (`#RRGGBB`), `accentColor` (`#RRGGBB`, or
 null for each hotel's own), `overlayPercent` (0–80, darkening over the wallpaper), `font` (`sans`,
-`light`, `condensed`, `serif`), `layout` (`left`, `center`), `clockFormat` (`24h`, `12h`),
+`light`, `condensed`, `serif`), `layout` (`left`, `center`, or `photo_tiles` for large photo cards in the guest menu), `clockFormat` (`24h`, `12h`),
 `showClock`, `showRoomNumber`, `showWifi`, `showCheckout`, `wallpapers` (file names) and
 `slideshowSeconds` (0 for a still wallpaper, else 5–3,600).
 
@@ -571,12 +571,16 @@ Reading needs `hotels.read`, changing `hotels.update`; hotels outside the user's
 - `clock`: `{ enabled }`; `weather`: `{ enabled, latitude, longitude, locationName, unit }`.
 - `checkOut`: `{ enabled }` (the hotel's check-out time); `breakfast`, `lunch`, `dinner`: `{ enabled, startTime, endTime, note }`.
 - `reception`: `{ enabled, phone (empty for the hotel's phone), extension, callButton }`.
-- `tiles`: up to 10 of `{ id, kind (about, hotel_info, dining, spa, nearby, custom), enabled, title, body, imageAssetId, items: [{ name, description, price }] }`. Empty titles of built-in kinds use the kind's name in each language.
+- `tiles`: up to 10 of `{ id, kind (about, hotel_info, dining, spa, nearby, custom), enabled, title, body, imageAssetId, items: [{ name, description, price }], links }`. Empty titles of built-in kinds use the kind's name in each language. `links`: up to 2 QR codes on the tile's page, `{ id, enabled, label, url (http or https) }`, e.g. "Book a table"; `enabled: false` hides one on the TVs.
 - `promotions`: up to 20 of `{ id, enabled, title, body, imageAssetId, startDate, endDate, daysOfWeek, startTime, endTime }`, shown on their days until their end time.
 - `intro`: `{ mode: none | video | music, videoAssetId, musicAssetId, volumePercent, maxSeconds (5–600) }`: a video before the screen, or music under it.
 - `languageSwitcher`: `{ enabled }`, among the hotel's guest languages.
 - `alarm`: `{ enabled, soundAssetId (library music, null for the TV's chime), volumePercent, snoozeMinutes (1–30), ringMinutes (1–30) }`: lets guests set a wake-up alarm on the TV.
 - `streaming`: `{ enabled, apps: up to 40 of { packageName, label }, showOtherApps, hiddenPackages }`: the guest menu's Streaming card lists the listed apps installed on the TV first, in order, then (with `showOtherApps`) every other installed app except `hiddenPackages`.
+- `opening`: `{ enabled, tagline, seconds (2–10) }`: the hotel's logo, or its initials and name, at each power-on before the welcome screen.
+- `cast`: `{ enabled }`: the guest menu's "Cast to this TV" card, with steps to play videos from a phone over the TV's built-in Chromecast and a QR code to join the guest Wi-Fi.
+
+`opening`, `cast` and `links` may be left out of a PUT; they then take their defaults (off, none).
 
 Text fields (`title`, `body`, `note`, `name`, `description`) are objects by language code, e.g.
 `{ "en": "Spa", "de": "Wellness" }`; a missing language falls back to the hotel's default language.
@@ -587,8 +591,9 @@ Text fields (`title`, `body`, `note`, `name`, `description`) are objects by lang
 titles in every offered language, `promotions` that have not ended (the TV shows today's), `intro`
 (`mode`, `url`, `volumePercent`, `maxSeconds`), `languages`, `languageSwitcher`, and `labels`: the
 screen's own words in each offered language, `alarm` (`soundUrl`, `volumePercent`, `snoozeMinutes`,
-`ringMinutes`, or null when guests cannot set alarms) and `streaming` (`apps`, `showOtherApps`,
-`hiddenPackages`, or null when off).
+`ringMinutes`, or null when guests cannot set alarms), `streaming` (`apps`, `showOtherApps`,
+`hiddenPackages`, or null when off), `opening` (`tagline`, `seconds`, or null when off) and `cast`
+(true to show the card). Each tile carries its shown QR codes as `links` (`id`, `label`, `url`).
 
 Recorded action: `welcome.update`.
 

@@ -107,6 +107,23 @@
             android:launchMode="singleTop"
             android:screenOrientation="landscape" />
 
+        <!-- Opening screen: the hotel's logo or name for a few seconds at power-on. -->
+        <activity
+            android:name=".welcome.OpeningActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="landscape" />
+
+        <!-- Cast to this TV: how guests play videos from their own phone. -->
+        <activity
+            android:name=".cast.CastActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+
         <!-- Guest menu pages: about the hotel, restaurant menu, weather, reception, restaurant hours. -->
         <activity
             android:name=".guide.GuideActivity"

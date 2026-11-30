@@ -148,11 +148,17 @@ function DesignForm({ form, set, theme, editable, onUpload, uploading }: {
           <Stack spacing={2}>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <Box>
-                <Typography variant="body2" sx={{ mb: 0.5 }}>Welcome text</Typography>
-                <ToggleButtonGroup exclusive size="small" value={d.layout} onChange={(_e, v: ThemeSettings['layout'] | null) => v && setDraft('layout', v)} disabled={!editable} aria-label="Welcome text position">
-                  <ToggleButton value="left">Left</ToggleButton>
-                  <ToggleButton value="center">Centred</ToggleButton>
+                <Typography variant="body2" sx={{ mb: 0.5 }}>Home screen</Typography>
+                <ToggleButtonGroup exclusive size="small" value={d.layout} onChange={(_e, v: ThemeSettings['layout'] | null) => v && setDraft('layout', v)} disabled={!editable} aria-label="Home screen layout">
+                  <ToggleButton value="left">Text left</ToggleButton>
+                  <ToggleButton value="center">Text centred</ToggleButton>
+                  <ToggleButton value="photo_tiles">Photo tiles</ToggleButton>
                 </ToggleButtonGroup>
+                {d.layout === 'photo_tiles' && (
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, maxWidth: 360 }}>
+                    Large photo cards for the guest menu. Each card shows its tile's photo, whole.
+                  </Typography>
+                )}
               </Box>
               <Box>
                 <Typography variant="body2" sx={{ mb: 0.5 }}>Clock</Typography>

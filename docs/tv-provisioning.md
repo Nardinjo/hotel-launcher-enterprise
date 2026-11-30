@@ -172,6 +172,22 @@ same page. Power-on
 videos and music stream from the server, so keep them short. The weather needs the server to reach
 `api.open-meteo.com` (no account or key).
 
+The **Opening screen** shows the hotel's logo (or its initials and name in large capitals) for a few
+seconds each time a TV is switched on, before the welcome screen. Any remote key skips it.
+
+Each quick tile can carry up to two **QR codes**, for example "Book a table" and "Full menu". Guests
+scan them with their phone camera; switch one off to hide it without deleting it.
+
+## Casting from a phone
+
+TVs with built-in Chromecast can show a **Cast to this TV** card (Hotels > Welcome screen > Cast to
+this TV). It shows a QR code that joins the guest Wi-Fi, then tells guests to open an app such as
+Netflix or YouTube and tap its cast button to pick the TV by its name (the TV's device name, under
+Android settings > Device preferences > About). Phones find a TV only on the same network, so the
+hotel network must let each room's phones reach that room's TV only: ask your network provider for
+client isolation with per-room casting (often called a cast gateway or mDNS per room). Otherwise
+guests can see, and cast to, other rooms' TVs.
+
 ## Wake-up alarm and streaming apps
 
 Guests set the alarm from the **Wake-up alarm** card; reception can set or clear any room's alarm

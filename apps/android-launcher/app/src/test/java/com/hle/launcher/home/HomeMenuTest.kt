@@ -43,6 +43,19 @@ class HomeMenuTest {
     }
 
     @Test
+    fun offersCastingRightAfterStreamingWhenTheHotelTurnsItOn() {
+        val wifi = DeviceConfig.Welcome.Wifi(ssid = "Aurora-Guest", qrPayload = "WIFI:T:WPA;S:Aurora-Guest;;")
+        val withCast = welcome.copy(cast = true, wifi = wifi, labels = mapOf("en" to welcome.labels.getValue("en") + ("castToTv" to "Cast to this TV")))
+        val entries = HomeMenu.entries(withCast, "en", state)
+        assertEquals(listOf("tv", "streaming", "cast", "tile:about"), entries.map { it.id }.take(4))
+        val cast = entries.single { it.id == "cast" }
+        assertEquals("Cast to this TV", cast.title)
+        assertEquals("Aurora-Guest", cast.subtitle)
+        assertEquals(MenuEntry.Action.Cast, cast.action)
+        assertTrue(HomeMenu.entries(welcome, "en", state).none { it.id == "cast" })
+    }
+
+    @Test
     fun showsTheNextMealOfTheDay() {
         assertEquals("breakfast", HomeMenu.nextMeal(welcome, 8 * 60)?.first)
         assertEquals("dinner", HomeMenu.nextMeal(welcome, 11 * 60)?.first)

@@ -25,6 +25,7 @@ data class MenuEntry(
         data object Meals : Action
         data object Alarm : Action
         data object Messages : Action
+        data object Cast : Action
     }
 }
 
@@ -45,7 +46,7 @@ object HomeMenu {
     )
 
     /**
-     * The cards in the order guests expect them: TV, streaming apps, about the hotel, weather, reception, information,
+     * The cards in the order guests expect them: TV, streaming apps, casting from a phone, about the hotel, weather, reception, information,
      * restaurant hours, the restaurant menu, the wake-up alarm, the hotel's other tiles, messages.
      */
     fun entries(welcome: DeviceConfig.Welcome?, language: String, state: State): List<MenuEntry> {
@@ -56,6 +57,7 @@ object HomeMenu {
         if (welcome?.streaming != null && state.streamingApps > 0) {
             out += MenuEntry("streaming", MenuEntry.Action.Streaming, label("streaming"), state.streamingNames.take(3).joinToString(" · ").ifBlank { null }, Glyph.APPS)
         }
+        welcome?.takeIf { it.cast }?.let { w -> out += MenuEntry("cast", MenuEntry.Action.Cast, label("castToTv"), w.wifi?.ssid, Glyph.CAST) }
 
         val tiles = welcome?.tiles.orEmpty()
         val used = mutableSetOf<String>()

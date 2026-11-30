@@ -207,10 +207,13 @@ describe('welcome screen settings', () => {
       settings({ intro: { ...DEFAULT_WELCOME_SETTINGS.intro, mode: 'video' } }),
       settings({ intro: { ...DEFAULT_WELCOME_SETTINGS.intro, maxSeconds: 1 } }),
       settings({ tiles: [...DEFAULT_WELCOME_SETTINGS.tiles, { ...DEFAULT_WELCOME_SETTINGS.tiles[0]! }] }),
-      settings({ tiles: [{ id: 'x', kind: 'custom', enabled: true, title: {}, body: {}, imageAssetId: null, items: [] }] }),
+      settings({ tiles: [{ id: 'x', kind: 'custom', enabled: true, title: {}, body: {}, imageAssetId: null, items: [], links: [] }] }),
       settings({ promotions: [{ id: 'p', enabled: true, title: {}, body: {}, imageAssetId: null, startDate: null, endDate: null, daysOfWeek: [1], startTime: '17:00', endTime: '19:00' }] }),
       settings({ promotions: [{ id: 'p', enabled: true, title: { en: 'x' }, body: {}, imageAssetId: null, startDate: '2026-12-02', endDate: '2026-12-01', daysOfWeek: [1], startTime: '17:00', endTime: '19:00' }] }),
       settings({ promotions: [{ id: 'p', enabled: true, title: { en: 'x' }, body: {}, imageAssetId: null, startDate: null, endDate: null, daysOfWeek: [], startTime: '17:00', endTime: '19:00' }] }),
+      settings({ tiles: [{ ...DEFAULT_WELCOME_SETTINGS.tiles[0]!, links: [{ id: 'a', enabled: true, label: {}, url: 'javascript:alert(1)' }] }] }),
+      settings({ tiles: [{ ...DEFAULT_WELCOME_SETTINGS.tiles[0]!, links: ['a', 'b', 'c'].map((id) => ({ id, enabled: true, label: {}, url: 'https://x.example' })) }] }),
+      settings({ opening: { enabled: true, tagline: {}, seconds: 60 } }),
     ];
     for (const body of bad) expect((await api().put(welcomeUrl()).set(auth(token)).send(body as object)).status, JSON.stringify(body).slice(0, 200)).toBe(422);
   });
@@ -242,10 +245,13 @@ describe('welcome screen settings', () => {
       alarm: { enabled: true, soundAssetId: music.id, volumePercent: 40, snoozeMinutes: 5, ringMinutes: 15 },
       reception: { enabled: true, phone: '', extension: '9', callButton: true },
       tiles: [
-        { id: 'hotel_info', kind: 'hotel_info', enabled: true, title: {}, body: { en: 'Pool open 8–20' }, imageAssetId: null, items: [] },
-        { id: 'dining', kind: 'dining', enabled: true, title: { en: 'Room service' }, body: {}, imageAssetId: photo.id, items: [{ name: { en: 'Club sandwich', de: 'Club-Sandwich' }, description: {}, price: '€12' }] },
-        { id: 'spa', kind: 'spa', enabled: false, title: {}, body: {}, imageAssetId: null, items: [] },
-        { id: 'golf', kind: 'custom', enabled: true, title: { en: 'Golf' }, body: {}, imageAssetId: null, items: [] },
+        { id: 'hotel_info', kind: 'hotel_info', enabled: true, title: {}, body: { en: 'Pool open 8–20' }, imageAssetId: null, items: [], links: [] },
+        { id: 'dining', kind: 'dining', enabled: true, title: { en: 'Room service' }, body: {}, imageAssetId: photo.id, items: [{ name: { en: 'Club sandwich', de: 'Club-Sandwich' }, description: {}, price: '€12' }], links: [
+          { id: 'book', enabled: true, label: { en: 'Book a table', fr: 'not offered' }, url: 'https://hotel.example/book' },
+          { id: 'menu', enabled: false, label: { en: 'Full menu' }, url: 'https://hotel.example/menu' },
+        ] },
+        { id: 'spa', kind: 'spa', enabled: false, title: {}, body: {}, imageAssetId: null, items: [], links: [] },
+        { id: 'golf', kind: 'custom', enabled: true, title: { en: 'Golf' }, body: {}, imageAssetId: null, items: [], links: [] },
       ],
       promotions: [
         { id: 'happy', enabled: true, title: { en: 'Happy hour', de: 'Happy Hour' }, body: { en: 'Two for one' }, imageAssetId: photo.id, startDate: null, endDate: null, daysOfWeek: [0, 1, 2, 3, 4, 5, 6], startTime: '17:00', endTime: '19:00' },
@@ -253,6 +259,8 @@ describe('welcome screen settings', () => {
         { id: 'off', enabled: false, title: { en: 'Hidden' }, body: {}, imageAssetId: null, startDate: null, endDate: null, daysOfWeek: [1], startTime: '00:00', endTime: '00:00' },
       ],
       intro: { mode: 'music', videoAssetId: clip.id, musicAssetId: music.id, volumePercent: 25, maxSeconds: 90 },
+      opening: { enabled: true, tagline: { en: 'Hotel & Spa', fr: 'not offered' }, seconds: 5 },
+      cast: { enabled: true },
     });
     changed.length = 0;
     const saved = (await api().put(welcomeUrl()).set(auth(token)).send(full).expect(200)).body as WelcomeScreen;
@@ -284,6 +292,23 @@ describe('welcome screen settings', () => {
     expect(w.languageSwitcher).toBe(true);
     expect(Object.keys(w.labels)).toEqual(['en', 'de']);
     expect(w.labels.de!.checkOut).toBe('Check-out');
+    expect(w.labels.de!.castToTv).toBe('Auf diesen Fernseher streamen');
+    expect(w.tiles[1]!.links).toEqual([{ id: 'book', label: { en: 'Book a table' }, url: 'https://hotel.example/book' }]);
+    expect(w.tiles[0]!.links).toEqual([]);
+    expect(w.opening).toEqual({ tagline: { en: 'Hotel & Spa' }, seconds: 5 });
+    expect(w.cast).toBe(true);
+  });
+
+  it('keeps settings saved before QR codes, the opening screen and casting', async () => {
+    const { opening: _o, cast: _c, ...older } = settings({ tiles: [{ id: 'golf', kind: 'custom', enabled: true, title: { en: 'Golf' }, body: {}, imageAssetId: null, items: [], links: [] }] });
+    const body = { ...older, tiles: older.tiles.map(({ links: _l, ...t }) => t) };
+    const saved = (await api().put(welcomeUrl()).set(auth(token)).send(body).expect(200)).body as WelcomeScreen;
+    expect(saved.settings.opening).toEqual(DEFAULT_WELCOME_SETTINGS.opening);
+    expect(saved.settings.cast).toEqual({ enabled: false });
+    expect(saved.settings.tiles[0]!.links).toEqual([]);
+    const w = (await tvConfig()).welcome!;
+    expect(w.opening).toBeNull();
+    expect(w.cast).toBe(false);
   });
 
   it('leaves out what is switched off', async () => {

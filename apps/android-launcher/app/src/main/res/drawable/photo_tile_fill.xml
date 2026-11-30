@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fill of a large photo tile (photo tiles layout): bronze glass, champagne gold while focused with no photo. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <gradient android:angle="315" android:endColor="@color/gold_light" android:startColor="@color/gold" />
+            <corners android:radius="18dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="300" android:endColor="@color/bronze_glass" android:startColor="#E62E2216" />
+            <corners android:radius="18dp" />
+        </shape>
+    </item>
+</selector>

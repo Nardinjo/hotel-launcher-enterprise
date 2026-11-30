@@ -297,6 +297,18 @@ export function WelcomeScreenTab({ hotel, canEdit }: { hotel: Hotel; canEdit: bo
           <StreamingEditor value={s.streaming} disabled={disabled} onChange={(streaming) => set({ streaming })} />
         </Section>
 
+        <Section title="Cast to this TV" subheader="A menu card that shows guests how to play videos from their own phone with the TV's built-in Chromecast." on={s.cast.enabled} disabled={disabled} onToggle={(on) => set({ cast: { ...s.cast, enabled: on } })}>
+          <Stack spacing={1}>
+            <Typography variant="body2" color="text.secondary">
+              The TV shows three steps: join the guest Wi-Fi (with a QR code), open an app such as Netflix or YouTube, and tap the cast button to choose this TV by its name.
+            </Typography>
+            {!own.wifiSsid.trim() && <Alert severity="info">Add the guest Wi-Fi above so the TV can show its QR code.</Alert>}
+            <Alert severity="warning" variant="outlined">
+              Phones can only find the TV on the same network. Ask your network provider to keep each room's devices apart (client isolation with casting per room), so guests never see other rooms' TVs.
+            </Alert>
+          </Stack>
+        </Section>
+
         <Section title="Wake-up alarm" subheader="Guests set an alarm on the TV; it switches the TV on and plays music, getting louder." on={s.alarm.enabled} disabled={disabled} onToggle={(on) => set({ alarm: { ...s.alarm, enabled: on } })}>
           <Stack spacing={2}>
             <MediaField label="Alarm music" kind="audio" value={s.alarm.soundAssetId} assets={assets} disabled={disabled} helperText="Without one, TVs play a gentle chime."
@@ -318,6 +330,18 @@ export function WelcomeScreenTab({ hotel, canEdit }: { hotel: Hotel; canEdit: bo
 
         <Section title="Today's promotions" subheader="A dinner offer, a happy hour: shown on their days until their end time.">
           <PromotionsEditor promotions={s.promotions} language={language} fallback={fallback} assets={assets} disabled={disabled} onChange={(promotions) => set({ promotions })} onAsset={addAsset} />
+        </Section>
+
+        <Section title="Opening screen" subheader="A few seconds of your logo or hotel name, large and centred, each time the TV is switched on. Any remote key skips it." on={s.opening.enabled} disabled={disabled} onToggle={(on) => set({ opening: { ...s.opening, enabled: on } })}>
+          <Stack spacing={2}>
+            <TranslationField label="Line under the name" placeholder="e.g. Hotel & Spa" value={s.opening.tagline} language={language} fallback={fallback} maxLength={WELCOME_LIMITS.tagline} disabled={disabled}
+              onChange={(tagline) => set({ opening: { ...s.opening, tagline } })} />
+            <Box>
+              <Typography variant="body2" id="opening-seconds">Shown for {s.opening.seconds} seconds</Typography>
+              <Slider value={s.opening.seconds} min={WELCOME_LIMITS.openingSeconds.min} max={WELCOME_LIMITS.openingSeconds.max} step={1} marks disabled={disabled}
+                onChange={(_e, v) => set({ opening: { ...s.opening, seconds: v as number } })} aria-labelledby="opening-seconds" />
+            </Box>
+          </Stack>
         </Section>
 
         <Section title="Power-on video or music">

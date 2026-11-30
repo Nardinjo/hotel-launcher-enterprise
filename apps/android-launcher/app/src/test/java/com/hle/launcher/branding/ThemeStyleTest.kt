@@ -33,6 +33,7 @@ class ThemeStyleTest {
         assertEquals(102, s.overlayAlpha)
         assertEquals("serif", s.fontFamily)
         assertTrue(s.centered)
+        assertFalse(s.photoTiles)
         assertFalse(s.use24Hour)
         assertFalse(s.showClock)
         assertFalse(s.showWifi)
@@ -61,5 +62,13 @@ class ThemeStyleTest {
         assertNull(MediaCache.nameOf("https://h/media/.."))
         assertNull(MediaCache.nameOf("https://h/media/a b.jpg"))
         assertNull(MediaCache.nameOf("https://h/"))
+    }
+
+    @Test
+    fun choosesPhotoTilesForTheMenu() {
+        val s = ThemeStyle.from(branding.copy(layout = "photo_tiles"), "https://tv.hotel.example")
+        assertTrue(s.photoTiles)
+        assertFalse(s.centered)
+        assertFalse(ThemeStyle.DEFAULT.photoTiles)
     }
 }

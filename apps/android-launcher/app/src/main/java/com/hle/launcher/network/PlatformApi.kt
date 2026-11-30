@@ -247,7 +247,19 @@ data class DeviceConfig(
         val alarm: Alarm? = null,
         /** Null when the hotel switched the Streaming card off. */
         val streaming: Streaming? = null,
+        /** Null when the opening screen is off (or on servers before 1.2). */
+        val opening: Opening? = null,
+        /** Show the "Cast to this TV" card. */
+        val cast: Boolean = false,
     ) {
+        /** The few seconds of the hotel's logo or name at power-on. */
+        @Serializable
+        data class Opening(val tagline: Map<String, String> = emptyMap(), val seconds: Int = 4)
+
+        /** A QR code on a tile's page that opens [url] on the guest's phone. */
+        @Serializable
+        data class Link(val id: String, val label: Map<String, String> = emptyMap(), val url: String)
+
         @Serializable
         data class Streaming(
             /** Shown first, in this order, when installed. */
@@ -290,6 +302,8 @@ data class DeviceConfig(
             val body: Map<String, String> = emptyMap(),
             val imageUrl: String? = null,
             val items: List<Item> = emptyList(),
+            /** QR codes on the tile's page; empty on servers before 1.2. */
+            val links: List<Link> = emptyList(),
         )
 
         @Serializable

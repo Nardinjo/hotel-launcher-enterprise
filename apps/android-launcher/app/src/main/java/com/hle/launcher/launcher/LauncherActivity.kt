@@ -22,6 +22,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.hle.launcher.R
 import com.hle.launcher.alarm.AlarmSetActivity
 import com.hle.launcher.branding.ThemeStyle
+import com.hle.launcher.cast.CastActivity
 import com.hle.launcher.container
 import com.hle.launcher.databinding.ActivityLauncherBinding
 import com.hle.launcher.device.DeviceInfo
@@ -45,6 +46,7 @@ import com.hle.launcher.streaming.StreamingActivity
 import com.hle.launcher.ui.Luxury
 import com.hle.launcher.ui.goFullScreen
 import com.hle.launcher.ui.revealInOrder
+import com.hle.launcher.welcome.OpeningActivity
 import com.hle.launcher.welcome.WelcomeActivity
 import com.hle.launcher.welcome.WelcomePlan
 import kotlinx.coroutines.Job
@@ -147,9 +149,12 @@ class LauncherActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val config = application.container.guestConfig.config.first()
             val stayKey = WelcomePlan.stayKey(config?.guest)
-            if (WelcomePlan.shouldShow(config?.welcome, poweredOn = true, stayKey = stayKey, lastShownStay = trigger.lastShownStay)) {
-                trigger.shown(stayKey)
-                startActivity(WelcomeActivity.intent(this@LauncherActivity, powerOn = true))
+            val welcome = WelcomePlan.shouldShow(config?.welcome, poweredOn = true, stayKey = stayKey, lastShownStay = trigger.lastShownStay)
+            if (welcome) trigger.shown(stayKey)
+            when {
+                // The hotel's name first, then the welcome screen (if it is due).
+                config?.welcome?.opening != null -> startActivity(OpeningActivity.intent(this@LauncherActivity, thenWelcome = welcome))
+                welcome -> startActivity(WelcomeActivity.intent(this@LauncherActivity, powerOn = true))
             }
         }
     }
@@ -203,10 +208,11 @@ class LauncherActivity : AppCompatActivity() {
             MenuEntry.Action.Meals -> startActivity(GuideActivity.section(this, GuideActivity.MEALS))
             MenuEntry.Action.Alarm -> startActivity(Intent(this, AlarmSetActivity::class.java))
             MenuEntry.Action.Messages -> startActivity(Intent(this, MessageActivity::class.java))
+            MenuEntry.Action.Cast -> startActivity(Intent(this, CastActivity::class.java))
         }
     }
 
-    private fun loadCardPhoto(view: ImageView, path: String?) {
+    private fun loadCardPhoto(view: ImageView, path: String?, large: Boolean) {
         val url = WelcomePlan.absolute(serverUrl, path)
         view.tag = url
         if (url == null) {
@@ -216,7 +222,8 @@ class LauncherActivity : AppCompatActivity() {
         }
         lifecycleScope.launch {
             val file = application.container.welcomeImages.file(url)
-            val bitmap = file?.let { application.container.wallpaperLoader.decode(it, cardPhotoWidth, cardPhotoHeight) }
+            val (width, height) = if (large) tilePhotoWidth to tilePhotoHeight else cardPhotoWidth to cardPhotoHeight
+            val bitmap = file?.let { application.container.wallpaperLoader.decode(it, width, height) }
             // The view may have been reused for another card meanwhile.
             if (view.tag != url) return@launch
             view.setImageBitmap(bitmap)
@@ -227,6 +234,8 @@ class LauncherActivity : AppCompatActivity() {
     /** Cards are composed at their own shape, so their photo shows whole too. */
     private val cardPhotoWidth by lazy { (CARD_WIDTH_DP * resources.displayMetrics.density).toInt() }
     private val cardPhotoHeight by lazy { (CARD_HEIGHT_DP * resources.displayMetrics.density).toInt() }
+    private val tilePhotoWidth by lazy { (TILE_WIDTH_DP * resources.displayMetrics.density).toInt() }
+    private val tilePhotoHeight by lazy { (TILE_HEIGHT_DP * resources.displayMetrics.density).toInt() }
 
     // ---- The photo follows the focus ----
 
@@ -239,7 +248,8 @@ class LauncherActivity : AppCompatActivity() {
      * after a short pause so scrolling past cards stays calm. Other cards bring the hotel photo back.
      */
     private fun onCardFocus(entry: MenuEntry, focused: Boolean) {
-        val url = if (focused) WelcomePlan.absolute(serverUrl, entry.imageUrl) else null
+        // Photo tiles already show their photo large; the hotel photo stays behind them.
+        val url = if (focused && !style.photoTiles) WelcomePlan.absolute(serverUrl, entry.imageUrl) else null
         focusPhotoJob?.cancel()
         focusPhotoJob = lifecycleScope.launch {
             delay(if (focused) FOCUS_PHOTO_DELAY_MS else FOCUS_RETURN_DELAY_MS)
@@ -298,7 +308,25 @@ class LauncherActivity : AppCompatActivity() {
         binding.clock.format12Hour = clockPattern
         binding.clock.format24Hour = clockPattern
         binding.clockBlock.visibility = if (next.showClock) View.VISIBLE else View.GONE
+        applyMenuLayout(next.photoTiles)
         renderGuest(viewModel.guestContent.value)
+    }
+
+    /** Small bronze cards, or the large photo tiles of the "photo tiles" layout. */
+    private fun applyMenuLayout(photoTiles: Boolean) {
+        if (menuCards.photoTiles == photoTiles && binding.menuRow.layoutParams.height > 0) return
+        val density = resources.displayMetrics.density
+        binding.menuRow.layoutParams = binding.menuRow.layoutParams.apply {
+            height = ((if (photoTiles) TILE_ROW_HEIGHT_DP else CARD_ROW_HEIGHT_DP) * density).toInt()
+        }
+        val vertical = ((if (photoTiles) TILE_ROW_PADDING_DP else CARD_ROW_PADDING_DP) * density).toInt()
+        binding.menuRow.setPadding(binding.menuRow.paddingLeft, vertical, binding.menuRow.paddingRight, vertical)
+        // Room for the tall tiles: the welcome message keeps to one line.
+        binding.welcome.maxLines = if (photoTiles) 1 else 2
+        val hadFocus = binding.menuRow.hasFocus()
+        menuCards.photoTiles = photoTiles
+        if (photoTiles) focusPhotoUrl?.let { focusPhotoUrl = null; crossfade(baseWallpaper) }
+        if (hadFocus) binding.menuRow.post { binding.menuRow.getChildAt(0)?.requestFocus() }
     }
 
     /** The theme's photo (or slideshow). Waits while a card's own photo is showing. */
@@ -460,6 +488,13 @@ class LauncherActivity : AppCompatActivity() {
         // Same as item_menu_card.xml.
         const val CARD_WIDTH_DP = 126
         const val CARD_HEIGHT_DP = 96
+        const val CARD_ROW_HEIGHT_DP = 116
+        const val CARD_ROW_PADDING_DP = 10
+        // Same as item_photo_tile.xml; the row leaves room for the focused tile to grow.
+        const val TILE_WIDTH_DP = 164
+        const val TILE_HEIGHT_DP = 214
+        const val TILE_ROW_HEIGHT_DP = 246
+        const val TILE_ROW_PADDING_DP = 16
         const val FOCUS_PHOTO_DELAY_MS = 450L
         const val FOCUS_RETURN_DELAY_MS = 700L
         const val MINUTE_MS = 60_000L

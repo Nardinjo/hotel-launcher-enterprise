@@ -96,11 +96,13 @@
             </LinearLayout>
         </ScrollView>
 
+        <!-- Back and the page's action on the start side; the page's QR codes, if any, on the end side. -->
         <LinearLayout
             android:id="@+id/bottomBar"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
+            android:gravity="bottom"
             android:orientation="horizontal">
 
             <Button
@@ -126,6 +128,19 @@
                 android:textAllCaps="false"
                 android:textColor="@color/pill_text"
                 android:textSize="18sp"
+                android:visibility="gone" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <!-- QR codes the hotel added to this page, e.g. "Book a table" (GuideActivity fills it). -->
+            <LinearLayout
+                android:id="@+id/links"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
                 android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>

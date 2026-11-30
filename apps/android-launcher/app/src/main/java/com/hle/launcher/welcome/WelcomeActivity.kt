@@ -3,7 +3,6 @@ package com.hle.launcher.welcome
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
 import android.util.TypedValue
@@ -23,9 +22,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
 import com.hle.launcher.R
 import com.hle.launcher.container
 import com.hle.launcher.databinding.ActivityWelcomeBinding
@@ -37,6 +33,7 @@ import com.hle.launcher.network.WeatherReport
 import com.hle.launcher.signage.MediaPlan
 import com.hle.launcher.ui.Luxury
 import com.hle.launcher.ui.MenuIcon
+import com.hle.launcher.ui.QrCode
 import com.hle.launcher.ui.goFullScreen
 import com.hle.launcher.ui.revealInOrder
 import java.io.IOException
@@ -369,12 +366,7 @@ class WelcomeActivity : AppCompatActivity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private fun qrBitmap(payload: String): Bitmap? = runCatching {
-        val size = resources.getDimensionPixelSize(R.dimen.welcome_qr_size)
-        val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, size, size, mapOf(EncodeHintType.MARGIN to 0))
-        val pixels = IntArray(matrix.width * matrix.height) { i -> if (matrix.get(i % matrix.width, i / matrix.width)) Color.BLACK else Color.WHITE }
-        Bitmap.createBitmap(pixels, matrix.width, matrix.height, Bitmap.Config.RGB_565)
-    }.getOrNull()
+    private fun qrBitmap(payload: String): Bitmap? = QrCode.bitmap(payload, resources.getDimensionPixelSize(R.dimen.welcome_qr_size))
 
     private fun languageName(code: String): String {
         val locale = Locale.forLanguageTag(code)

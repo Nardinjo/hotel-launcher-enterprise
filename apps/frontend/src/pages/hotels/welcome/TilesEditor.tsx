@@ -6,7 +6,7 @@ import ArrowUpward from '@mui/icons-material/ArrowUpward';
 import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
-import { tileTitle, welcomeLabels, WELCOME_LIMITS, type MediaAsset, type WelcomeAssetRef, type WelcomeTile, type WelcomeTileKind } from '@hle/shared';
+import { isLinkUrl, tileTitle, welcomeLabels, WELCOME_LIMITS, type MediaAsset, type WelcomeAssetRef, type WelcomeTile, type WelcomeTileKind } from '@hle/shared';
 import { move } from '../../../utils/media';
 import { MediaField } from './MediaField';
 import { TranslationField } from './TranslationField';
@@ -41,7 +41,7 @@ export function TilesEditor({ tiles, language, fallback, assets, disabled, onCha
   const add = (kind: WelcomeTileKind) => {
     setMenu(null);
     const id = kind === 'custom' || tiles.some((t) => t.id === kind) ? newId() : kind;
-    onChange([...tiles, { id, kind, enabled: true, title: kind === 'custom' ? { [fallback]: '' } : {}, body: {}, imageAssetId: null, items: [] }]);
+    onChange([...tiles, { id, kind, enabled: true, title: kind === 'custom' ? { [fallback]: '' } : {}, body: {}, imageAssetId: null, items: [], links: [] }]);
     setExpanded(id);
     onPreview(id);
   };
@@ -123,6 +123,7 @@ export function TilesEditor({ tiles, language, fallback, assets, disabled, onCha
                     Add item
                   </Button>
                 </Box>
+                <LinksEditor tile={t} language={language} fallback={fallback} disabled={disabled} onChange={(links) => set(i, { links })} />
               </Stack>
             )}
           </Card>
@@ -135,5 +136,37 @@ export function TilesEditor({ tiles, language, fallback, assets, disabled, onCha
         </Menu>
       </Box>
     </Stack>
+  );
+}
+
+/** QR codes on the tile's page: the guest scans one and the address opens on their phone. */
+function LinksEditor({ tile, language, fallback, disabled, onChange }: { tile: WelcomeTile; language: string; fallback: string; disabled: boolean; onChange: (links: WelcomeTile['links']) => void }) {
+  const links = tile.links ?? [];
+  const set = (n: number, patch: Partial<WelcomeTile['links'][number]>) => onChange(links.map((x, m) => (m === n ? { ...x, ...patch } : x)));
+  return (
+    <Box>
+      <Typography variant="subtitle2">QR codes</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        Up to {WELCOME_LIMITS.tileLinks} codes on this page, e.g. "Book a table" or "Full menu". Guests scan them with their phone camera. Switch one off to hide it on the TVs.
+      </Typography>
+      <Stack spacing={1.5}>
+        {links.map((link, n) => {
+          const badUrl = link.url.trim() !== '' && !isLinkUrl(link.url);
+          return (
+            <Stack key={link.id} direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ alignItems: { sm: 'flex-start' } }}>
+              <Switch size="small" checked={link.enabled} disabled={disabled} onChange={(e) => set(n, { enabled: e.target.checked })} sx={{ mt: { sm: 0.5 } }} slotProps={{ input: { 'aria-label': `Show QR code ${n + 1} on the TVs` } }} />
+              <TranslationField size="small" label="Label" value={link.label} language={language} fallback={fallback} maxLength={WELCOME_LIMITS.title} disabled={disabled} sx={{ flex: 2 }} helperText="" placeholder="e.g. Book a table"
+                onChange={(label) => set(n, { label })} />
+              <TextField size="small" label="Web address" value={link.url} disabled={disabled} sx={{ flex: 3 }} placeholder="https://" error={badUrl} helperText={badUrl ? 'Use a web address starting with https://' : ' '}
+                slotProps={{ htmlInput: { maxLength: WELCOME_LIMITS.url, inputMode: 'url' } }} onChange={(e) => set(n, { url: e.target.value })} />
+              <IconButton size="small" aria-label={`Remove QR code ${n + 1}`} disabled={disabled} onClick={() => onChange(links.filter((_x, m) => m !== n))}><DeleteOutline fontSize="small" /></IconButton>
+            </Stack>
+          );
+        })}
+      </Stack>
+      <Button size="small" startIcon={<AddOutlined />} disabled={disabled || links.length >= WELCOME_LIMITS.tileLinks} onClick={() => onChange([...links, { id: newId(), enabled: true, label: {}, url: '' }])} sx={{ mt: 1 }}>
+        Add QR code
+      </Button>
+    </Box>
   );
 }
