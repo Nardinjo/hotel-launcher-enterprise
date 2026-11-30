@@ -1,5 +1,6 @@
 package com.hle.launcher.commands
 
+import com.hle.launcher.apps.LocalAdb
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -80,6 +81,35 @@ class CommandExecutorTest {
         val result = runBlocking { CommandExecutor(c) {}.execute(CommandRequest("c", "go_home", emptyMap())) }
         assertFalse(result.succeeded)
         assertEquals("PERMISSION_DENIED", result.code)
+    }
+
+    private class FakeSelfUpdates(var status: LocalAdb.Status, val afterRequest: LocalAdb.Status) : SelfUpdateAccess {
+        var requests = 0
+        override fun status() = status
+        override fun requestPermission() { requests++; status = afterRequest }
+    }
+
+    private fun allow(controls: FakeControls, access: SelfUpdateAccess?) =
+        runBlocking { CommandExecutor(controls, access) {}.execute(CommandRequest("c1", "allow_self_updates", emptyMap())) }
+
+    @Test
+    fun `allows self-updates by asking the TV once`() {
+        val standard = FakeControls(ManagementMode.STANDARD)
+        val asked = FakeSelfUpdates(LocalAdb.Status.NOT_ALLOWED, afterRequest = LocalAdb.Status.ALLOWED)
+        assertTrue(allow(standard, asked).succeeded)
+        assertEquals(1, asked.requests)
+
+        // Already allowed, or device owner: nothing to ask.
+        val done = FakeSelfUpdates(LocalAdb.Status.ALLOWED, afterRequest = LocalAdb.Status.ALLOWED)
+        assertTrue(allow(standard, done).succeeded)
+        assertEquals(0, done.requests)
+        assertTrue(allow(FakeControls(ManagementMode.DEVICE_OWNER), FakeSelfUpdates(LocalAdb.Status.NOT_ALLOWED, LocalAdb.Status.ALLOWED)).succeeded)
+
+        // Network debugging off: the TV refuses at once.
+        val refused = allow(standard, FakeSelfUpdates(LocalAdb.Status.NOT_ALLOWED, afterRequest = LocalAdb.Status.NOT_ALLOWED))
+        assertEquals("NOT_ALLOWED", refused.code)
+        assertEquals("NOT_SUPPORTED", allow(standard, FakeSelfUpdates(LocalAdb.Status.UNSUPPORTED, LocalAdb.Status.UNSUPPORTED)).code)
+        assertEquals("UNSUPPORTED", allow(standard, null).code)
     }
 
     @Test

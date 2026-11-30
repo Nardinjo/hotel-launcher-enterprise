@@ -296,7 +296,8 @@ includes other hotels. Recorded actions: `ota.build_upload`, `ota.build_update`,
 
 Command types and payloads: `reload_config`, `go_home`, `set_volume` (`{ level: 0–100 }`), `mute`,
 `unmute`, `launch_app` (`{ packageName }`), `screen_off`, `screen_on`, `reboot`, `clear_app_data`
-(`{ packageName }`). Statuses: `queued` (waiting for the TV to connect), `sent`, `succeeded`,
+(`{ packageName }`), `allow_self_updates` (the TV asks once to allow the launcher's adb key; see
+`docs/tv-provisioning.md`). Statuses: `queued` (waiting for the TV to connect), `sent`, `succeeded`,
 `failed`, `expired` (the TV did not connect within `ttlMinutes`), `cancelled`. Batches are kept 90
 days. Which commands a TV can carry out depends on how it is provisioned, see
 [TV provisioning](tv-provisioning.md).

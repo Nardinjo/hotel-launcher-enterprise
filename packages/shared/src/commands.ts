@@ -13,6 +13,7 @@ export const COMMAND_TYPES = [
   'screen_on',
   'reboot',
   'clear_app_data',
+  'allow_self_updates',
 ] as const;
 export type CommandType = (typeof COMMAND_TYPES)[number];
 
@@ -35,6 +36,11 @@ export const COMMAND_INFO: Record<CommandType, CommandTypeInfo> = {
   screen_on: { label: 'Screen on', description: 'Wake the screen', privileged: false },
   reboot: { label: 'Restart TV', description: 'Restart the TV. Guests watching will be interrupted', privileged: false, requires: 'device_owner' },
   clear_app_data: { label: 'Clear app data', description: "Erase an app's data and sign-ins, e.g. streaming accounts after check-out", privileged: true, requires: 'device_owner' },
+  allow_self_updates: {
+    label: 'Allow self-updates',
+    description: "Once per TV: the TV asks to allow Hotel Launcher and someone presses OK on it. Then launcher updates and apps install by themselves. Needs Network debugging on",
+    privileged: false,
+  },
 };
 
 export interface CommandPayloads {
@@ -48,6 +54,7 @@ export interface CommandPayloads {
   screen_on: Record<string, never>;
   reboot: Record<string, never>;
   clear_app_data: { packageName: string };
+  allow_self_updates: Record<string, never>;
 }
 
 /** Android package names, e.g. com.netflix.ninja. */

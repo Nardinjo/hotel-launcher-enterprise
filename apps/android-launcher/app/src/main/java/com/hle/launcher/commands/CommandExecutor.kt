@@ -1,5 +1,8 @@
 package com.hle.launcher.commands
 
+import com.hle.launcher.apps.LocalAdb
+import kotlinx.coroutines.delay
+
 /** A command as the server sends it; the payload is already decoded to plain values. */
 data class CommandRequest(val id: String, val type: String, val payload: Map<String, Any?>)
 
@@ -37,9 +40,17 @@ interface DeviceControls {
     fun ownPackageName(): String
 }
 
+/** Whether the TV lets the launcher install by itself through adb on the TV ([LocalAdb]). */
+interface SelfUpdateAccess {
+    fun status(): LocalAdb.Status
+    /** Makes the TV ask "Allow USB debugging?" for the launcher's key; returns at once. */
+    fun requestPermission()
+}
+
 /** Validates and runs remote commands. Runs on a background thread. */
 class CommandExecutor(
     private val controls: DeviceControls,
+    private val selfUpdates: SelfUpdateAccess? = null,
     private val reloadConfig: suspend () -> Unit,
 ) {
     suspend fun execute(request: CommandRequest): CommandResult =
@@ -106,7 +117,35 @@ class CommandExecutor(
                 else -> CommandResult.ok("Cleared data of $pkg")
             }
         }
+        "allow_self_updates" -> allowSelfUpdates()
         else -> CommandResult.fail("UNSUPPORTED", "This launcher version does not know ${r.type}")
+    }
+
+    /**
+     * Asks the TV to allow the launcher's adb key, and waits a little for someone to press OK.
+     * The server waits about 20 seconds for an answer, so a TV still asking answers with a hint.
+     */
+    private suspend fun allowSelfUpdates(): CommandResult {
+        val access = selfUpdates ?: return CommandResult.fail("UNSUPPORTED", "This launcher version cannot update itself")
+        if (controls.managementMode() == ManagementMode.DEVICE_OWNER) return CommandResult.ok("Hotel Launcher is the device owner: this TV already updates by itself")
+        when (access.status()) {
+            LocalAdb.Status.ALLOWED -> return CommandResult.ok("This TV already installs updates by itself")
+            LocalAdb.Status.UNSUPPORTED -> return CommandResult.fail("NOT_SUPPORTED", "This TV runs an Android version older than 8; update it with the TV installer")
+            LocalAdb.Status.WAITING, LocalAdb.Status.NOT_ALLOWED -> Unit
+        }
+        access.requestPermission()
+        repeat(ALLOW_POLLS) {
+            delay(ALLOW_POLL_MS)
+            when (access.status()) {
+                LocalAdb.Status.ALLOWED -> return CommandResult.ok("Allowed: launcher updates and apps now install on this TV by themselves")
+                LocalAdb.Status.WAITING -> Unit
+                else -> return CommandResult.fail(
+                    "NOT_ALLOWED",
+                    "The TV did not allow it. Check that Network debugging is on in the TV's Developer options, then try again and press OK on the TV",
+                )
+            }
+        }
+        return CommandResult.ok("The TV is asking 'Allow USB debugging?'. Tick 'Always allow' and press OK with the remote within 2 minutes")
     }
 
     private inline fun withPackage(r: CommandRequest, block: (String) -> CommandResult): CommandResult {
@@ -115,6 +154,8 @@ class CommandExecutor(
     }
 
     private companion object {
+        const val ALLOW_POLLS = 14
+        const val ALLOW_POLL_MS = 1_000L
         val PACKAGE = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$")
     }
 }

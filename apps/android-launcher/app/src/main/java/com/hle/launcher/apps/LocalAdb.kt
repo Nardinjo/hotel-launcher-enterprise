@@ -3,6 +3,7 @@ package com.hle.launcher.apps
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import com.hle.launcher.commands.SelfUpdateAccess
 import dadb.AdbAuthException
 import dadb.AdbKeyPair
 import dadb.Dadb
@@ -28,7 +29,7 @@ import kotlinx.coroutines.withContext
  * The launcher only connects after the TV installer asked it to ([requestPermission]) and the key
  * was allowed, so guests never see the question.
  */
-class LocalAdb(context: Context, private val scope: CoroutineScope) {
+class LocalAdb(context: Context, private val scope: CoroutineScope) : SelfUpdateAccess {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val keyDir = File(app.noBackupFilesDir, "adb")
@@ -46,7 +47,7 @@ class LocalAdb(context: Context, private val scope: CoroutineScope) {
     /** The TV allowed the launcher's key, as far as the launcher last saw. */
     val allowed: Boolean get() = supported && prefs.getBoolean(KEY_ALLOWED, false)
 
-    fun status(): Status = when {
+    override fun status(): Status = when {
         !supported -> Status.UNSUPPORTED
         asking -> Status.WAITING
         allowed -> Status.ALLOWED
@@ -57,7 +58,7 @@ class LocalAdb(context: Context, private val scope: CoroutineScope) {
      * Connects with a long timeout, so the TV shows "Allow USB debugging?" for the launcher's key
      * while someone stands at it. Returns at once; [status] tells how it went.
      */
-    fun requestPermission() {
+    override fun requestPermission() {
         if (!supported || asking) return
         asking = true
         scope.launch {

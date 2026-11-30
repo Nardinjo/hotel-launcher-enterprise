@@ -70,12 +70,25 @@ def is_valid_ipv4(text: str) -> bool:
         return False
 
 
+def is_local_address(ip: str) -> bool:
+    """A hotel network address (192.168.x.x, 10.x.x.x, 172.16-31.x.x), never one on the open internet."""
+    return ipaddress.ip_address(ip).is_private
+
+
+NOT_LOCAL = (
+    "{ip} is an internet address, not one on the hotel's network. Run this tool on a laptop at the hotel, "
+    "connected to the same Wi-Fi or cable as the TVs (not on the server)."
+)
+
+
 def parse_tv_address(text: str) -> tuple[str, int]:
     """'192.168.1.101' or '192.168.1.101:5555' -> ('192.168.1.101', 5555)."""
     text = text.strip()
     host, _, port = text.partition(":")
     if not is_valid_ipv4(host):
         raise ValueError(f"'{text}' is not an IP address like 192.168.1.101")
+    if not is_local_address(host):
+        raise ValueError(NOT_LOCAL.format(ip=host))
     if port:
         if not port.isdigit() or not 0 < int(port) < 65536:
             raise ValueError(f"'{port}' is not a port number")
@@ -85,6 +98,8 @@ def parse_tv_address(text: str) -> tuple[str, int]:
 
 def subnet_hosts(local_ip: str, prefix: int = 24) -> list[str]:
     """The other addresses on the laptop's network (a /24 by default, as on almost every hotel Wi-Fi)."""
+    if not is_local_address(local_ip):
+        raise InstallerError(NOT_LOCAL.format(ip=local_ip))
     net = ipaddress.ip_network(f"{local_ip}/{prefix}", strict=False)
     if net.num_addresses > 4096:
         raise InstallerError(f"The network {net} is too big to scan. Use --subnet with a smaller range, such as {local_ip}/24.")
@@ -807,6 +822,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                     net = ipaddress.ip_network(args.subnet, strict=False)
                     if net.num_addresses > 4096:
                         raise InstallerError("That network is too big to scan; use a /24 such as 192.168.1.0/24.")
+                    if not net.is_private:
+                        raise InstallerError(NOT_LOCAL.format(ip=net))
                     hosts = [str(h) for h in net.hosts()]
                 else:
                     me = local_ipv4()
