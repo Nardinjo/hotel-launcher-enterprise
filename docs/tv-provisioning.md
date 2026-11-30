@@ -42,6 +42,10 @@ adb shell settings put global adb_allowed_connection_time 0
 adb shell am broadcast -a com.hle.launcher.action.ALLOW_LOCAL_ADB -n com.hle.launcher/.apps.AdbSetupReceiver
 ```
 
+Without a laptop: on a TV that already runs launcher 1.1.4 or newer, open it in the web admin
+(TV fleet, then the TV, Commands tab) and press **Allow self-updates**. Someone at the TV presses OK
+with the remote. Older launchers need the TV installer once, since they cannot update themselves.
+
 Then press OK on the TV. `...action.LOCAL_ADB_STATUS` answers `result=10` once it is allowed (11 while
 the TV asks, 12 not allowed, 13 Android older than 8). The launcher never connects to adb before
 this, so guests never see the question. Turning Network debugging off, or revoking USB debugging

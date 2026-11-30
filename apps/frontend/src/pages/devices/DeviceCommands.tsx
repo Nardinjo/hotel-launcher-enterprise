@@ -11,11 +11,13 @@ import { MANAGEMENT_MODE_LABEL, describeCommand, supportedBy } from '../../utils
 import { formatRelative } from '../../utils/format';
 import { SendCommandDialog } from '../commands/SendCommandDialog';
 
-const QUICK: CommandType[] = ['reload_config', 'go_home', 'mute', 'unmute', 'screen_on', 'screen_off', 'reboot'];
+const QUICK: CommandType[] = ['reload_config', 'go_home', 'mute', 'unmute', 'screen_on', 'screen_off', 'reboot', 'allow_self_updates'];
 /** Commands that interrupt the guest get a confirmation first. */
 const CONFIRM: Partial<Record<CommandType, string>> = {
   screen_off: 'The TV screen turns off. A guest can turn it back on with the remote.',
   reboot: 'The TV restarts and is offline for about a minute. A guest watching will be interrupted.',
+  allow_self_updates:
+    "Someone must be at the TV. It shows 'Allow USB debugging?' for Hotel Launcher: tick 'Always allow' and press OK with the remote within 2 minutes. After that, launcher updates and apps from the web admin install on this TV by themselves.",
 };
 const HISTORY_SIZE = 10;
 

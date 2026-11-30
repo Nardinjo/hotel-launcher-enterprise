@@ -29,6 +29,7 @@ const PAYLOADS: Record<CommandType, z.ZodType<Record<string, unknown>>> = {
   screen_on: none,
   reboot: none,
   clear_app_data: z.object({ packageName }).strict(),
+  allow_self_updates: none,
 };
 
 const target = z.union([

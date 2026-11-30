@@ -89,7 +89,9 @@ class AppContainer(app: Application) {
     val logoLoader = LogoLoader(apiClientFactory.http, app.cacheDir)
     val wallpaperLoader = WallpaperLoader(apiClientFactory.http, app.cacheDir)
     val deviceControls = AndroidDeviceControls(app)
-    val commandExecutor = CommandExecutor(deviceControls) { guestConfig.refresh() }
+    /** adb on the TV itself: installs silently once the TV allowed the launcher's key. */
+    val localAdb = LocalAdb(app, appScope).also { it.start() }
+    val commandExecutor = CommandExecutor(deviceControls, localAdb) { guestConfig.refresh() }
     val activityTracker = ActivityTracker()
     val assist = AssistController(
         context = app,
@@ -109,9 +111,6 @@ class AppContainer(app: Application) {
         assist = assist,
         managementMode = { runCatching { deviceControls.managementMode().wire }.getOrNull() },
     )
-
-    /** adb on the TV itself: installs silently once the TV allowed the launcher's key. */
-    val localAdb = LocalAdb(app, appScope).also { it.start() }
 
     val apps = AppManager(app, appScope, credentials, apiClientFactory, guestConfig.config, localAdb) {
         deviceControls.managementMode() == ManagementMode.DEVICE_OWNER

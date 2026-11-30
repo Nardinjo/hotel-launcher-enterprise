@@ -104,6 +104,15 @@ class MatchingTests(unittest.TestCase):
         self.assertEqual(installer.find_device_for_ip(devices, "192.168.1.10")["id"], "y")
         self.assertIsNone(installer.find_device_for_ip(devices, "192.168.1.1"))
 
+    def test_refuses_internet_addresses(self):
+        # Run on a server, the tool must not scan or touch strangers' devices.
+        with self.assertRaises(ValueError):
+            installer.parse_tv_address("77.216.148.197")
+        with self.assertRaises(installer.InstallerError):
+            installer.subnet_hosts("77.216.148.26")
+        self.assertEqual(installer.parse_tv_address("10.0.0.7"), ("10.0.0.7", 5555))
+        self.assertEqual(installer.parse_tv_address("172.20.1.5:5555"), ("172.20.1.5", 5555))
+
     def test_broadcast_result(self):
         self.assertEqual(installer.broadcast_result("Broadcasting: Intent { act=x }\nBroadcast completed: result=10"), 10)
         self.assertEqual(installer.broadcast_result("Broadcast completed: result=0"), 0)

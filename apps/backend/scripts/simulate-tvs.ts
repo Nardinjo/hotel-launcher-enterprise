@@ -120,6 +120,8 @@ function runCommand(tv: SimTv, cmd: CommandMessage): CommandResultMessage {
       if (tv.mode !== 'device_owner') return fail('NOT_DEVICE_OWNER', 'Clearing app data needs the launcher to be the device owner');
       if (!INSTALLED_APPS.includes(pkg) || pkg === LAUNCHER) return fail('APP_NOT_INSTALLED', `${pkg} is not installed`);
       return ok(`Cleared data of ${pkg}`);
+    case 'allow_self_updates':
+      return ok('This TV already installs updates by itself');
     default:
       return fail('UNSUPPORTED', `Unknown command ${String(cmd.type)}`);
   }
