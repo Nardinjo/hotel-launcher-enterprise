@@ -3,6 +3,7 @@ package com.hle.launcher
 import android.app.Application
 import com.hle.launcher.analytics.UsageRecorder
 import com.hle.launcher.apps.AppManager
+import com.hle.launcher.apps.LocalAdb
 import com.hle.launcher.assist.ActivityTracker
 import com.hle.launcher.assist.AssistController
 import com.hle.launcher.assist.KeyPresser
@@ -109,7 +110,10 @@ class AppContainer(app: Application) {
         managementMode = { runCatching { deviceControls.managementMode().wire }.getOrNull() },
     )
 
-    val apps = AppManager(app, appScope, credentials, apiClientFactory, guestConfig.config) {
+    /** adb on the TV itself: installs silently once the TV allowed the launcher's key. */
+    val localAdb = LocalAdb(app, appScope).also { it.start() }
+
+    val apps = AppManager(app, appScope, credentials, apiClientFactory, guestConfig.config, localAdb) {
         deviceControls.managementMode() == ManagementMode.DEVICE_OWNER
     }
     val appIcons = MediaCache(apiClientFactory.http, app.cacheDir, "app-icons")
@@ -124,7 +128,7 @@ class AppContainer(app: Application) {
     /** Nobody is using the TV: the home screen, signage or the screensaver is showing. Launcher updates wait for it. */
     val unattended = combine(homeVisible, signage.showing) { home, playing -> home || playing }
         .stateIn(appScope, SharingStarted.Eagerly, false)
-    val ota = OtaManager(app, appScope, credentials, apiClientFactory, guestConfig.config, unattended, BuildConfig.VERSION_CODE) {
+    val ota = OtaManager(app, appScope, credentials, apiClientFactory, guestConfig.config, unattended, BuildConfig.VERSION_CODE, localAdb) {
         deviceControls.managementMode() == ManagementMode.DEVICE_OWNER
     }
 

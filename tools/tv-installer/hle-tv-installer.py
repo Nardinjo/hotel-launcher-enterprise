@@ -45,6 +45,11 @@ HOME_ACTIVITY = f"{PACKAGE}/.launcher.LauncherActivity"
 ADB_PORT = 5555
 # The TV announces itself within seconds of starting; give slow TVs and networks some room.
 ANNOUNCE_WAIT_SECONDS = 90
+# Hotel Launcher's own adb key: once the TV allows it, the launcher installs updates from the web admin itself.
+ALLOW_ADB = f"am broadcast -a {PACKAGE}.action.ALLOW_LOCAL_ADB -n {PACKAGE}/.apps.AdbSetupReceiver"
+ADB_STATUS = f"am broadcast -a {PACKAGE}.action.LOCAL_ADB_STATUS -n {PACKAGE}/.apps.AdbSetupReceiver"
+ADB_ALLOWED, ADB_WAITING, ADB_NOT_ALLOWED, ADB_UNSUPPORTED = 10, 11, 12, 13
+ALLOW_WAIT_SECONDS = 120
 CACHE_DIR = os.path.join(os.path.expanduser("~"), ".hle-tv-installer")
 USER_AGENT = "hle-tv-installer/1.0"
 
@@ -114,6 +119,12 @@ def version_code_from_release_body(body: str) -> Optional[int]:
     """The release notes say "(version code 1010099)"."""
     match = re.search(r"version code (\d+)", body or "")
     return int(match.group(1)) if match else None
+
+
+def broadcast_result(output: str) -> Optional[int]:
+    """'Broadcast completed: result=10' -> 10; None when the TV did not answer."""
+    m = re.search(r"Broadcast completed: result=(-?\d+)", output)
+    return int(m.group(1)) if m else None
 
 
 def find_pending_for_ip(pending: Iterable[dict], ip: str, before: Optional[dict[str, str]] = None, model: Optional[str] = None) -> Optional[dict]:
@@ -612,6 +623,36 @@ class Installer:
                 raise InstallerError(f"Could not open Hotel Launcher on the TV: {out.splitlines()[-1] if out else 'no answer'}")
         say("  Opened Hotel Launcher on the TV.")
 
+    def allow_updates(self, serial: str) -> None:
+        """Lets the launcher update itself from the web admin, without device owner or a factory reset."""
+        # Android 12+ updates: allowed to install apps. Android 11+: keep adb keys allowed even after a week unused.
+        self.adb.shell(serial, f"appops set {PACKAGE} REQUEST_INSTALL_PACKAGES allow")
+        self.adb.shell(serial, "settings put global adb_allowed_connection_time 0")
+        status = broadcast_result(self.adb.shell(serial, ADB_STATUS)[1])
+        if status == ADB_ALLOWED:
+            say("  This TV already installs launcher updates from the web admin by itself.")
+            return
+        if status == ADB_UNSUPPORTED:
+            say("  This TV is too old (before Android 8) to install updates by itself; update it with this tool.")
+            return
+        if status not in (ADB_WAITING, ADB_NOT_ALLOWED):
+            say("  This launcher version cannot update itself yet. Run this tool again after the next release.")
+            return
+        self.adb.shell(serial, ALLOW_ADB)
+        say("  So the TV can install updates from the web admin by itself, it now asks 'Allow USB debugging?' once more,")
+        say("  this time for Hotel Launcher. On the TV, tick 'Always allow from this computer' and choose OK.")
+        deadline = time.time() + ALLOW_WAIT_SECONDS
+        while time.time() < deadline:
+            time.sleep(2)
+            status = broadcast_result(self.adb.shell(serial, ADB_STATUS)[1])
+            if status == ADB_ALLOWED:
+                say("  Allowed: launcher updates from the web admin now install on this TV by themselves.")
+                return
+            if status != ADB_WAITING:
+                break
+        say("  The TV did not allow it, so launcher updates from the web admin will wait on this TV (they show 'Needs setup').")
+        say("  Run this tool on the TV again to try once more.")
+
     def wait_for_announcement(self, ip: str, before: dict[str, str], model: Optional[str]) -> Optional[dict]:
         say("  Waiting for the TV to reach the server ...")
         deadline = time.time() + ANNOUNCE_WAIT_SECONDS
@@ -670,6 +711,7 @@ class Installer:
             self.install_launcher(serial, user)
             self.make_home_screen(serial, user)
             self.start_launcher(serial, user)
+            self.allow_updates(serial)
             if not tv.device:
                 # Only an announcement heard after the install counts (a waiting TV keeps polling, so it counts too).
                 tv.pending = self.wait_for_announcement(ip, before, model)

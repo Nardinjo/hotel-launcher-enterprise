@@ -19,6 +19,35 @@ laptop on the hotel's network, let it find the TVs (or type a TV's IP address), 
 each. It installs or updates Hotel Launcher from the latest release, makes it the home screen, and
 adds the TV straight to that room, so it never waits under **New TVs waiting to be added**.
 
+## Updates and apps without device owner
+
+A TV does not need device owner to install launcher updates and the hotel's apps from the web admin.
+The launcher picks the first of these that works on the TV:
+
+1. **Device owner**: Android installs silently.
+2. **adb on the TV itself**: the TV has Network debugging on (the TV installer needs it anyway) and
+   has allowed Hotel Launcher's own adb key once. The launcher then installs through adb on
+   `127.0.0.1:5555`, which Android does silently, like the installer does from a laptop.
+3. **Android 12 and newer**: the launcher may update itself without asking anyone (launcher updates
+   only, not other apps).
+
+The TV installer sets up the second one at the end of each TV: the TV asks **Allow USB debugging?**
+once more, now for Hotel Launcher, and someone ticks **Always allow** and presses **OK**. It also
+turns off Android's "forget adb keys after 7 days" timeout and allows the launcher to install apps.
+By hand, from a laptop connected to the TV:
+
+```bash
+adb shell appops set com.hle.launcher REQUEST_INSTALL_PACKAGES allow
+adb shell settings put global adb_allowed_connection_time 0
+adb shell am broadcast -a com.hle.launcher.action.ALLOW_LOCAL_ADB -n com.hle.launcher/.apps.AdbSetupReceiver
+```
+
+Then press OK on the TV. `...action.LOCAL_ADB_STATUS` answers `result=10` once it is allowed (11 while
+the TV asks, 12 not allowed, 13 Android older than 8). The launcher never connects to adb before
+this, so guests never see the question. Turning Network debugging off, or revoking USB debugging
+authorizations on the TV, stops it; launcher updates then show **Needs setup** in the web admin
+(the wire state stays `needs_device_owner`).
+
 ## Device owner with adb
 
 Android only accepts a device owner on a TV that has no accounts on it, usually straight after a
@@ -31,7 +60,8 @@ adb shell dpm set-device-owner com.hle.launcher/.security.LauncherAdminReceiver
 
 `adb shell dumpsys device_policy` confirms it. The next heartbeat reports `device_owner` and restart,
 clear-app-data and silent app installs start working. Without device owner, the TV shows the
-hotel's apps only where they are already installed and reports `needs_device_owner` for the others. Clearing app data needs Android 9 (API 28); older TVs answer
+hotel's apps only where they are already installed and reports `needs_device_owner` for the others,
+unless adb on the TV itself is set up (above). Clearing app data needs Android 9 (API 28); older TVs answer
 `NOT_SUPPORTED`.
 
 To remove the device owner, factory-reset the TV.

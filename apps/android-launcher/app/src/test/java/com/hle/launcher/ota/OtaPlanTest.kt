@@ -15,8 +15,8 @@ class OtaPlanTest {
         windowEnd = end,
     )
 
-    private fun next(ota: DeviceConfig.Ota?, own: Int = 4, owner: Boolean = true, now: Int = 3 * 60, home: Boolean = true, retryAt: Long? = null) =
-        OtaPlan.next(ota, own, owner, now, home, retryAt, nowMillis = 1_000)
+    private fun next(ota: DeviceConfig.Ota?, own: Int = 4, canInstall: Boolean = true, now: Int = 3 * 60, home: Boolean = true, retryAt: Long? = null) =
+        OtaPlan.next(ota, own, canInstall, now, home, retryAt, nowMillis = 1_000)
 
     @Test
     fun readsTimesAndWindowsThatCrossMidnight() {
@@ -38,7 +38,7 @@ class OtaPlanTest {
         assertEquals(OtaStep.Install, next(ota()))
         assertEquals(OtaStep.ReportUpdated, next(ota(), own = 5))
         assertEquals(OtaStep.ReportUpdated, next(ota(), own = 6))
-        assertEquals(OtaStep.NeedsDeviceOwner, next(ota(), owner = false))
+        assertEquals(OtaStep.NeedsSetup, next(ota(), canInstall = false))
         assertEquals(OtaStep.Wait("outside the update window"), next(ota(), now = 12 * 60))
         assertEquals(OtaStep.Wait("the TV is in use"), next(ota(), home = false))
         assertEquals(OtaStep.Wait("retrying after a failure"), next(ota(), retryAt = 5_000))

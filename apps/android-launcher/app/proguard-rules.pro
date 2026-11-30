@@ -16,3 +16,5 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+# dadb (adb client for updates without device owner)
+-dontwarn org.jetbrains.annotations.**

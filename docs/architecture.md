@@ -143,15 +143,16 @@ Single `app` module organised by feature package (`launcher`, `settings`, `netwo
 
 - `apps`: `AppManager` follows `config.apps`: it downloads the hotel's release with the device
   credentials, checks size and SHA-256, and installs it through `PackageGateway` (PackageInstaller
-  sessions; a rollback uninstalls the newer version first). Android installs silently only when the
-  launcher is device owner, so other TVs report `needs_device_owner`. Failed installs retry with a
+  sessions as device owner, or `LocalAdb`, an adb client on `127.0.0.1:5555` the TV allowed once;
+  a rollback uninstalls the newer version first). `InstallRoute` picks the route; TVs with none
+  report `needs_device_owner`. Failed installs retry with a
   back-off from 5 minutes to 6 hours. It reports to `/device/apps/report` whenever a state changes,
   including apps added or removed by hand. `AppPlan` holds the decisions and is unit tested. The
   home screen shows the hotel's installed apps in its order, with dashboard icons from `MediaCache`.
 
 - `ota`: `OtaManager` follows `config.ota`. Inside the campaign's window (in the hotel's time zone),
-  only while the home screen is in front (`homeVisible`, set by `LauncherActivity`) and only as
-  device owner, it downloads the build through `ApkDownloader` (shared with `AppManager`), checks it
+  only while the home screen is in front (`homeVisible`, set by `LauncherActivity`) and only by a
+  silent `InstallRoute` (device owner, `LocalAdb`, or a self-update on Android 12+), it downloads the build through `ApkDownloader` (shared with `AppManager`), checks it
   and installs it over itself through `PackageGateway`. Android then restarts the launcher;
   `BootReceiver` (`MY_PACKAGE_REPLACED`) brings the fleet connection back, and the new version
   reports `updated` and sends its version code in heartbeats. Failures retry with the same back-off

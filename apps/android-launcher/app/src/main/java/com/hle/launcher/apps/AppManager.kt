@@ -29,7 +29,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Keeps the TV's apps in line with its hotel: downloads and installs the version the hotel rolls
- * out (device owner only), and reports what is installed so staff can see each TV's state.
+ * out (as device owner, or through adb on the TV itself), and reports what is installed so staff
+ * can see each TV's state.
  */
 class AppManager(
     context: Context,
@@ -37,10 +38,11 @@ class AppManager(
     private val credentials: CredentialStore,
     private val factory: ApiClientFactory,
     private val config: Flow<DeviceConfig?>,
+    private val localAdb: LocalAdb,
     private val deviceOwner: () -> Boolean,
 ) {
     private val app = context.applicationContext
-    private val packages = PackageGateway(app)
+    private val packages = PackageGateway(app, localAdb)
     private val downloader = ApkDownloader(credentials, factory, File(app.filesDir, "apps"))
     private val mutex = Mutex()
     private var apps: List<DeviceConfig.App> = emptyList()
@@ -85,11 +87,17 @@ class AppManager(
     /** Installs what is due and reports; safe to call often. */
     suspend fun sync(): Unit = mutex.withLock {
         refreshInstalled()
-        val owner = runCatching(deviceOwner).getOrDefault(false)
-        report(owner)
-        for (target in AppPlan.toInstall(apps, installedState.value, owner, failures, System.currentTimeMillis())) {
+        val route = InstallRoute.choose(
+            deviceOwner = runCatching(deviceOwner).getOrDefault(false),
+            localAdb = localAdb.allowed,
+            selfUpdate = false,
+            ownPackage = false,
+        )
+        val canInstall = route.silent
+        report(canInstall)
+        for (target in AppPlan.toInstall(apps, installedState.value, canInstall, failures, System.currentTimeMillis())) {
             val error = try {
-                installOne(target, owner)
+                installOne(target, canInstall, route)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -104,25 +112,25 @@ class AppManager(
                 failures[target.packageName] = InstallFailure(target.release!!.id, error, (previous?.attempts ?: 0) + 1, System.currentTimeMillis())
             }
             refreshInstalled()
-            report(owner)
+            report(canInstall)
         }
         downloader.clear()
     }
 
     /** Returns null on success, else why it failed. */
-    private suspend fun installOne(target: DeviceConfig.App, owner: Boolean): String? {
+    private suspend fun installOne(target: DeviceConfig.App, canInstall: Boolean, route: InstallRoute): String? {
         val release = target.release ?: return null
         inProgress[target.packageName] = AppState.DOWNLOADING
-        report(owner)
+        report(canInstall)
         val apk = downloader.download(release) ?: return "Could not download version ${release.versionName.ifEmpty { release.versionCode.toString() }}"
         inProgress[target.packageName] = AppState.INSTALLING
-        report(owner)
+        report(canInstall)
         try {
             if (AppPlan.actionFor(target, installedState.value[target.packageName]) == InstallAction.DOWNGRADE) {
-                val removed = packages.uninstall(target.packageName)
+                val removed = packages.uninstall(target.packageName, route)
                 if (!removed.ok) return "Could not remove the newer version to roll back: ${removed.message}"
             }
-            val result = packages.install(apk, target.packageName)
+            val result = packages.install(apk, target.packageName, route)
             return if (result.ok) null else result.message ?: "Android refused the app"
         } finally {
             withContext(Dispatchers.IO) { apk.delete() }
@@ -133,8 +141,8 @@ class AppManager(
         installedState.value = withContext(Dispatchers.IO) { packages.installed(apps.map { it.packageName }) }
     }
 
-    private suspend fun report(owner: Boolean) {
-        val body = AppPlan.report(apps, installedState.value, owner, inProgress, failures)
+    private suspend fun report(canInstall: Boolean) {
+        val body = AppPlan.report(apps, installedState.value, canInstall, inProgress, failures)
         if (body == lastReport) return
         val c = credentials.current() ?: return
         try {

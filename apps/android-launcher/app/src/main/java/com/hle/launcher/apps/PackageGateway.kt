@@ -20,11 +20,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 data class PackageResult(val ok: Boolean, val message: String?)
 
 /**
- * Installs and removes apps through PackageInstaller. Android commits without asking only when
- * the launcher is device owner; otherwise it wants the user to confirm, which a guest TV cannot
- * do, so such sessions are abandoned and reported.
+ * Installs and removes apps by the [InstallRoute] the TV allows: PackageInstaller as device owner
+ * (or for the launcher's own update on Android 12+), or adb on the TV itself. When PackageInstaller
+ * wants someone to confirm, which a guest TV cannot do, the session is abandoned and reported.
  */
-class PackageGateway(context: Context) {
+class PackageGateway(context: Context, private val localAdb: LocalAdb) {
     private val app = context.applicationContext
     private val pm = app.packageManager
     private val installer = pm.packageInstaller
@@ -41,7 +41,13 @@ class PackageGateway(context: Context) {
         }
     }.toMap()
 
-    suspend fun install(apk: File, packageName: String): PackageResult {
+    suspend fun install(apk: File, packageName: String, route: InstallRoute): PackageResult = when (route) {
+        InstallRoute.LOCAL_ADB -> localAdb.install(apk)
+        InstallRoute.NONE -> PackageResult(false, AppPlan.NEEDS_SETUP_MESSAGE)
+        InstallRoute.DEVICE_OWNER, InstallRoute.SELF_UPDATE -> sessionInstall(apk, packageName)
+    }
+
+    private suspend fun sessionInstall(apk: File, packageName: String): PackageResult {
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(packageName)
             setSize(apk.length())
@@ -69,7 +75,8 @@ class PackageGateway(context: Context) {
     }
 
     /** Removes an app; needed before installing an older version. App data is lost. */
-    suspend fun uninstall(packageName: String): PackageResult = await { sender -> installer.uninstall(packageName, sender) }
+    suspend fun uninstall(packageName: String, route: InstallRoute): PackageResult =
+        if (route == InstallRoute.LOCAL_ADB) localAdb.uninstall(packageName) else await { sender -> installer.uninstall(packageName, sender) }
 
     private suspend fun await(start: (android.content.IntentSender) -> Unit): PackageResult {
         val token = nextToken.incrementAndGet()
@@ -104,8 +111,8 @@ class PackageResultReceiver : BroadcastReceiver() {
         val token = intent.getIntExtra(PackageGateway.EXTRA_TOKEN, -1)
         val result = when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_SUCCESS -> PackageResult(true, null)
-            // Not device owner: Android wants the guest to confirm. Never shown on a hotel TV.
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> PackageResult(false, AppPlan.NEEDS_OWNER_MESSAGE)
+            // Android wants the guest to confirm. Never shown on a hotel TV.
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> PackageResult(false, AppPlan.NEEDS_SETUP_MESSAGE)
             else -> PackageResult(false, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Android refused the app (status $status)")
         }
         PackageGateway.deliver(token, result)
