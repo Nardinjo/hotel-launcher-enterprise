@@ -76,7 +76,10 @@ refresh tokens, API keys, TV secrets and recovery codes are never stored, only t
 
 - Only staff with `remote.assist` can start or watch a session, and only on TVs in their hotels.
   Front desk staff do not have it by default.
-- When the TV's room has a checked-in guest, the TV asks the guest first. The prompt has Decline
+- When the TV's room has a checked-in guest, the TV asks the guest first, once per stay: after the
+  guest allowed it, later sessions and screenshots on that TV start at once (consent
+  `granted_earlier`, with the on-screen notice as usual) until a new guest checks in. A declined
+  prompt is not remembered. The TV asks again after the next check-in. The prompt has Decline
   focused, so a stray OK press does not grant access, and it declines on its own after 60 seconds.
 - While a session is live the TV shows a notice naming the staff member, over every app when the
   accessibility service is on, otherwise on the hotel's own screens (the only ones staff can see
@@ -87,12 +90,12 @@ refresh tokens, API keys, TV secrets and recovery codes are never stored, only t
 - The accessibility service is off unless the hotel turns it on during provisioning, and does
   nothing outside a session.
 - Screenshots ("See the screen now") need `remote.assist` and the TV's hotel. They are refused while
-  a guest is checked in, unless that guest allowed a remote assistance session that is still live.
+  a guest is checked in, unless that guest allowed remote assistance on the TV during their stay.
   The picture goes to the person who asked and is never stored; each one is recorded in the audit
   log as `assist.screenshot`.
 - On TVs where the launcher has adb access (Allow self-updates) and no accessibility service, staff
-  in a session the guest allowed can see other apps, while the session notice shows only on the
-  hotel's own screens.
+  in a session the guest allowed can see and drive other apps (keys go through `input keyevent`),
+  while the session notice shows only on the hotel's own screens.
 
 ## Guest messages
 

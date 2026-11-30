@@ -110,7 +110,7 @@ function AssistButton({ device }: { device: Device }) {
         Remote assistance
       </Button>
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-        {online ? 'See the screen and use the remote. A checked-in guest is asked first.' : 'Available when the TV is online.'}
+        {online ? 'See the screen and use the remote. A checked-in guest is asked first, once per stay.' : 'Available when the TV is online.'}
       </Typography>
       {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
     </Box>

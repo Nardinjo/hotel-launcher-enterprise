@@ -128,6 +128,47 @@ class LocalAdb(context: Context, private val scope: CoroutineScope) : SelfUpdate
         }
     }
 
+    /** Kept open during remote assistance, so key presses do not each connect again. */
+    private var keyConnection: Dadb? = null
+
+    /**
+     * Presses a remote key through adb (`input keyevent`), which works in every app like the real
+     * remote. False when adb is not allowed, busy with an install, or fails.
+     */
+    suspend fun pressKey(keyCode: Int): Boolean {
+        if (!allowed || !lock.tryLock()) return false
+        try {
+            return withContext(Dispatchers.IO) {
+                for (attempt in 1..2) {
+                    try {
+                        val adb = keyConnection ?: open(KEY_TIMEOUT_MS).also { keyConnection = it }
+                        return@withContext adb.shell("input keyevent $keyCode").exitCode == 0
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: AdbAuthException) {
+                        closeKeyConnection()
+                        setAllowed(false)
+                        return@withContext false
+                    } catch (e: Exception) {
+                        // A connection left idle may have been closed by the TV: connect again once.
+                        closeKeyConnection()
+                        if (attempt == 2) Log.w(TAG, "Key press through adb failed: ${e.message}")
+                    }
+                }
+                false
+            }
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    /** Closes the connection kept for key presses, when remote assistance ends. */
+    fun closeKeyConnection() {
+        val adb = keyConnection ?: return
+        keyConnection = null
+        runCatching { adb.close() }
+    }
+
     /** Checks the key is still allowed (quickly, so no question waits on screen), then runs [block]. */
     private suspend fun withAdb(block: (Dadb) -> PackageResult): PackageResult {
         if (!supported) return PackageResult(false, AppPlan.NEEDS_SETUP_MESSAGE)
@@ -212,6 +253,7 @@ class LocalAdb(context: Context, private val scope: CoroutineScope) : SelfUpdate
         /** Streaming and optimising a large APK. */
         const val INSTALL_TIMEOUT_MS = 10 * 60_000
         const val SCREENCAP_TIMEOUT_MS = 10_000
+        const val KEY_TIMEOUT_MS = 5_000
         const val PNG_HEADER_BYTES = 8
         const val KEEP_ALIVE_MS = 20 * 60 * 60_000L
         const val CHECK_INTERVAL_MS = 60 * 60_000L

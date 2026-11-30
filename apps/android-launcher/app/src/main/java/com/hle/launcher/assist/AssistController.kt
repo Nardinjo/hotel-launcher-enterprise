@@ -6,6 +6,7 @@ import android.os.Build
 import android.util.Base64
 import android.util.Log
 import com.hle.launcher.R
+import com.hle.launcher.apps.LocalAdb
 import io.socket.client.Ack
 import io.socket.client.Socket
 import kotlinx.coroutines.CoroutineScope
@@ -40,7 +41,7 @@ class AssistController(
     private val capturer: ScreenCapturer,
     private val keys: KeyPresser,
     private val logs: LogCollector,
-    private val adbAllowed: () -> Boolean = { false },
+    private val adb: LocalAdb,
 ) {
     private val app = context.applicationContext
     private val _session = MutableStateFlow<AssistSessionState?>(null)
@@ -77,6 +78,7 @@ class AssistController(
         streamJob = null
         noticeJob = null
         if (_session.value != null) Log.i(TAG, "Remote assistance ended")
+        adb.closeKeyConnection()
         _session.value = null
         scope.launch(Dispatchers.Main) {
             AssistAccessibilityService.current?.hideNotice()
@@ -174,7 +176,7 @@ class AssistController(
     }
 
     private fun currentReach(): AssistReach =
-        AssistPlan.reach(AssistAccessibilityService.current != null, Build.VERSION.SDK_INT, adbAllowed())
+        AssistPlan.reach(AssistAccessibilityService.current != null, Build.VERSION.SDK_INT, adb.allowed)
 
     /** Staff asked for one picture of the screen. The server only asks when no guest is checked in, or the guest allowed a session. */
     private fun onScreenshot(message: JSONObject?, ack: Ack?) {
@@ -208,8 +210,15 @@ class AssistController(
             current == null || current.id != message?.optString("sessionId") -> ack.call(answer(false, "No assistance session on this TV"))
             !current.active -> ack.call(answer(false, "Waiting for the guest to allow it"))
             key == null -> ack.call(answer(false, "Unknown key"))
-            else -> scope.launch(Dispatchers.Main) {
-                val error = runCatching { keys.press(key) }.getOrElse { it.message ?: "The key could not be pressed" }
+            else -> scope.launch {
+                // A real key press through adb works in every app; otherwise the launcher's own ways.
+                if (AssistPlan.viaAdb(key, adb.allowed) && adb.pressKey(key.keyCode)) {
+                    ack.call(answer(true))
+                    return@launch
+                }
+                val error = withContext(Dispatchers.Main) {
+                    runCatching { keys.press(key) }.getOrElse { it.message ?: "The key could not be pressed" }
+                }
                 ack.call(answer(error == null, error))
             }
         }

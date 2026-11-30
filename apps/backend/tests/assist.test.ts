@@ -208,12 +208,29 @@ describe('Remote assistance', () => {
     tv.socket.close();
     expect((await gone).endReason).toBe('tv_disconnected');
 
-    // A declined prompt ends the next session.
+    // The same guest is not asked again.
     const tv2 = await connectTv(reg);
+    const again = (await start(reg.deviceId).expect(201)).body as AssistSession;
+    expect(again).toMatchObject({ status: 'active', consent: 'granted_earlier' });
+    expect(tv2.starts.at(-1)!.needsConsent).toBe(false);
+    await api().post(`/api/v1/assist/sessions/${again.id}/end`).set(auth(token)).expect(200);
+
+    // A new guest is asked again; a declined prompt ends the session.
+    const rooms = `/api/v1/hotels/${hotel.id}/rooms/${roomId}`;
+    await api().post(`${rooms}/check-in`).set(auth(token)).send({ guestName: 'Ana Guest' }).expect((r) => expect(r.status).toBeLessThan(300));
     const s2 = (await start(reg.deviceId).expect(201)).body as AssistSession;
+    expect(s2).toMatchObject({ status: 'waiting_consent', consent: 'pending' });
     tv2.socket.emit('assistConsent', { sessionId: s2.id, granted: false });
     await until(async () => (await session(s2.id)).status === 'ended');
     expect(await session(s2.id)).toMatchObject({ consent: 'declined', endReason: 'declined' });
+    // Declining is not remembered: the next session asks again.
+    const s3 = (await start(reg.deviceId).expect(201)).body as AssistSession;
+    expect(s3.status).toBe('waiting_consent');
+    tv2.socket.emit('assistConsent', { sessionId: s3.id, granted: true });
+    await until(async () => (await session(s3.id)).status === 'active');
+    await api().post(`/api/v1/assist/sessions/${s3.id}/end`).set(auth(token)).expect(200);
+    expect(((await start(reg.deviceId).expect(201)).body as AssistSession).consent).toBe('granted_earlier');
+    await api().post(`${rooms}/check-out`).set(auth(token)).send({}).expect((r) => expect(r.status).toBeLessThan(300));
     await db('rooms').where({ id: roomId }).update({ occupied: false });
   });
 
@@ -248,11 +265,14 @@ describe('Remote assistance', () => {
     await until(async () => (await session(s.id)).status === 'active');
     expect((await screenshot(reg.deviceId)).status).toBe(200);
     await api().post(`/api/v1/assist/sessions/${s.id}/end`).set(auth(token)).expect(200);
+    // The guest allowed help during this stay, so screenshots keep working until a new guest checks in.
+    expect((await screenshot(reg.deviceId)).status).toBe(200);
+    await api().post(`/api/v1/hotels/${hotel.id}/rooms/${room}/check-in`).set(auth(token)).send({ guestName: 'New Guest' }).expect((r) => expect(r.status).toBeLessThan(300));
     expect((await screenshot(reg.deviceId)).status).toBe(409);
-    expect(tv.screenshots).toHaveLength(5);
+    expect(tv.screenshots).toHaveLength(6);
 
     const audit = (await api().get('/api/v1/audit-logs?pageSize=200').set(auth(token)).expect(200)).body as { data: { action: string }[] };
-    expect(audit.data.filter((a) => a.action === 'assist.screenshot')).toHaveLength(3);
+    expect(audit.data.filter((a) => a.action === 'assist.screenshot')).toHaveLength(4);
   });
 
   it('keeps sessions to staff with remote assistance and their hotels', async () => {

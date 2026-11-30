@@ -70,12 +70,20 @@ object AssistPlan {
     /**
      * Without the assistance accessibility service the launcher can only show and drive its own
      * screens. With it, keys reach other apps, and on Android 11+ the whole screen is visible.
-     * The launcher's own adb access ("Allow self-updates") also shows the whole screen.
+     * The launcher's own adb access ("Allow self-updates") also shows the whole screen and presses
+     * keys in every app.
      */
     fun reach(accessibilityConnected: Boolean, sdk: Int, adbAllowed: Boolean = false): AssistReach = AssistReach(
         screen = if ((accessibilityConnected && sdk >= SCREENSHOT_SDK) || adbAllowed) Reach.FULL else Reach.LAUNCHER,
-        keys = if (accessibilityConnected) Reach.FULL else Reach.LAUNCHER,
+        keys = if (accessibilityConnected || adbAllowed) Reach.FULL else Reach.LAUNCHER,
     )
+
+    /**
+     * Whether a key goes through the launcher's adb access, as a real remote press that works in
+     * every app (arrows, OK, menu, back...). Volume stays with Android's audio controls.
+     */
+    fun viaAdb(key: AssistKey, adbAllowed: Boolean): Boolean =
+        adbAllowed && key != AssistKey.VOLUME_UP && key != AssistKey.VOLUME_DOWN && key != AssistKey.MUTE
 
     fun route(key: AssistKey, launcherInFront: Boolean, accessibilityConnected: Boolean): KeyRoute = when {
         key == AssistKey.VOLUME_UP || key == AssistKey.VOLUME_DOWN || key == AssistKey.MUTE -> KeyRoute.Volume(key.keyCode)

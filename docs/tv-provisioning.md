@@ -133,15 +133,15 @@ accessibility services set the same way, so include them in the list (separated 
 uses any. In a session, the web admin shows what the TV can currently share.
 
 TVs where the launcher has its own adb access (**Allow self-updates**, see above) also share the
-whole screen, whatever app is showing, on any Android version from 8. Keys outside the hotel's
-screens still need the assistance service.
+whole screen, whatever app is showing, on any Android version from 8, and staff's key presses
+(arrows, OK, menu, back) work in every app like the real remote.
 
 ### Screenshots
 
 **See the screen now** on a TV's page in the web admin shows a picture of what the TV has on screen
 at that moment, with a Download button. It reaches the same screens as remote assistance. While a
-guest is checked in to the TV's room it is refused, unless the guest allowed a remote assistance
-session that is still live. TVs need a Hotel Launcher released after 1.1.6; older ones do not answer.
+guest is checked in to the TV's room it is refused, unless the guest allowed remote assistance on
+that TV during their stay. TVs need a Hotel Launcher released after 1.1.6; older ones do not answer.
 
 ## Signage and screensaver
 

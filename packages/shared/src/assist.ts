@@ -10,8 +10,11 @@ export type AssistKey = (typeof ASSIST_KEYS)[number];
 export const ASSIST_STATUSES = ['waiting_consent', 'active', 'ended'] as const;
 export type AssistStatus = (typeof ASSIST_STATUSES)[number];
 
-/** Guest consent is asked for when the TV's room is occupied. */
-export type AssistConsent = 'not_needed' | 'pending' | 'granted' | 'declined';
+/**
+ * Guest consent is asked for when the TV's room is occupied. Once the guest allowed a session,
+ * later sessions in the same stay start at once (`granted_earlier`).
+ */
+export type AssistConsent = 'not_needed' | 'pending' | 'granted' | 'granted_earlier' | 'declined';
 
 export const ASSIST_END_REASONS = ['ended_by_staff', 'declined', 'consent_timeout', 'tv_disconnected', 'tv_unreachable', 'time_limit', 'ended_on_tv'] as const;
 export type AssistEndReason = (typeof ASSIST_END_REASONS)[number];

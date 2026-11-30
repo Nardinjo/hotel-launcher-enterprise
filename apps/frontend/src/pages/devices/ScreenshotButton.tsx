@@ -34,7 +34,7 @@ export function ScreenshotButton({ device }: { device: Device }) {
         See the screen now
       </Button>
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-        {online ? 'A picture of what the TV is showing. Not while a guest is checked in, unless they allowed remote assistance.' : 'Available when the TV is online.'}
+        {online ? 'A picture of what the TV is showing. Not while a guest is checked in, unless they allowed remote assistance during their stay.' : 'Available when the TV is online.'}
       </Typography>
       {error && !open && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
       <Dialog open={open && !!shot} onClose={() => setOpen(false)} maxWidth="lg" fullWidth>

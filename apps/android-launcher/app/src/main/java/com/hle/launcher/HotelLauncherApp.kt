@@ -103,7 +103,7 @@ class AppContainer(app: Application) {
         capturer = ScreenCapturer(activityTracker, localAdb),
         keys = KeyPresser(app, activityTracker, deviceControls),
         logs = LogCollector(),
-        adbAllowed = { localAdb.allowed },
+        adb = localAdb,
     )
     val fleetConnection = FleetConnection(
         scope = appScope,

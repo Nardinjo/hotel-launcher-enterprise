@@ -26,6 +26,8 @@ import { eventBus } from '../realtime/event-bus.js';
 import { AssistRepository, type AssistListFilter, type AssistSessionListRow } from '../repositories/assist.repository.js';
 import { DeviceRepository } from '../repositories/device.repository.js';
 import { RoomRepository } from '../repositories/room.repository.js';
+import { StayRepository } from '../repositories/stay.repository.js';
+import type { RoomRow } from '../models/fleet.model.js';
 import { Errors } from '../utils/errors.js';
 import { nowIso, parseJson, toIso, toIsoRequired } from '../utils/time.js';
 import { auditService } from './audit.service.js';
@@ -117,7 +119,8 @@ export class AssistService {
     }
     if (!deviceGateway.isConnected(deviceId)) throw Errors.conflict('The TV is offline, so it cannot be reached right now');
     const room = device.room_id ? await new RoomRepository().findById(device.room_id) : undefined;
-    const needsConsent = Boolean(room?.occupied);
+    const allowedEarlier = room?.occupied ? await this.guestAllowedThisStay(deviceId, room) : false;
+    const needsConsent = Boolean(room?.occupied) && !allowedEarlier;
     const id = randomUUID();
     await db.transaction(async (trx) => {
       await new AssistRepository(trx).insert({
@@ -126,7 +129,7 @@ export class AssistService {
         hotel_id: device.hotel_id,
         started_by: actor.ctx.actorId,
         status: needsConsent ? 'waiting_consent' : 'active',
-        consent: needsConsent ? 'pending' : 'not_needed',
+        consent: needsConsent ? 'pending' : allowedEarlier ? 'granted_earlier' : 'not_needed',
         started_at: nowIso(),
         ended_at: null,
         end_reason: null,
@@ -135,7 +138,7 @@ export class AssistService {
         logs: null,
         logs_collected_at: null,
       });
-      await auditService.record(actor.ctx, { action: 'assist.start', entityType: 'device', entityId: deviceId, metadata: { sessionId: id, needsConsent } }, trx);
+      await auditService.record(actor.ctx, { action: 'assist.start', entityType: 'device', entityId: deviceId, metadata: { sessionId: id, needsConsent, allowedEarlier } }, trx);
     });
     const staffName = ((await db('users').where({ id: actor.ctx.actorId }).first('full_name')) as { full_name: string } | undefined)?.full_name ?? 'Hotel staff';
     const message: AssistStartMessage = { sessionId: id, staffName, needsConsent, consentSeconds: ASSIST_CONSENT_SECONDS };
@@ -165,8 +168,19 @@ export class AssistService {
   }
 
   /**
+   * Whether the guest in this room already allowed help on this TV during their stay, so they are
+   * not asked again. The stay starts at check-in; a room marked occupied without a check-in counts
+   * from its last change.
+   */
+  private async guestAllowedThisStay(deviceId: string, room: RoomRow): Promise<boolean> {
+    const stay = await new StayRepository().findOpen(room.id);
+    const since = toIsoRequired(stay?.checked_in_at ?? room.updated_at);
+    return this.repo.guestAllowedSince(deviceId, since);
+  }
+
+  /**
    * One picture of what the TV shows right now. Not while a guest is checked in, unless the guest
-   * already allowed a remote assistance session that is still going: they are asked first there.
+   * already allowed remote assistance on this TV during their stay: they are asked there.
    */
   async screenshot(actor: Actor, deviceId: string): Promise<AssistScreenshot> {
     const device = await new DeviceRepository().findById(deviceId);
@@ -174,11 +188,8 @@ export class AssistService {
     assertHotelAccess(actor.hotelScope, device.hotel_id, 'Device');
     if (!deviceGateway.isConnected(deviceId)) throw Errors.conflict('The TV is offline, so it cannot be reached right now');
     const room = device.room_id ? await new RoomRepository().findById(device.room_id) : undefined;
-    if (room?.occupied) {
-      const open = await this.repo.openForDevice(deviceId);
-      if (open?.status !== 'active') {
-        throw Errors.conflict(`A guest is checked in to room ${room.number}, so a screenshot needs their permission. Use Remote assistance, which asks the guest first.`);
-      }
+    if (room?.occupied && !(await this.guestAllowedThisStay(deviceId, room))) {
+      throw Errors.conflict(`A guest is checked in to room ${room.number}, so a screenshot needs their permission. Use Remote assistance, which asks the guest first.`);
     }
     const staffName = ((await db('users').where({ id: actor.ctx.actorId }).first('full_name')) as { full_name: string } | undefined)?.full_name ?? 'Hotel staff';
     const message: AssistScreenshotMessage = { staffName };
