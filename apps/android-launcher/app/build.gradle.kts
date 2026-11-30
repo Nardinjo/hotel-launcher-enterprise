@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 android {
@@ -59,8 +60,11 @@ android {
     }
 }
 
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
+// The Room plugin gives each build variant its own schema output and copies it here afterwards.
+// (A shared KSP schemaLocation let the debug and release builds read each other's half-written
+// schema file when Gradle ran them in parallel.)
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 dependencies {
