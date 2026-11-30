@@ -90,7 +90,11 @@ launcher forward at boot and when the screen turns on; `home/SecretKeys` is the 
 opens server settings once guests no longer see them. `alarm/WakeUpAlarms` arms the room's alarm with
 `AlarmManager.setAlarmClock` (re-armed on every configuration), and `AlarmRingActivity` wakes the
 screen and plays the hotel's music with a rising volume; `AlarmPlan` holds the timing rules.
-`StreamingPlan` picks the installed apps the Streaming card lists.
+`StreamingPlan` picks the installed apps the Streaming card lists. With the theme layout
+`photo_tiles`, `home/MenuCardAdapter` draws the menu as large photo tiles (`item_photo_tile.xml`)
+instead of small cards. `welcome/OpeningActivity` shows the hotel's logo or name at power-on before
+the welcome screen (`OpeningPlan`), `cast/CastActivity` explains casting from a phone (`CastPlan`),
+and guide pages draw a tile's QR codes with `ui/QrCode`.
 
 Usage lives in `analytics/`: the live TV player tells `ViewingTracker` when a picture is up and when
 it stops (channel change, leaving the player, a playback error), which records sessions of 10 seconds

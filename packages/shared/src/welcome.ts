@@ -45,6 +45,11 @@ export const WELCOME_LIMITS = {
   extension: 20,
   location: 120,
   introSeconds: { min: 5, max: 600 },
+  /** QR codes on one tile's page, e.g. "Book a table" and "Full menu". */
+  tileLinks: 2,
+  url: 500,
+  openingSeconds: { min: 2, max: 10 },
+  tagline: 60,
 } as const;
 
 export interface WelcomeTileItem {
@@ -65,6 +70,34 @@ export interface WelcomeTile {
   imageAssetId: string | null;
   /** Menu or price list, e.g. room service dishes or spa treatments. */
   items: WelcomeTileItem[];
+  /** QR codes on the tile's page that open a web address on the guest's phone. */
+  links: WelcomeTileLink[];
+}
+
+/** A QR code on a tile's page, e.g. "Book a table": the guest scans it and the address opens on their phone. */
+export interface WelcomeTileLink {
+  id: string;
+  /** Show or hide the code on the TV without deleting it. */
+  enabled: boolean;
+  label: Translations;
+  /** https:// address the code opens. */
+  url: string;
+}
+
+/** A web address a QR code may carry: http(s) only, so a code never opens something else on the phone. */
+export const isLinkUrl = (url: string): boolean => /^https?:\/\/[^\s/$.?#][^\s]*$/i.test(url.trim());
+
+/** The short screen with the hotel's name (and logo) when the TV is switched on. */
+export interface OpeningSettings {
+  enabled: boolean;
+  /** Line under the name, e.g. "Hotel & Spa". */
+  tagline: Translations;
+  seconds: number;
+}
+
+/** The "Cast to this TV" card: how guests show their own phone's videos with the TV's built-in Chromecast. */
+export interface CastSettings {
+  enabled: boolean;
 }
 
 export interface WelcomePromotion {
@@ -107,6 +140,8 @@ export interface WelcomeScreenSettings {
   alarm: AlarmSettings;
   /** The Streaming card: apps installed on the TV, such as Netflix or YouTube. */
   streaming: StreamingSettings;
+  opening: OpeningSettings;
+  cast: CastSettings;
 }
 
 /** An Android app by its package name; the label is what guests see (empty uses the TV's own name). */
@@ -172,6 +207,7 @@ export const DEFAULT_WELCOME_TILES: WelcomeTile[] = (['about', 'hotel_info', 'di
   body: {},
   imageAssetId: null,
   items: [],
+  links: [],
 }));
 
 export const DEFAULT_WELCOME_SETTINGS: WelcomeScreenSettings = {
@@ -194,6 +230,8 @@ export const DEFAULT_WELCOME_SETTINGS: WelcomeScreenSettings = {
   languageSwitcher: { enabled: true },
   alarm: { enabled: true, soundAssetId: null, volumePercent: 60, snoozeMinutes: 9, ringMinutes: 10 },
   streaming: { enabled: true, apps: KNOWN_STREAMING_APPS.slice(0, 5), showOtherApps: true, hiddenPackages: [] },
+  opening: { enabled: false, tagline: {}, seconds: 4 },
+  cast: { enabled: false },
 };
 
 /** A media file the welcome screen uses, as the web admin shows it. */
@@ -263,6 +301,8 @@ export interface DeviceWelcomeTile {
   body: Translations;
   imageUrl: string | null;
   items: WelcomeTileItem[];
+  /** Shown QR codes only, with a label in each offered language. */
+  links: { id: string; label: Translations; url: string }[];
 }
 
 export interface DeviceWelcomePromotion extends Omit<WelcomePromotion, 'enabled' | 'imageAssetId'> {
@@ -299,6 +339,10 @@ export interface DeviceWelcome {
   alarm: { soundUrl: string | null; volumePercent: number; snoozeMinutes: number; ringMinutes: number } | null;
   /** Null when the Streaming card is off. */
   streaming: { apps: StreamingApp[]; showOtherApps: boolean; hiddenPackages: string[] } | null;
+  /** Null when the opening screen is off. The TV shows the hotel's logo or name over it. */
+  opening: { tagline: Translations; seconds: number } | null;
+  /** Show the "Cast to this TV" card. */
+  cast: boolean;
 }
 
 export interface DeviceMeal {
@@ -401,7 +445,7 @@ export function translate(t: Translations | undefined, language: string, fallbac
 
 // ---- Built-in words ----
 
-export interface WelcomeLabels extends MenuLabels {
+export interface WelcomeLabels extends MenuLabels, CastLabels {
   welcome: string;
   room: string;
   wifi: string;
@@ -461,6 +505,41 @@ export interface MenuLabels {
   streaming: string;
 }
 
+/** Words of the "Cast to this TV" card and screen. */
+export interface CastLabels {
+  castToTv: string;
+  castHeadline: string;
+  castStepWifi: string;
+  castStepWifiText: string;
+  castStepApp: string;
+  castStepAppText: string;
+  castStepTap: string;
+  /** Followed by the TV's name as phones list it. */
+  castStepTapText: string;
+  scanWithPhone: string;
+}
+
+const C = (castToTv: string, castHeadline: string, castStepWifi: string, castStepWifiText: string, castStepApp: string, castStepAppText: string, castStepTap: string, castStepTapText: string, scanWithPhone: string): CastLabels =>
+  ({ castToTv, castHeadline, castStepWifi, castStepWifiText, castStepApp, castStepAppText, castStepTap, castStepTapText, scanWithPhone });
+
+const CAST_LABELS: Record<string, CastLabels> = {
+  en: C('Cast to this TV', 'Watch your own shows on the big screen', 'Join the hotel Wi-Fi', 'Scan the code with your phone camera.', 'Open your app', 'Netflix, YouTube, your photos and more.', 'Tap the cast button', 'Choose this TV:', 'Scan with your phone camera'),
+  ar: C('البث إلى هذا التلفاز', 'شاهد برامجك على الشاشة الكبيرة', 'اتصل بشبكة واي فاي الفندق', 'امسح الرمز بكاميرا هاتفك.', 'افتح تطبيقك', 'Netflix وYouTube وصورك والمزيد.', 'اضغط زر البث', 'اختر هذا التلفاز:', 'امسح بكاميرا هاتفك'),
+  it: C('Trasmetti su questa TV', 'Guarda i tuoi programmi sul grande schermo', "Connettiti al Wi-Fi dell'hotel", 'Inquadra il codice con la fotocamera del telefono.', 'Apri la tua app', 'Netflix, YouTube, le tue foto e altro.', 'Tocca il pulsante Trasmetti', 'Scegli questa TV:', 'Inquadra con la fotocamera del telefono'),
+  fr: C('Caster sur cette TV', 'Regardez vos programmes sur grand écran', "Connectez-vous au Wi-Fi de l'hôtel", "Scannez le code avec l'appareil photo de votre téléphone.", 'Ouvrez votre application', 'Netflix, YouTube, vos photos et plus encore.', 'Touchez le bouton Caster', 'Choisissez cette TV :', "Scannez avec l'appareil photo de votre téléphone"),
+  de: C('Auf diesen Fernseher streamen', 'Ihre eigenen Sendungen auf dem großen Bildschirm', 'Mit dem Hotel-WLAN verbinden', 'Scannen Sie den Code mit der Handykamera.', 'Ihre App öffnen', 'Netflix, YouTube, Ihre Fotos und mehr.', 'Auf das Cast-Symbol tippen', 'Diesen Fernseher wählen:', 'Mit der Handykamera scannen'),
+  es: C('Enviar a esta TV', 'Disfruta de tus series en la pantalla grande', 'Conéctate al Wi-Fi del hotel', 'Escanea el código con la cámara del móvil.', 'Abre tu aplicación', 'Netflix, YouTube, tus fotos y más.', 'Toca el botón de enviar', 'Elige esta TV:', 'Escanea con la cámara del móvil'),
+  sq: C('Transmeto në këtë TV', 'Shiko emisionet e tua në ekranin e madh', 'Lidhu me Wi-Fi e hotelit', 'Skano kodin me kamerën e telefonit.', 'Hap aplikacionin', 'Netflix, YouTube, fotot e tua dhe më shumë.', 'Shtyp butonin e transmetimit', 'Zgjidh këtë TV:', 'Skano me kamerën e telefonit'),
+  tr: C('Bu TV’ye yayınla', 'Kendi programlarınızı büyük ekranda izleyin', 'Otel Wi-Fi ağına bağlanın', 'Kodu telefonunuzun kamerasıyla tarayın.', 'Uygulamanızı açın', 'Netflix, YouTube, fotoğraflarınız ve daha fazlası.', 'Yayınla düğmesine dokunun', 'Bu TV’yi seçin:', 'Telefonunuzun kamerasıyla tarayın'),
+  ru: C('Трансляция на этот телевизор', 'Смотрите свои передачи на большом экране', 'Подключитесь к Wi-Fi отеля', 'Отсканируйте код камерой телефона.', 'Откройте приложение', 'Netflix, YouTube, ваши фото и многое другое.', 'Нажмите кнопку трансляции', 'Выберите этот телевизор:', 'Отсканируйте камерой телефона'),
+  zh: C('投屏到这台电视', '在大屏幕上观看您自己的节目', '连接酒店 Wi-Fi', '用手机相机扫描二维码。', '打开您的应用', 'Netflix、YouTube、您的照片等。', '点按投屏按钮', '选择这台电视：', '用手机相机扫描'),
+  pt: C('Transmitir para esta TV', 'Veja seus programas na tela grande', 'Conecte-se ao Wi-Fi do hotel', 'Leia o código com a câmera do celular.', 'Abra seu aplicativo', 'Netflix, YouTube, suas fotos e mais.', 'Toque no botão de transmitir', 'Escolha esta TV:', 'Leia com a câmera do celular'),
+  nl: C('Casten naar deze tv', 'Bekijk uw eigen programma’s op het grote scherm', 'Verbind met de hotelwifi', 'Scan de code met de camera van uw telefoon.', 'Open uw app', 'Netflix, YouTube, uw foto’s en meer.', 'Tik op de castknop', 'Kies deze tv:', 'Scan met de camera van uw telefoon'),
+  el: C('Μετάδοση σε αυτή την τηλεόραση', 'Δείτε τις δικές σας εκπομπές στη μεγάλη οθόνη', 'Συνδεθείτε στο Wi-Fi του ξενοδοχείου', 'Σαρώστε τον κωδικό με την κάμερα του κινητού.', 'Ανοίξτε την εφαρμογή σας', 'Netflix, YouTube, οι φωτογραφίες σας και άλλα.', 'Πατήστε το κουμπί μετάδοσης', 'Επιλέξτε αυτή την τηλεόραση:', 'Σαρώστε με την κάμερα του κινητού'),
+  ja: C('このテレビにキャスト', 'お好きな番組を大画面で', 'ホテルの Wi-Fi に接続', 'スマートフォンのカメラでコードを読み取ってください。', 'アプリを開く', 'Netflix、YouTube、写真など。', 'キャストボタンをタップ', 'このテレビを選択:', 'スマートフォンのカメラで読み取り'),
+  ko: C('이 TV로 전송', '내 프로그램을 큰 화면으로 감상하세요', '호텔 Wi-Fi에 연결', '휴대폰 카메라로 코드를 스캔하세요.', '앱 열기', 'Netflix, YouTube, 사진 등.', '전송 버튼 누르기', '이 TV 선택:', '휴대폰 카메라로 스캔'),
+};
+
 /** Words of the guest menu and wake-up alarm, in the same languages. */
 const MENU_LABELS: Record<string, MenuLabels> = {
   en: { tile_about: "About the hotel", lunch: "Lunch", dinner: "Dinner", mealTimes: "Restaurant hours", watchTv: "Watch TV", apps: "Apps", messages: "Messages", weather: "Weather", wakeUp: "Wake-up alarm", noAlarm: "No alarm set", alarmSetFor: "Alarm set for", setAlarm: "Set alarm", cancelAlarm: "Turn off alarm", everyDay: "Every day", once: "Once", today: "Today", tomorrow: "Tomorrow", goodMorning: "Good morning", snooze: "Snooze", stop: "Stop", setByReception: "Set by reception", streaming: "Streaming" },
@@ -491,6 +570,7 @@ const L = (
   weather_clear: weather[0], weather_partly_cloudy: weather[1], weather_cloudy: weather[2], weather_fog: weather[3], weather_drizzle: weather[4],
   weather_rain: weather[5], weather_snow: weather[6], weather_showers: weather[7], weather_thunderstorm: weather[8],
   ...MENU_LABELS.en!,
+  ...CAST_LABELS.en!,
 });
 
 const WELCOME_BASE: Record<string, WelcomeLabels> = {
@@ -528,7 +608,7 @@ const WELCOME_BASE: Record<string, WelcomeLabels> = {
 
 /** The screen's own words in every guest language the platform offers (GUEST_LANGUAGES). */
 export const WELCOME_LABELS: Record<string, WelcomeLabels> = Object.fromEntries(
-  Object.entries(WELCOME_BASE).map(([l, base]) => [l, { ...base, ...(MENU_LABELS[l] ?? MENU_LABELS.en!) }]),
+  Object.entries(WELCOME_BASE).map(([l, base]) => [l, { ...base, ...(MENU_LABELS[l] ?? MENU_LABELS.en!), ...(CAST_LABELS[l] ?? CAST_LABELS.en!) }]),
 );
 
 /** Built-in words in a language ("de" or "de-AT"), falling back to English. */

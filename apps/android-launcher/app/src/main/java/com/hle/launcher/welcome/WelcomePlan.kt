@@ -28,6 +28,10 @@ object WelcomePlan {
         "alarmSetFor" to "Alarm set for", "setAlarm" to "Set alarm", "cancelAlarm" to "Turn off alarm", "everyDay" to "Every day",
         "once" to "Once", "today" to "Today", "tomorrow" to "Tomorrow", "goodMorning" to "Good morning", "snooze" to "Snooze",
         "stop" to "Stop", "setByReception" to "Set by reception", "streaming" to "Streaming",
+        "castToTv" to "Cast to this TV", "castHeadline" to "Watch your own shows on the big screen",
+        "castStepWifi" to "Join the hotel Wi-Fi", "castStepWifiText" to "Scan the code with your phone camera.",
+        "castStepApp" to "Open your app", "castStepAppText" to "Netflix, YouTube, your photos and more.",
+        "castStepTap" to "Tap the cast button", "castStepTapText" to "Choose this TV:", "scanWithPhone" to "Scan with your phone camera",
     )
 
     /** One of the screen's words in English, for TVs whose hotel has no welcome screen. */

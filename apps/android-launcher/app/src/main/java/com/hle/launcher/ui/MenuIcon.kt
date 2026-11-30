@@ -13,7 +13,7 @@ import android.graphics.drawable.Drawable
  * size and take the theme's text colour.
  */
 class MenuIcon(private val glyph: Glyph, color: Int) : Drawable() {
-    enum class Glyph { TV, HOTEL, WEATHER, RECEPTION, INFO, CLOCK, MENU, ALARM, SPA, PLACE, STAR, MESSAGE, APPS, WIFI, GLOBE }
+    enum class Glyph { TV, HOTEL, WEATHER, RECEPTION, INFO, CLOCK, MENU, ALARM, SPA, PLACE, STAR, MESSAGE, APPS, WIFI, GLOBE, CAST }
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -157,6 +157,23 @@ class MenuIcon(private val glyph: Glyph, color: Int) : Drawable() {
                 arc(canvas, 12f, 19f, 10f)
                 arc(canvas, 12f, 19f, 5f)
                 line(canvas, 12f, 19f, 12.01f, 19f)
+            }
+            Glyph.CAST -> {
+                // A screen with signal waves from its lower-left corner.
+                path.moveTo(3f, 8f)
+                path.lineTo(3f, 6f)
+                path.cubicTo(3f, 4.9f, 3.9f, 4f, 5f, 4f)
+                path.lineTo(19f, 4f)
+                path.cubicTo(20.1f, 4f, 21f, 4.9f, 21f, 6f)
+                path.lineTo(21f, 18f)
+                path.cubicTo(21f, 19.1f, 20.1f, 20f, 19f, 20f)
+                path.lineTo(14f, 20f)
+                canvas.drawPath(path, paint)
+                for (r in listOf(4f, 8f)) {
+                    oval.set(3f - r, 20f - r, 3f + r, 20f + r)
+                    canvas.drawArc(oval, 270f, 90f, false, paint)
+                }
+                line(canvas, 3f, 20f, 3.01f, 20f)
             }
             Glyph.GLOBE -> {
                 circle(canvas, 12f, 12f, 9f)

@@ -57,7 +57,9 @@ export function readWelcomeSettings(raw: unknown): WelcomeScreenSettings {
     reception: obj(d.reception, s.reception),
     intro: obj(d.intro, s.intro),
     languageSwitcher: obj(d.languageSwitcher, s.languageSwitcher),
-    tiles: Array.isArray(s.tiles) ? s.tiles : d.tiles,
+    opening: obj(d.opening, s.opening),
+    cast: obj(d.cast, s.cast),
+    tiles: Array.isArray(s.tiles) ? s.tiles.map((t) => ({ ...t, links: Array.isArray(t.links) ? t.links : [] })) : d.tiles,
     promotions: Array.isArray(s.promotions) ? s.promotions : d.promotions,
   };
 }
@@ -184,6 +186,7 @@ export class WelcomeService {
           body: offeredOnly(t.body, languages),
           imageUrl: url(t.imageAssetId),
           items: t.items.map((i) => ({ name: offeredOnly(i.name, languages), description: offeredOnly(i.description, languages), price: i.price })),
+          links: t.links.filter((l) => l.enabled && l.url.trim()).map((l) => ({ id: l.id, label: offeredOnly(l.label, languages), url: l.url.trim() })),
         }))
         .filter((t) => Object.values(t.title).some(Boolean)),
       promotions: s.promotions
@@ -207,6 +210,8 @@ export class WelcomeService {
         ? { soundUrl: url(s.alarm.soundAssetId), volumePercent: s.alarm.volumePercent, snoozeMinutes: s.alarm.snoozeMinutes, ringMinutes: s.alarm.ringMinutes }
         : null,
       streaming: s.streaming.enabled ? { apps: s.streaming.apps, showOtherApps: s.streaming.showOtherApps, hiddenPackages: s.streaming.hiddenPackages } : null,
+      opening: s.opening.enabled ? { tagline: offeredOnly(s.opening.tagline, languages), seconds: s.opening.seconds } : null,
+      cast: s.cast.enabled,
     };
   }
 

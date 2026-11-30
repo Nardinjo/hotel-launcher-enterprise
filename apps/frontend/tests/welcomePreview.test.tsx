@@ -58,7 +58,7 @@ describe('WelcomePreview', () => {
   });
 
   it('follows the language, falling back to the default language for untranslated text', () => {
-    render(<WelcomePreview {...base({ weather: { enabled: true, latitude: 41.3, longitude: 19.8, locationName: 'Tirana', unit: 'celsius' }, tiles: [{ id: 'golf', kind: 'custom', enabled: true, title: { en: 'Golf' }, body: {}, imageAssetId: null, items: [] }] })} language="de" />);
+    render(<WelcomePreview {...base({ weather: { enabled: true, latitude: 41.3, longitude: 19.8, locationName: 'Tirana', unit: 'celsius' }, tiles: [{ id: 'golf', kind: 'custom', enabled: true, title: { en: 'Golf' }, body: {}, imageAssetId: null, items: [], links: [] }] })} language="de" />);
     expect(screen.getByText('Zimmer 204')).toBeTruthy();
     expect(screen.getByText('Willkommen am Hafen')).toBeTruthy();
     expect(screen.getByText('Golf')).toBeTruthy();
@@ -100,7 +100,7 @@ describe('WelcomePreview', () => {
   });
 
   it('opens a tile with its menu', () => {
-    const tiles = [{ id: 'dining', kind: 'dining' as const, enabled: true, title: {}, body: { en: 'Served 24 hours' }, imageAssetId: null, items: [{ name: { en: 'Club sandwich' }, description: { en: 'With fries' }, price: '€12' }] }];
+    const tiles = [{ id: 'dining', kind: 'dining' as const, enabled: true, title: {}, body: { en: 'Served 24 hours' }, imageAssetId: null, items: [{ name: { en: 'Club sandwich' }, description: { en: 'With fries' }, price: '€12' }], links: [] }];
     let opened: string | null = null;
     const { rerender } = render(<WelcomePreview {...base({ tiles })} onOpenTile={(id) => (opened = id)} />);
     fireEvent.click(screen.getByRole('button', { name: 'Open Restaurant & room service' }));

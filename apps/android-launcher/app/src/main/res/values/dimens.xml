@@ -2,4 +2,6 @@
 <resources>
     <!-- Wi-Fi QR code on the welcome screen; large enough for a phone across the room. -->
     <dimen name="welcome_qr_size">112dp</dimen>
+    <dimen name="cast_qr_size">172dp</dimen>
+    <dimen name="guide_qr_size">92dp</dimen>
 </resources>

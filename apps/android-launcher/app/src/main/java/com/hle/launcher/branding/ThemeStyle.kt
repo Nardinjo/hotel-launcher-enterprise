@@ -17,6 +17,8 @@ data class ThemeStyle(
     val fontFamily: String,
     val lightWeight: Boolean,
     val centered: Boolean,
+    /** Large photo cards for the guest menu instead of the small bronze ones. */
+    val photoTiles: Boolean,
     val use24Hour: Boolean,
     val showClock: Boolean,
     val showRoomNumber: Boolean,
@@ -54,6 +56,7 @@ data class ThemeStyle(
                 },
                 lightWeight = b.font == "light",
                 centered = b.layout == "center",
+                photoTiles = b.layout == "photo_tiles",
                 use24Hour = b.clockFormat != "12h",
                 showClock = b.showClock,
                 showRoomNumber = b.showRoomNumber,

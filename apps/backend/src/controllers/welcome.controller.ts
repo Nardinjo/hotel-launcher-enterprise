@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import {
   ALARM_LIMITS,
+  DEFAULT_WELCOME_SETTINGS,
   GUEST_LANGUAGES,
   INTRO_MODES,
   PACKAGE_NAME_PATTERN,
@@ -10,6 +11,7 @@ import {
   WELCOME_SHOW_ON,
   WELCOME_TILE_KINDS,
   WIFI_SECURITY,
+  isLinkUrl,
   type WelcomeScreenSettings,
 } from '@hle/shared';
 import { welcomeService } from '../services/welcome.service.js';
@@ -38,6 +40,20 @@ const tileSchema = z
     items: z
       .array(z.object({ name: translations(LIMITS.itemName), description: translations(LIMITS.itemDescription), price: z.string().trim().max(LIMITS.price) }).strict())
       .max(LIMITS.tileItems),
+    links: z
+      .array(
+        z
+          .object({
+            id: localId,
+            enabled: z.boolean(),
+            label: translations(LIMITS.title),
+            url: z.string().trim().max(LIMITS.url).refine(isLinkUrl, 'Use a web address starting with https://'),
+          })
+          .strict(),
+      )
+      .max(LIMITS.tileLinks)
+      .default([])
+      .refine((l) => new Set(l.map((x) => x.id)).size === l.length, 'QR codes need different ids'),
   })
   .strict();
 
@@ -128,6 +144,16 @@ export const settingsSchema = z
         hiddenPackages: z.array(packageName).max(100).transform((p) => [...new Set(p)]),
       })
       .strict(),
+    // Added after 1.1.9: clients that do not send them keep the defaults.
+    opening: z
+      .object({
+        enabled: z.boolean(),
+        tagline: translations(LIMITS.tagline),
+        seconds: z.number().int().min(LIMITS.openingSeconds.min).max(LIMITS.openingSeconds.max),
+      })
+      .strict()
+      .default(DEFAULT_WELCOME_SETTINGS.opening),
+    cast: z.object({ enabled: z.boolean() }).strict().default(DEFAULT_WELCOME_SETTINGS.cast),
   })
   .strict() satisfies z.ZodType<WelcomeScreenSettings, unknown>;
 

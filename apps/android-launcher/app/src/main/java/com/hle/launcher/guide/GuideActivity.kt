@@ -16,11 +16,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.hle.launcher.container
 import com.hle.launcher.databinding.ActivityGuideBinding
+import com.hle.launcher.databinding.ItemGuideLinkBinding
 import com.hle.launcher.databinding.ItemWelcomeMenuBinding
 import com.hle.launcher.home.HomeMenu
 import com.hle.launcher.network.DeviceConfig
 import com.hle.launcher.network.WeatherReport
+import com.hle.launcher.ui.Luxury
 import com.hle.launcher.ui.MenuIcon
+import com.hle.launcher.ui.QrCode
 import com.hle.launcher.ui.MenuIcon.Glyph
 import com.hle.launcher.ui.goFullScreen
 import com.hle.launcher.ui.revealInOrder
@@ -84,6 +87,8 @@ class GuideActivity : AppCompatActivity() {
         binding.backButton.text = label("back")
         binding.actionButton.visibility = View.GONE
         binding.items.removeAllViews()
+        binding.links.removeAllViews()
+        binding.links.visibility = View.GONE
         binding.body.visibility = View.GONE
         var photo = welcome.photoUrl
 
@@ -138,6 +143,7 @@ class GuideActivity : AppCompatActivity() {
                     row.price.text = i.price
                     binding.items.addView(row.root)
                 }
+                links(tile.links, language, fallback, label("scanWithPhone"))
                 photo = tile.imageUrl ?: welcome.photoUrl
             }
         }
@@ -166,6 +172,26 @@ class GuideActivity : AppCompatActivity() {
     private fun body(text: String) {
         binding.body.text = text
         binding.body.visibility = if (text.isBlank()) View.GONE else View.VISIBLE
+    }
+
+    /** The page's QR codes: each opens its web address on the guest's phone. */
+    private fun links(links: List<DeviceConfig.Welcome.Link>, language: String, fallback: String, hint: String) {
+        val size = resources.getDimensionPixelSize(com.hle.launcher.R.dimen.guide_qr_size)
+        val inflater = LayoutInflater.from(this)
+        for (link in links) {
+            val qr = QrCode.bitmap(link.url, size) ?: continue
+            val card = ItemGuideLinkBinding.inflate(inflater, binding.links, false)
+            card.qr.setImageBitmap(qr)
+            val text = WelcomePlan.translate(link.label, language, fallback)
+            card.label.text = text
+            card.label.visibility = if (text.isBlank()) View.GONE else View.VISIBLE
+            card.hint.text = hint
+            Luxury.medium(card.label)
+            Luxury.light(card.hint)
+            card.root.contentDescription = listOf(text, hint).filter { it.isNotBlank() }.joinToString(", ")
+            binding.links.addView(card.root)
+        }
+        binding.links.visibility = if (binding.links.childCount > 0) View.VISIBLE else View.GONE
     }
 
     private fun softColor() = getColor(com.hle.launcher.R.color.text_soft)
