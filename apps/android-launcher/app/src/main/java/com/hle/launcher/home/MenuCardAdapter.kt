@@ -24,6 +24,7 @@ class MenuCardAdapter(
 ) : ListAdapter<MenuEntry, MenuCardAdapter.Holder>(DIFF) {
     class Holder(val binding: ItemMenuCardBinding) : RecyclerView.ViewHolder(binding.root) {
         var entry: MenuEntry? = null
+        var icon: MenuIcon? = null
     }
 
     init {
@@ -38,7 +39,10 @@ class MenuCardAdapter(
         Luxury.medium(binding.title)
         Luxury.light(binding.subtitle)
         val holder = Holder(binding)
-        binding.root.focusGrow(scale = 1.06f) { focused -> holder.entry?.let { onFocus(it, focused) } }
+        binding.root.focusGrow(scale = 1.08f) { focused ->
+            paint(holder, focused)
+            holder.entry?.let { onFocus(it, focused) }
+        }
         return holder
     }
 
@@ -49,12 +53,23 @@ class MenuCardAdapter(
         b.title.text = entry.title
         b.subtitle.text = entry.subtitle
         b.subtitle.visibility = if (entry.subtitle.isNullOrBlank()) View.GONE else View.VISIBLE
-        b.icon.setImageDrawable(MenuIcon(entry.glyph, ContextCompat.getColor(b.root.context, R.color.gold_light)))
+        holder.icon = MenuIcon(entry.glyph, ContextCompat.getColor(b.root.context, R.color.gold_light)).also { b.icon.setImageDrawable(it) }
         b.root.contentDescription = listOfNotNull(entry.title, entry.subtitle).joinToString(", ")
         val hasPhoto = entry.imageUrl != null
         b.photoScrim.visibility = if (hasPhoto) View.VISIBLE else View.GONE
         loadPhoto(b.photo, entry.imageUrl)
         b.root.setOnClickListener { onOpen(entry) }
+        paint(holder, b.root.hasFocus() || b.root.isFocused)
+    }
+
+    /** Dark text and icon on the gold of a focused card; light ones otherwise, and always over a photo. */
+    private fun paint(holder: Holder, focused: Boolean) {
+        val b = holder.binding
+        val context = b.root.context
+        val onGold = focused && holder.entry?.imageUrl == null
+        b.title.setTextColor(ContextCompat.getColor(context, if (onGold) R.color.ink else R.color.ivory))
+        b.subtitle.setTextColor(ContextCompat.getColor(context, if (onGold) R.color.ink_soft else R.color.text_soft))
+        holder.icon?.setColor(ContextCompat.getColor(context, if (onGold) R.color.ink else R.color.gold_light))
     }
 
     private companion object {

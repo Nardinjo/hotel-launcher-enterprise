@@ -458,8 +458,8 @@ class LauncherActivity : AppCompatActivity() {
     private companion object {
         const val WALLPAPER_FADE_MS = 1_200L
         // Same as item_menu_card.xml.
-        const val CARD_WIDTH_DP = 200
-        const val CARD_HEIGHT_DP = 184
+        const val CARD_WIDTH_DP = 126
+        const val CARD_HEIGHT_DP = 96
         const val FOCUS_PHOTO_DELAY_MS = 450L
         const val FOCUS_RETURN_DELAY_MS = 700L
         const val MINUTE_MS = 60_000L
