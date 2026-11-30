@@ -62,7 +62,12 @@ describe('themes', () => {
     const file = withWallpaper.draft.wallpapers[0]!;
     expect(file).toMatch(/^wallpaper-[0-9a-f]{16}\.jpg$/);
     const meta = await sharp(mediaFile(`${withWallpaper.mediaPath}${file}`)).metadata();
-    expect([meta.width, meta.height, meta.format]).toEqual([1920, 1080, 'jpeg']);
+    // The whole 3:2 picture, fitted inside 1920x1080: nothing cropped.
+    expect([meta.width, meta.height, meta.format]).toEqual([1620, 1080, 'jpeg']);
+    const portrait = (await api().post(`/api/v1/themes/${t.id}/wallpapers`).set(auth(token)).attach('wallpaper', await jpeg(1200, 1600, 90), { filename: 'tall.jpg', contentType: 'image/jpeg' }).expect(200)).body as Theme;
+    const tall = await sharp(mediaFile(`${portrait.mediaPath}${portrait.draft.wallpapers.at(-1)!}`)).metadata();
+    expect([tall.width, tall.height]).toEqual([810, 1080]);
+    await patch(t.id, { draft: { wallpapers: [file] } }).expect(200);
     const fake = await api().post(`/api/v1/themes/${t.id}/wallpapers`).set(auth(token)).attach('wallpaper', Buffer.from('not an image'), { filename: 'x.jpg', contentType: 'image/jpeg' });
     expect(fake.status).toBe(422);
 
