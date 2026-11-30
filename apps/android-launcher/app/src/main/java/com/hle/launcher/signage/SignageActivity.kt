@@ -1,6 +1,5 @@
 package com.hle.launcher.signage
 
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
@@ -15,11 +14,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.hle.launcher.container
 import com.hle.launcher.databinding.ActivitySignageBinding
 import com.hle.launcher.network.DeviceConfig
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Plays a signage or screensaver playlist full screen, in a loop. Images show for their seconds and
@@ -116,7 +113,9 @@ class SignageActivity : AppCompatActivity() {
         } else {
             player?.stop()
             slideJob = lifecycleScope.launch {
-                val bitmap = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file.path) }
+                // Whole picture, over a soft blur of itself where its shape differs from the screen's.
+                val metrics = resources.displayMetrics
+                val bitmap = application.container.wallpaperLoader.decode(file, metrics.widthPixels, metrics.heightPixels)
                 if (bitmap != null) {
                     binding.signageImage.setImageBitmap(bitmap)
                     binding.signageImage.visibility = View.VISIBLE

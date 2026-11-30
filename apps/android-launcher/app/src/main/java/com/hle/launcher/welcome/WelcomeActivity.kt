@@ -1,7 +1,5 @@
 package com.hle.launcher.welcome
 
-import android.animation.ObjectAnimator
-import android.animation.PropertyValuesHolder
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -11,7 +9,6 @@ import android.util.Log
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
-import android.view.animation.LinearInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -33,9 +30,12 @@ import com.hle.launcher.R
 import com.hle.launcher.container
 import com.hle.launcher.databinding.ActivityWelcomeBinding
 import com.hle.launcher.guest.GuestGreeting
+import com.hle.launcher.guest.TimeGreeting
 import com.hle.launcher.home.HomeMenu
 import com.hle.launcher.network.DeviceConfig
 import com.hle.launcher.network.WeatherReport
+import com.hle.launcher.signage.MediaPlan
+import com.hle.launcher.ui.Luxury
 import com.hle.launcher.ui.MenuIcon
 import com.hle.launcher.ui.goFullScreen
 import com.hle.launcher.ui.revealInOrder
@@ -83,7 +83,11 @@ class WelcomeActivity : AppCompatActivity() {
         binding.continueButton.setOnClickListener { finish() }
         binding.languageButton.setOnClickListener { pickLanguage() }
         binding.callButton.setOnClickListener { callReception() }
-        binding.wifiIcon.setImageDrawable(MenuIcon(MenuIcon.Glyph.WIFI, Color.WHITE))
+        binding.wifiIcon.setImageDrawable(MenuIcon(MenuIcon.Glyph.WIFI, ContextCompat.getColor(this, R.color.gold)))
+        Luxury.display(binding.hotelName, binding.clock, binding.greeting)
+        Luxury.light(binding.message, binding.weather)
+        Luxury.regular(binding.date, binding.wifiScan, binding.wifiDetails, binding.wifiTitle)
+        Luxury.medium(binding.roomLabel, binding.continueButton, binding.callButton, binding.languageButton)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (player != null) stopIntro() else finish()
@@ -179,17 +183,20 @@ class WelcomeActivity : AppCompatActivity() {
         binding.languageButton.visibility = if (welcome.languageSwitcher) View.VISIBLE else View.GONE
         binding.languageButton.text = languageName(language)
 
-        // Greeting: the guest's name, large.
+        // Greeting: "Good evening · Room 204" in gold, then the guest's name, large.
+        val now = MediaPlan.clock(hotel?.timezone ?: java.util.TimeZone.getDefault().id, System.currentTimeMillis())
         val room = cfg.room?.number?.takeIf { welcome.showRoomNumber }
-        binding.roomLabel.text = room?.let { "${label("room")} $it" }
-        binding.roomLabel.visibility = if (room != null) View.VISIBLE else View.GONE
+        binding.roomLabel.text = listOfNotNull(TimeGreeting.format(language, now.minute), room?.let { "${label("room")} $it" }).joinToString("  ·  ")
+        binding.roomLabel.visibility = View.VISIBLE
+        // "Check-out tomorrow, 11:00" in gold on the last two days, in place of the plain check-out chip.
+        val checkOutNote = TimeGreeting.checkOut(language, now.date, guest?.departureDate, welcome.checkOutTime ?: hotel?.checkOutTime)
         val name = guest?.name?.takeIf { welcome.showGuestName && it.isNotBlank() }
         binding.greeting.text = name?.let { GuestGreeting.format(language, it) } ?: label("welcome")
         val message = hotel?.let { WelcomePlan.translate(it.welcomeMessages, language, fallback) }.orEmpty()
         binding.message.text = message
         binding.message.visibility = if (message.isNotEmpty()) View.VISIBLE else View.GONE
 
-        renderChips(welcome, label, fallback)
+        renderChips(welcome, label, fallback, checkOutNote)
         renderWifi(welcome, label)
 
         binding.callButton.text = label("callReception")
@@ -198,15 +205,15 @@ class WelcomeActivity : AppCompatActivity() {
         if (currentFocus == null) binding.continueButton.requestFocus()
         if (!revealed) {
             revealed = true
-            revealInOrder(listOf(binding.topBar, binding.roomLabel, binding.greeting, binding.message, binding.chips, binding.wifiPanel, binding.bottomBar))
+            revealInOrder(listOf(binding.topBar, binding.roomLabel, binding.goldRule, binding.greeting, binding.message, binding.chips, binding.wifiPanel, binding.bottomBar))
         }
     }
 
     /** Check-out and meal times as small frosted chips under the greeting. */
-    private fun renderChips(welcome: DeviceConfig.Welcome, label: (String) -> String, fallback: String) {
+    private fun renderChips(welcome: DeviceConfig.Welcome, label: (String) -> String, fallback: String, checkOutNote: String?) {
         binding.chips.removeAllViews()
         val chips = buildList {
-            welcome.checkOutTime?.let { add("${label("checkOut")}  $it") }
+            if (checkOutNote != null) add(checkOutNote) else welcome.checkOutTime?.let { add("${label("checkOut")}  $it") }
             for ((key, meal) in HomeMenu.meals(welcome)) {
                 val note = WelcomePlan.translate(meal.note, language, fallback)
                 add("${label(key)}  ${meal.startTime}–${meal.endTime}" + if (note.isNotEmpty()) "  ·  $note" else "")
@@ -216,8 +223,12 @@ class WelcomeActivity : AppCompatActivity() {
             binding.chips.addView(
                 TextView(this).apply {
                     this.text = text
-                    setTextColor(Color.WHITE)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                    setTextColor(ContextCompat.getColor(this@WelcomeActivity, if (text == checkOutNote) R.color.gold_light else R.color.ivory))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    letterSpacing = 0.03f
+                    typeface = Luxury.regular(this@WelcomeActivity)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
                     background = ContextCompat.getDrawable(this@WelcomeActivity, R.drawable.glass_card)
                     val padH = dp(18)
                     val padV = dp(10)
@@ -247,7 +258,10 @@ class WelcomeActivity : AppCompatActivity() {
         binding.wifiDetails.visibility = if (qr == null) View.VISIBLE else View.GONE
     }
 
-    /** The hotel photo over the whole screen, drifting slowly so the screen feels alive. */
+    /**
+     * The hotel photo, whole: never cropped or zoomed. A photo of another shape than the TV sits
+     * over a soft blur of itself (WallpaperLoader).
+     */
     private fun showPhoto(url: String?) {
         if (url == shownPhoto) return
         shownPhoto = url
@@ -262,18 +276,7 @@ class WelcomeActivity : AppCompatActivity() {
             binding.photo.setImageBitmap(bitmap)
             if (bitmap != null) {
                 binding.photo.alpha = 0f
-                binding.photo.scaleX = 1f
-                binding.photo.scaleY = 1f
-                binding.photo.animate().alpha(1f).setDuration(900L).start()
-                ObjectAnimator.ofPropertyValuesHolder(
-                    binding.photo,
-                    PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, PHOTO_DRIFT),
-                    PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, PHOTO_DRIFT),
-                ).apply {
-                    duration = PHOTO_DRIFT_MS
-                    interpolator = LinearInterpolator()
-                    start()
-                }
+                binding.photo.animate().alpha(1f).setDuration(1_200L).start()
             }
         }
     }
@@ -383,9 +386,7 @@ class WelcomeActivity : AppCompatActivity() {
         const val EXTRA_POWER_ON = "power_on"
         private const val TAG = "WelcomeActivity"
         private const val CALL_COOLDOWN_MS = 10_000L
-        private const val MAX_CHIPS = 4
-        private const val PHOTO_DRIFT = 1.08f
-        private const val PHOTO_DRIFT_MS = 30_000L
+        private const val MAX_CHIPS = 3
         private val VOLUME_KEYS = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
 
         fun intent(context: Context, powerOn: Boolean): Intent =

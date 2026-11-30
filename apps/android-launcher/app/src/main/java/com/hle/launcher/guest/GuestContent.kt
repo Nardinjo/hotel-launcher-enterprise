@@ -18,6 +18,8 @@ data class GuestContent(
     val checkOutTime: String,
     val accentColor: Int?,
     val logoUrl: String?,
+    /** Language of the greetings: the one the guest picked, else theirs, else the TV's or the hotel's. */
+    val language: String = "en",
 ) {
     companion object {
         /**
@@ -44,6 +46,7 @@ data class GuestContent(
                 checkOutTime = hotel.checkOutTime,
                 accentColor = parseColor(hotel.accentColor),
                 logoUrl = hotel.logoUrl?.let { if (it.startsWith("http")) it else serverUrl.trimEnd('/') + it },
+                language = greetingLanguage,
             )
         }
 

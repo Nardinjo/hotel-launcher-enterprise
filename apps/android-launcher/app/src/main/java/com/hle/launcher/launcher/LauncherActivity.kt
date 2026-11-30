@@ -29,6 +29,7 @@ import com.hle.launcher.enrollment.PairingState
 import com.hle.launcher.fleet.FleetService
 import com.hle.launcher.fleet.FleetState
 import com.hle.launcher.guest.GuestContent
+import com.hle.launcher.guest.TimeGreeting
 import com.hle.launcher.guide.GuideActivity
 import com.hle.launcher.home.MenuCardAdapter
 import com.hle.launcher.home.MenuEntry
@@ -41,10 +42,13 @@ import com.hle.launcher.network.WeatherReport
 import com.hle.launcher.settings.ServerSettingsActivity
 import com.hle.launcher.signage.MediaPlan
 import com.hle.launcher.streaming.StreamingActivity
+import com.hle.launcher.ui.Luxury
 import com.hle.launcher.ui.goFullScreen
 import com.hle.launcher.ui.revealInOrder
 import com.hle.launcher.welcome.WelcomeActivity
 import com.hle.launcher.welcome.WelcomePlan
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -64,7 +68,7 @@ class LauncherActivity : AppCompatActivity() {
         if (viewModel.launch(tile.packageName)) application.container.usage.appOpened(tile.packageName, tile.label)
         else Toast.makeText(this, getString(R.string.app_cannot_open, tile.label), Toast.LENGTH_SHORT).show()
     }
-    private val menuCards = MenuCardAdapter(::open, ::loadCardPhoto)
+    private val menuCards = MenuCardAdapter(::open, ::loadCardPhoto, ::onCardFocus)
     private var serverUrl: String = ""
     private var revealed = false
 
@@ -82,6 +86,10 @@ class LauncherActivity : AppCompatActivity() {
         binding.menuRow.itemAnimator = null
         binding.appsRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         binding.appsRow.adapter = appTiles
+        Luxury.display(binding.hotelName, binding.clock, binding.guestGreeting)
+        Luxury.light(binding.welcome, binding.weatherChip)
+        Luxury.regular(binding.date, binding.stayInfo, binding.offerTitle)
+        Luxury.medium(binding.roomLabel, binding.offerLabel)
 
         // HOME activity: Back must never leave the launcher.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -95,7 +103,15 @@ class LauncherActivity : AppCompatActivity() {
                 launch { viewModel.pairing.collect(::renderPairing) }
                 launch { viewModel.guestContent.collect(::renderGuest) }
                 launch { viewModel.style.collect(::applyStyle) }
-                launch { viewModel.wallpaper.collect(::showWallpaper) }
+                launch { viewModel.wallpaper.collect(::showBaseWallpaper) }
+                launch {
+                    // Time of day: the greeting and the night dimming follow the hotel's clock.
+                    while (true) {
+                        renderGuest(viewModel.guestContent.value)
+                        renderNight()
+                        delay(MINUTE_MS)
+                    }
+                }
                 launch { viewModel.homeApps.collect(::renderApps) }
                 launch { viewModel.menu.collect(::renderMenu) }
                 launch { application.container.credentials.credentials.collect { serverUrl = it?.serverUrl.orEmpty() } }
@@ -200,11 +216,44 @@ class LauncherActivity : AppCompatActivity() {
         }
         lifecycleScope.launch {
             val file = application.container.welcomeImages.file(url)
-            val bitmap = file?.let { application.container.wallpaperLoader.decode(it, CARD_PHOTO_PX, CARD_PHOTO_PX) }
+            val bitmap = file?.let { application.container.wallpaperLoader.decode(it, cardPhotoWidth, cardPhotoHeight) }
             // The view may have been reused for another card meanwhile.
             if (view.tag != url) return@launch
             view.setImageBitmap(bitmap)
             view.visibility = if (bitmap != null) View.VISIBLE else View.GONE
+        }
+    }
+
+    /** Cards are composed at their own shape, so their photo shows whole too. */
+    private val cardPhotoWidth by lazy { (CARD_WIDTH_DP * resources.displayMetrics.density).toInt() }
+    private val cardPhotoHeight by lazy { (CARD_HEIGHT_DP * resources.displayMetrics.density).toInt() }
+
+    // ---- The photo follows the focus ----
+
+    private var baseWallpaper: Bitmap? = null
+    private var focusPhotoUrl: String? = null
+    private var focusPhotoJob: Job? = null
+
+    /**
+     * While a card with its own photo has the focus, that photo fills the screen behind the menu,
+     * after a short pause so scrolling past cards stays calm. Other cards bring the hotel photo back.
+     */
+    private fun onCardFocus(entry: MenuEntry, focused: Boolean) {
+        val url = if (focused) WelcomePlan.absolute(serverUrl, entry.imageUrl) else null
+        focusPhotoJob?.cancel()
+        focusPhotoJob = lifecycleScope.launch {
+            delay(if (focused) FOCUS_PHOTO_DELAY_MS else FOCUS_RETURN_DELAY_MS)
+            if (url == focusPhotoUrl) return@launch
+            if (url == null) {
+                focusPhotoUrl = null
+                crossfade(baseWallpaper)
+                return@launch
+            }
+            val metrics = resources.displayMetrics
+            val bitmap = application.container.welcomeImages.file(url)?.let { application.container.wallpaperLoader.decode(it, metrics.widthPixels, metrics.heightPixels) }
+                ?: return@launch
+            focusPhotoUrl = url
+            crossfade(bitmap)
         }
     }
 
@@ -242,7 +291,8 @@ class LauncherActivity : AppCompatActivity() {
         style = next
         binding.root.setBackgroundColor(next.backgroundColor)
         updateOverlay()
-        val regular = Typeface.create(next.fontFamily, Typeface.NORMAL)
+        // The bundled fonts are the default look; a hotel that picked another font in its theme gets it.
+        val regular = if (next.fontFamily == "sans-serif") Luxury.regular(this) else Typeface.create(next.fontFamily, Typeface.NORMAL)
         listOf(binding.date, binding.stayInfo, binding.statusText, binding.fleetText, binding.deviceInfo).forEach { it.typeface = regular }
         val clockPattern = if (next.use24Hour) "HH:mm" else "h:mm"
         binding.clock.format12Hour = clockPattern
@@ -251,8 +301,14 @@ class LauncherActivity : AppCompatActivity() {
         renderGuest(viewModel.guestContent.value)
     }
 
+    /** The theme's photo (or slideshow). Waits while a card's own photo is showing. */
+    private fun showBaseWallpaper(bitmap: Bitmap?) {
+        baseWallpaper = bitmap
+        if (focusPhotoUrl == null) crossfade(bitmap)
+    }
+
     /** Fades the new photo in over the previous one. */
-    private fun showWallpaper(bitmap: Bitmap?) {
+    private fun crossfade(bitmap: Bitmap?) {
         hasWallpaper = bitmap != null
         updateOverlay()
         if (bitmap == null) {
@@ -265,6 +321,15 @@ class LauncherActivity : AppCompatActivity() {
         binding.wallpaperFront.alpha = 0f
         binding.wallpaperFront.setImageBitmap(bitmap)
         binding.wallpaperFront.animate().alpha(1f).setDuration(WALLPAPER_FADE_MS).start()
+    }
+
+    /** Night comfort: from 23:00 to 06:00 hotel time the photo dims a little, gently. */
+    private fun renderNight() {
+        val zone = viewModel.guestContent.value?.timezone ?: java.util.TimeZone.getDefault().id
+        val minute = MediaPlan.clock(zone, System.currentTimeMillis()).minute
+        val night = minute >= NIGHT_FROM_MIN || minute < NIGHT_UNTIL_MIN
+        val target = if (night) NIGHT_SHADE else 0f
+        if (binding.nightShade.alpha != target) binding.nightShade.animate().alpha(target).setDuration(NIGHT_FADE_MS).start()
     }
 
     private fun updateOverlay() {
@@ -281,6 +346,7 @@ class LauncherActivity : AppCompatActivity() {
         if (content == null) {
             binding.welcome.text = getString(R.string.app_name)
             binding.roomLabel.visibility = View.GONE
+            binding.goldRule.visibility = View.GONE
             binding.stayInfo.visibility = View.GONE
             binding.hotelName.visibility = View.GONE
             binding.guestGreeting.visibility = View.GONE
@@ -292,11 +358,15 @@ class LauncherActivity : AppCompatActivity() {
         binding.guestGreeting.visibility = View.VISIBLE
         binding.hotelName.text = content.hotelName
         binding.hotelName.visibility = if (binding.logo.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        binding.roomLabel.text = content.roomNumber?.let { getString(R.string.room_label, it) }
-        binding.roomLabel.visibility = if (content.roomNumber != null && style.showRoomNumber) View.VISIBLE else View.GONE
-        binding.stayInfo.visibility = View.GONE
-        val accent = style.accentColor ?: content.accentColor ?: ContextCompat.getColor(this, R.color.primary)
-        binding.accentBar.setBackgroundColor(accent)
+        // "Good evening · Room 204", then "Check-out tomorrow, 11:00" on the last days of the stay.
+        val now = MediaPlan.clock(content.timezone, System.currentTimeMillis())
+        val room = content.roomNumber?.takeIf { style.showRoomNumber }?.let { getString(R.string.room_label, it) }
+        binding.roomLabel.text = listOfNotNull(TimeGreeting.format(content.language, now.minute), room).joinToString("  ·  ")
+        binding.roomLabel.visibility = View.VISIBLE
+        binding.goldRule.visibility = View.VISIBLE
+        val stayNote = if (style.showCheckout) TimeGreeting.checkOut(content.language, now.date, content.departureDate, content.checkOutTime) else null
+        binding.stayInfo.text = stayNote
+        binding.stayInfo.visibility = if (stayNote != null) View.VISIBLE else View.GONE
     }
 
     private fun renderApps(tiles: List<HomeTile>) {
@@ -387,7 +457,16 @@ class LauncherActivity : AppCompatActivity() {
 
     private companion object {
         const val WALLPAPER_FADE_MS = 1_200L
-        const val CARD_PHOTO_PX = 480
+        // Same as item_menu_card.xml.
+        const val CARD_WIDTH_DP = 200
+        const val CARD_HEIGHT_DP = 184
+        const val FOCUS_PHOTO_DELAY_MS = 450L
+        const val FOCUS_RETURN_DELAY_MS = 700L
+        const val MINUTE_MS = 60_000L
+        const val NIGHT_FROM_MIN = 23 * 60
+        const val NIGHT_UNTIL_MIN = 6 * 60
+        const val NIGHT_SHADE = 0.3f
+        const val NIGHT_FADE_MS = 4_000L
         const val PREFS = "launcher"
         const val KEY_CONNECTED_ONCE = "connected_once"
     }
