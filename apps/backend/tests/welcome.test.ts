@@ -214,6 +214,9 @@ describe('welcome screen settings', () => {
       settings({ tiles: [{ ...DEFAULT_WELCOME_SETTINGS.tiles[0]!, links: [{ id: 'a', enabled: true, label: {}, url: 'javascript:alert(1)' }] }] }),
       settings({ tiles: [{ ...DEFAULT_WELCOME_SETTINGS.tiles[0]!, links: ['a', 'b', 'c'].map((id) => ({ id, enabled: true, label: {}, url: 'https://x.example' })) }] }),
       settings({ opening: { enabled: true, tagline: {}, seconds: 60 } }),
+      settings({ seasons: [{ id: 'xmas', enabled: true, title: {}, message: {}, photoAssetId: null, startDate: '2026-12-26', endDate: '2026-12-20' }] }),
+      settings({ seasons: [{ id: 'xmas', enabled: true, title: {}, message: {}, photoAssetId: null, startDate: '20 Dec', endDate: '2026-12-26' }] }),
+      settings({ seasons: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => ({ id, enabled: true, title: {}, message: {}, photoAssetId: null, startDate: '2026-12-20', endDate: '2026-12-26' })) }),
     ];
     for (const body of bad) expect((await api().put(welcomeUrl()).set(auth(token)).send(body as object)).status, JSON.stringify(body).slice(0, 200)).toBe(422);
   });
@@ -261,6 +264,12 @@ describe('welcome screen settings', () => {
       intro: { mode: 'music', videoAssetId: clip.id, musicAssetId: music.id, volumePercent: 25, maxSeconds: 90 },
       opening: { enabled: true, tagline: { en: 'Hotel & Spa', fr: 'not offered' }, seconds: 5 },
       cast: { enabled: true },
+      returning: { enabled: true, title: {}, message: { en: 'Lovely to see you again.', fr: 'not offered' } },
+      seasons: [
+        { id: 'xmas', enabled: true, title: { en: "Season's greetings" }, message: { en: 'A warm and peaceful Christmas.' }, photoAssetId: photo.id, startDate: '2026-12-20', endDate: '2099-12-26' },
+        { id: 'old', enabled: true, title: { en: 'Summer' }, message: {}, photoAssetId: null, startDate: '2020-06-01', endDate: '2020-08-31' },
+        { id: 'off', enabled: false, title: { en: 'Easter' }, message: {}, photoAssetId: null, startDate: '2099-04-01', endDate: '2099-04-10' },
+      ],
     });
     changed.length = 0;
     const saved = (await api().put(welcomeUrl()).set(auth(token)).send(full).expect(200)).body as WelcomeScreen;
@@ -297,10 +306,15 @@ describe('welcome screen settings', () => {
     expect(w.tiles[0]!.links).toEqual([]);
     expect(w.opening).toEqual({ tagline: { en: 'Hotel & Spa' }, seconds: 5 });
     expect(w.cast).toBe(true);
+    expect(w.returning).toEqual({ title: {}, message: { en: 'Lovely to see you again.' } });
+    expect(w.labels.de!.welcomeBack).toBe('Willkommen zurück');
+    expect(w.seasons).toEqual([
+      { id: 'xmas', title: { en: "Season's greetings" }, message: { en: 'A warm and peaceful Christmas.' }, photoUrl: photo.url, startDate: '2026-12-20', endDate: '2099-12-26' },
+    ]);
   });
 
   it('keeps settings saved before QR codes, the opening screen and casting', async () => {
-    const { opening: _o, cast: _c, ...older } = settings({ tiles: [{ id: 'golf', kind: 'custom', enabled: true, title: { en: 'Golf' }, body: {}, imageAssetId: null, items: [], links: [] }] });
+    const { opening: _o, cast: _c, returning: _r, seasons: _s, ...older } = settings({ tiles: [{ id: 'golf', kind: 'custom', enabled: true, title: { en: 'Golf' }, body: {}, imageAssetId: null, items: [], links: [] }] });
     const body = { ...older, tiles: older.tiles.map(({ links: _l, ...t }) => t) };
     const saved = (await api().put(welcomeUrl()).set(auth(token)).send(body).expect(200)).body as WelcomeScreen;
     expect(saved.settings.opening).toEqual(DEFAULT_WELCOME_SETTINGS.opening);
@@ -309,6 +323,10 @@ describe('welcome screen settings', () => {
     const w = (await tvConfig()).welcome!;
     expect(w.opening).toBeNull();
     expect(w.cast).toBe(false);
+    expect(saved.settings.returning).toEqual(DEFAULT_WELCOME_SETTINGS.returning);
+    expect(saved.settings.seasons).toEqual([]);
+    expect(w.returning).toBeNull();
+    expect(w.seasons).toEqual([]);
   });
 
   it('leaves out what is switched off', async () => {

@@ -153,10 +153,16 @@ function DesignForm({ form, set, theme, editable, onUpload, uploading }: {
                   <ToggleButton value="left">Text left</ToggleButton>
                   <ToggleButton value="center">Text centred</ToggleButton>
                   <ToggleButton value="photo_tiles">Photo tiles</ToggleButton>
+                  <ToggleButton value="full_photo">Full photo</ToggleButton>
                 </ToggleButtonGroup>
                 {d.layout === 'photo_tiles' && (
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, maxWidth: 360 }}>
                     Large photo cards for the guest menu. Each card shows its tile's photo, whole.
+                  </Typography>
+                )}
+                {d.layout === 'full_photo' && (
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, maxWidth: 360 }}>
+                    The photo fills the screen, with the guest menu as a slim list of names on the left. The photo changes to each item's own photo as guests move through the list.
                   </Typography>
                 )}
               </Box>

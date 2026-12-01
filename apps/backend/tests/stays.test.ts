@@ -4,7 +4,7 @@ import request from 'supertest';
 import { io as ioClient, type Socket } from 'socket.io-client';
 import type { Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { DeviceConfig, DeviceRegistrationResponse, Hotel, Paginated, Room, RoomStay } from '@hle/shared';
+import type { DeviceConfig, DeviceRegistrationResponse, Hotel, Paginated, Room, RoomStay, WelcomeScreen } from '@hle/shared';
 import { createSocketServer } from '../src/socket/index.js';
 import { localDate } from '../src/utils/time.js';
 import { ADMIN, auth, login, setupApp } from './helpers.js';
@@ -156,7 +156,7 @@ describe('guest on the TV', () => {
     let changed = new Promise((resolve) => tv.once('configChanged', resolve));
     await request(app).post(roomUrl(room, '/check-in')).set(auth(token)).send({ guestName: 'Dita Hoxha', language: 'de' }).expect(200);
     await changed;
-    expect(((await request(app).get('/api/v1/device/config').set(tvAuth)).body as DeviceConfig).guest).toEqual({ name: 'Dita Hoxha', language: 'de', departureDate: null, stayId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(((await request(app).get('/api/v1/device/config').set(tvAuth)).body as DeviceConfig).guest).toEqual({ name: 'Dita Hoxha', language: 'de', departureDate: null, stayId: expect.stringMatching(/^[0-9a-f-]{36}$/), returning: false });
 
     await tv.emitWithAck('heartbeat', { metrics: { cpuPercent: 5 } });
     const roomView = (await request(app).get(roomUrl(room)).set(auth(token))).body as Room;
@@ -167,5 +167,22 @@ describe('guest on the TV', () => {
     await request(app).post(roomUrl(room, '/check-out')).set(auth(token)).send().expect(200);
     await changed;
     expect(((await request(app).get('/api/v1/device/config').set(tvAuth)).body as DeviceConfig).guest).toBeNull();
+    // Back again under the same name: "Welcome back", once the hotel has switched it on.
+    await request(app).post(roomUrl(room, '/check-in')).set(auth(token)).send({ guestName: ' dita hoxha' }).expect(200);
+    expect(((await request(app).get('/api/v1/device/config').set(tvAuth)).body as DeviceConfig).guest?.returning).toBe(false);
+    const welcome = (await request(app).get(`/api/v1/hotels/${hotel.id}/welcome`).set(auth(token)).expect(200)).body as WelcomeScreen;
+    await request(app)
+      .put(`/api/v1/hotels/${hotel.id}/welcome`)
+      .set(auth(token))
+      .send({ ...welcome.settings, enabled: true, returning: { enabled: true, title: { en: 'Welcome home' }, message: { en: 'Lovely to see you again.' } } })
+      .expect(200);
+    const config = (await request(app).get('/api/v1/device/config').set(tvAuth)).body as DeviceConfig;
+    expect(config.guest?.returning).toBe(true);
+    expect(config.welcome?.returning).toEqual({ title: { en: 'Welcome home' }, message: { en: 'Lovely to see you again.' } });
+    await request(app).post(roomUrl(room, '/check-out')).set(auth(token)).send().expect(200);
+    // Someone else is not a returning guest.
+    await request(app).post(roomUrl(room, '/check-in')).set(auth(token)).send({ guestName: 'Ana Leka' }).expect(200);
+    expect(((await request(app).get('/api/v1/device/config').set(tvAuth)).body as DeviceConfig).guest?.returning).toBe(false);
+    await request(app).post(roomUrl(room, '/check-out')).set(auth(token)).send().expect(200);
   });
 });

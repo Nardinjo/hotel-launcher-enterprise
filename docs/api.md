@@ -190,7 +190,7 @@ live version of its theme (`Hotel.themeId`, `themeName`), or the built-in look w
 
 Settings (`ThemeSettings`): `backgroundColor`, `textColor` (`#RRGGBB`), `accentColor` (`#RRGGBB`, or
 null for each hotel's own), `overlayPercent` (0–80, darkening over the wallpaper), `font` (`sans`,
-`light`, `condensed`, `serif`), `layout` (`left`, `center`, or `photo_tiles` for large photo cards in the guest menu), `clockFormat` (`24h`, `12h`),
+`light`, `condensed`, `serif`), `layout` (`left`, `center`, `photo_tiles` for large photo cards in the guest menu, or `full_photo` for a full-screen photo with the menu as a list of names on the left), `clockFormat` (`24h`, `12h`),
 `showClock`, `showRoomNumber`, `showWifi`, `showCheckout`, `wallpapers` (file names) and
 `slideshowSeconds` (0 for a still wallpaper, else 5–3,600).
 
@@ -579,8 +579,10 @@ Reading needs `hotels.read`, changing `hotels.update`; hotels outside the user's
 - `streaming`: `{ enabled, apps: up to 40 of { packageName, label }, showOtherApps, hiddenPackages }`: the guest menu's Streaming card lists the listed apps installed on the TV first, in order, then (with `showOtherApps`) every other installed app except `hiddenPackages`.
 - `opening`: `{ enabled, tagline, seconds (2–10) }`: the hotel's logo, or its initials and name, at each power-on before the welcome screen.
 - `cast`: `{ enabled }`: the guest menu's "Cast to this TV" card, with steps to play videos from a phone over the TV's built-in Chromecast and a QR code to join the guest Wi-Fi.
+- `returning`: `{ enabled, title, message }`: "Welcome back" for a guest with an earlier, finished stay at the hotel under the same name (case and spaces ignored). An empty title shows the built-in "Welcome back"; the message replaces the welcome message.
+- `seasons`: up to 6 of `{ id, enabled, title, message, photoAssetId, startDate, endDate }`: between its dates (hotel-local, both included) a season's title, message and photo replace the welcome screen's.
 
-`opening`, `cast` and `links` may be left out of a PUT; they then take their defaults (off, none).
+`opening`, `cast`, `returning`, `seasons` and `links` may be left out of a PUT; they then take their defaults (off, none).
 
 Text fields (`title`, `body`, `note`, `name`, `description`) are objects by language code, e.g.
 `{ "en": "Spa", "de": "Wellness" }`; a missing language falls back to the hotel's default language.
@@ -592,8 +594,10 @@ titles in every offered language, `promotions` that have not ended (the TV shows
 (`mode`, `url`, `volumePercent`, `maxSeconds`), `languages`, `languageSwitcher`, and `labels`: the
 screen's own words in each offered language, `alarm` (`soundUrl`, `volumePercent`, `snoozeMinutes`,
 `ringMinutes`, or null when guests cannot set alarms), `streaming` (`apps`, `showOtherApps`,
-`hiddenPackages`, or null when off), `opening` (`tagline`, `seconds`, or null when off) and `cast`
-(true to show the card). Each tile carries its shown QR codes as `links` (`id`, `label`, `url`).
+`hiddenPackages`, or null when off), `opening` (`tagline`, `seconds`, or null when off), `cast`
+(true to show the card), `returning` (`title`, `message`, or null when off; used when
+`DeviceConfig.guest.returning` is true) and `seasons` that have not ended (`id`, `title`, `message`,
+`photoUrl`, `startDate`, `endDate`; the TV shows today's). Each tile carries its shown QR codes as `links` (`id`, `label`, `url`).
 
 Recorded action: `welcome.update`.
 

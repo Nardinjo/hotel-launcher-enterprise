@@ -5,8 +5,12 @@
 export const THEME_FONTS = ['sans', 'serif', 'condensed', 'light'] as const;
 export type ThemeFont = (typeof THEME_FONTS)[number];
 
-/** `photo_tiles`: large photo cards for the guest menu instead of the small bronze cards. */
-export const THEME_LAYOUTS = ['left', 'center', 'photo_tiles'] as const;
+/**
+ * `photo_tiles`: large photo cards for the guest menu instead of the small bronze cards.
+ * `full_photo`: the photo fills the screen and the guest menu is a slim list of names on the left;
+ * the photo changes to each menu item's own photo as the guest moves through the list.
+ */
+export const THEME_LAYOUTS = ['left', 'center', 'photo_tiles', 'full_photo'] as const;
 export type ThemeLayout = (typeof THEME_LAYOUTS)[number];
 
 export const CLOCK_FORMATS = ['24h', '12h'] as const;

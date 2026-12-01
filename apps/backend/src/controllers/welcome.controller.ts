@@ -74,6 +74,19 @@ const promotionSchema = z
   .refine((p) => !p.startDate || !p.endDate || p.endDate >= p.startDate, { message: 'The end date is before the start date', path: ['endDate'] })
   .refine((p) => Object.values(p.title).some((t) => t.trim()), { message: 'Give the promotion a title', path: ['title'] });
 
+const seasonSchema = z
+  .object({
+    id: localId,
+    enabled: z.boolean(),
+    title: translations(LIMITS.title),
+    message: translations(LIMITS.text),
+    photoAssetId: assetId,
+    startDate: date,
+    endDate: date,
+  })
+  .strict()
+  .refine((p) => p.endDate >= p.startDate, { message: 'The end date is before the start date', path: ['endDate'] });
+
 export const settingsSchema = z
   .object({
     enabled: z.boolean(),
@@ -154,6 +167,16 @@ export const settingsSchema = z
       .strict()
       .default(DEFAULT_WELCOME_SETTINGS.opening),
     cast: z.object({ enabled: z.boolean() }).strict().default(DEFAULT_WELCOME_SETTINGS.cast),
+    // Added after 1.2.0, the same way.
+    returning: z
+      .object({ enabled: z.boolean(), title: translations(LIMITS.title), message: translations(LIMITS.text) })
+      .strict()
+      .default(DEFAULT_WELCOME_SETTINGS.returning),
+    seasons: z
+      .array(seasonSchema)
+      .max(LIMITS.seasons)
+      .default([])
+      .refine((p) => new Set(p.map((x) => x.id)).size === p.length, 'Seasonal welcomes need different ids'),
   })
   .strict() satisfies z.ZodType<WelcomeScreenSettings, unknown>;
 

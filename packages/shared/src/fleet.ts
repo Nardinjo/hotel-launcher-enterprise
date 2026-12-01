@@ -125,7 +125,15 @@ export interface DeviceConfig {
   } | null;
   room: { id: string; number: string; floor: string } | null;
   /** The checked-in guest of the TV's room; null when the room is vacant. */
-  guest: { name: string; language: string | null; departureDate: string | null; /** Changes with each check-in. */ stayId: string } | null;
+  guest: {
+    name: string;
+    language: string | null;
+    departureDate: string | null;
+    /** Changes with each check-in. */
+    stayId: string;
+    /** The guest has stayed at this hotel before (an earlier stay under the same name). */
+    returning: boolean;
+  } | null;
   branding: DeviceBranding;
   /** The hotel's welcome screen; null when it is switched off. */
   welcome: DeviceWelcome | null;

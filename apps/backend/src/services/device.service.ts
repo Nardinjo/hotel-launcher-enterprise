@@ -523,7 +523,9 @@ export class DeviceService {
       device: { id: device.id, name: device.name },
       hotel: shared?.hotel ?? null,
       room: room ? { id: room.id, number: room.number, floor: room.floor } : null,
-      guest: stay ? { name: stay.guest_name, language: stay.language, departureDate: stay.departure_date, stayId: stay.id } : null,
+      guest: stay
+        ? { name: stay.guest_name, language: stay.language, departureDate: stay.departure_date, stayId: stay.id, returning: Boolean(shared?.welcome?.returning) && (await new StayRepository().hasEarlierStay(stay)) }
+        : null,
       branding: shared?.branding ?? resolveBranding(null, undefined),
       welcome: shared?.welcome ?? null,
       wakeUpAlarm: await wakeUpService.forDevice(device, hotel, Boolean(shared?.welcome?.alarm)),

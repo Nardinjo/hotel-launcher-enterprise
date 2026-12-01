@@ -70,5 +70,15 @@ class ThemeStyleTest {
         assertTrue(s.photoTiles)
         assertFalse(s.centered)
         assertFalse(ThemeStyle.DEFAULT.photoTiles)
+        assertFalse(s.fullPhoto)
+    }
+
+    @Test
+    fun choosesTheFullPhotoLayout() {
+        val s = ThemeStyle.from(branding.copy(layout = "full_photo"), "https://tv.hotel.example")
+        assertTrue(s.fullPhoto)
+        assertFalse(s.photoTiles)
+        assertFalse(s.centered)
+        assertFalse(ThemeStyle.DEFAULT.fullPhoto)
     }
 }

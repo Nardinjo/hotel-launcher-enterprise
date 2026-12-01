@@ -17,7 +17,7 @@ object WelcomePlan {
 
     /** Words used before the server's labels arrive, or if a label is missing. */
     private val ENGLISH = mapOf(
-        "welcome" to "Welcome", "room" to "Room", "wifi" to "Wi-Fi", "network" to "Network", "password" to "Password",
+        "welcome" to "Welcome", "welcomeBack" to "Welcome back", "room" to "Room", "wifi" to "Wi-Fi", "network" to "Network", "password" to "Password",
         "scanToConnect" to "Scan to connect", "checkOut" to "Check-out", "breakfast" to "Breakfast", "reception" to "Reception",
         "dial" to "Dial", "extension" to "ext.", "callReception" to "Call reception", "callRequested" to "Reception will call you shortly",
         "callPending" to "Reception already has your request", "todaysOffers" to "Today's offers", "language" to "Language",

@@ -50,10 +50,12 @@ export interface WelcomePreviewProps {
   openTileId?: string | null;
   onOpenTile?: (id: string | null) => void;
   now?: Date;
+  /** Show the special welcome: 'returning' for a returning guest, or a seasonal welcome's id. */
+  special?: string | null;
 }
 
 /** The TV welcome screen as the launcher draws it (WelcomeActivity), scaled to its container. */
-export function WelcomePreview({ settings: s, assets, hotel, theme, themeMediaPath, language, guest, weather, openTileId, onOpenTile, now: fixedNow }: WelcomePreviewProps) {
+export function WelcomePreview({ settings: s, assets, hotel, theme, themeMediaPath, language, guest, weather, openTileId, onOpenTile, now: fixedNow, special }: WelcomePreviewProps) {
   const liveNow = useNow();
   const now = fixedNow ?? liveNow;
   const t = welcomeLabels(language);
@@ -63,12 +65,17 @@ export function WelcomePreview({ settings: s, assets, hotel, theme, themeMediaPa
   const text = theme.textColor;
   const secondary = `color-mix(in srgb, ${text} 72%, transparent)`;
   const card = 'rgba(15, 23, 42, 0.55)';
-  const photo = s.photoAssetId ? assets[s.photoAssetId] : undefined;
+  // Special welcomes, as the TV picks them: the season's photo, and a returning guest's title and message first.
+  const season = special && special !== 'returning' ? s.seasons.find((x) => x.id === special) : undefined;
+  const returning = special === 'returning' && s.returning.enabled && guest ? s.returning : undefined;
+  const specialTitle = returning ? translate(returning.title, language, fallback) || t.welcomeBack : season ? translate(season.title, language, fallback) : '';
+  const specialMessage = (returning ? translate(returning.message, language, fallback) : '') || (season ? translate(season.message, language, fallback) : '');
+  const photo = (season?.photoAssetId ? assets[season.photoAssetId] : undefined) ?? (s.photoAssetId ? assets[s.photoAssetId] : undefined);
   const background = photo?.url ?? (theme.wallpapers[0] ? `${themeMediaPath}${theme.wallpapers[0]}` : null);
   const timeZone = hotel.timezone;
   const time = new Intl.DateTimeFormat(theme.clockFormat === '12h' ? 'en-US' : 'en-GB', { hour: theme.clockFormat === '12h' ? 'numeric' : '2-digit', minute: '2-digit', hour12: theme.clockFormat === '12h', timeZone }).format(now).replace(/\s?[AP]M$/i, '');
   const date = new Intl.DateTimeFormat(language, { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(now);
-  const welcome = hotel.welcomeMessages[language]?.trim() || hotel.welcomeMessages[fallback]?.trim() || `${t.welcome} · ${hotel.name}`;
+  const welcome = specialMessage || hotel.welcomeMessages[language]?.trim() || hotel.welcomeMessages[fallback]?.trim() || `${t.welcome} · ${hotel.name}`;
   const wifiOn = s.wifi.enabled && !!hotel.wifiSsid.trim();
   const phone = s.reception.phone.trim() || hotel.phone.trim();
   const receptionOn = s.reception.enabled && (!!phone || s.reception.callButton);
@@ -125,6 +132,7 @@ export function WelcomePreview({ settings: s, assets, hotel, theme, themeMediaPa
         <Box sx={{ display: 'grid', gridTemplateColumns: `minmax(0, 1fr) ${dp(300)}`, columnGap: dp(28), minHeight: 0, overflow: 'hidden' }}>
           {/* Greeting, stay details and today's offers. */}
           <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', overflow: 'hidden' }}>
+            {specialTitle && <Box data-testid="preview-special" sx={{ fontSize: dp(14), letterSpacing: '0.22em', textTransform: 'uppercase', color: '#D4B67A', mb: dp(4) }}>{returning ? '☆ ' : ''}{specialTitle}</Box>}
             {s.showRoomNumber && guest && <Box sx={{ fontSize: dp(18), fontWeight: 700, color: accent }}>{t.room} {guest.roomNumber}</Box>}
             {s.showGuestName && guest && <Box sx={{ fontSize: dp(24), mt: dp(2) }}>{t.welcome}, {guest.name}</Box>}
             <Box sx={{ fontSize: dp(30), fontWeight: font.weight === 300 ? 300 : 700, mt: dp(4), whiteSpace: 'pre-line', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', flexShrink: 0 }}>{welcome}</Box>

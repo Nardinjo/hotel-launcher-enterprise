@@ -22,6 +22,20 @@ export class StayRepository {
     return new Map(rows.map((r) => [r.room_id, r]));
   }
 
+  /** Whether the guest of [stay] has an earlier, finished stay at the same hotel under the same name. */
+  async hasEarlierStay(stay: Pick<RoomStayRow, 'id' | 'hotel_id' | 'guest_name' | 'checked_in_at'>): Promise<boolean> {
+    const name = stay.guest_name.trim().toLowerCase();
+    if (!name) return false;
+    const row = await this.conn('room_stays')
+      .where('hotel_id', stay.hotel_id)
+      .whereNot('id', stay.id)
+      .whereNotNull('checked_out_at')
+      .where('checked_in_at', '<', stay.checked_in_at)
+      .whereRaw('lower(trim(guest_name)) = ?', [name])
+      .first('id');
+    return Boolean(row);
+  }
+
   findById(id: string): Promise<RoomStayListRow | undefined> {
     return this.base().where('s.id', id).first();
   }

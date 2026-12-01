@@ -9,6 +9,11 @@ const hotel = {
 } as unknown as Hotel;
 
 describe('TvPreview', () => {
+  it('draws the full photo layout with the menu on the left', () => {
+    render(<TvPreview settings={{ ...DEFAULT_THEME_SETTINGS, layout: 'full_photo' }} mediaPath="/media/themes/t/" hotel={hotel} roomNumber="214" />);
+    expect(screen.getByTestId('preview-side-menu').textContent).toContain('Restaurant');
+  });
+
   it('shows the hotel content the theme allows', () => {
     const { rerender, container } = render(<TvPreview settings={{ ...DEFAULT_THEME_SETTINGS, showRoomNumber: true }} mediaPath="/media/themes/t/" hotel={hotel} roomNumber="214" />);
     expect(screen.getByText('Welcome to the harbour')).toBeTruthy();

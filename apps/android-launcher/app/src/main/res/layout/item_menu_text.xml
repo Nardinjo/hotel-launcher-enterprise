@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  One line of the guest menu in the full photo layout: the item's name in the hotel's serif, with a
+  short gold line before it when it has the focus (MenuTextAdapter). Fonts are set in code.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:background="@android:color/transparent"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingVertical="3dp">
+
+    <View
+        android:id="@+id/dash"
+        android:layout_width="28dp"
+        android:layout_height="1dp"
+        android:layout_marginEnd="16dp"
+        android:background="@color/gold"
+        android:importantForAccessibility="no"
+        android:visibility="invisible" />
+
+    <TextView
+        android:id="@+id/title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:maxWidth="420dp"
+        android:shadowColor="#80000000"
+        android:shadowDy="2"
+        android:shadowRadius="10"
+        android:textColor="@color/menu_text_idle"
+        android:textDirection="anyRtl"
+        android:textSize="26sp" />
+</LinearLayout>
