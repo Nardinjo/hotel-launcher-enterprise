@@ -24,6 +24,7 @@ import {
   DEFAULT_THEME_SETTINGS,
   MEALS,
   WELCOME_LIMITS,
+  translate,
   type GeocodeResult,
   type Hotel,
   type IntroMode,
@@ -45,6 +46,7 @@ import { useGeocode, useWeather, useWelcomeMutation, useWelcomeScreen } from '..
 import { languageName } from '../../utils/languages';
 import { MediaField, toRef } from './welcome/MediaField';
 import { PromotionsEditor } from './welcome/PromotionsEditor';
+import { SeasonsEditor } from './welcome/SeasonsEditor';
 import { StreamingEditor } from './welcome/StreamingEditor';
 import { TilesEditor } from './welcome/TilesEditor';
 import { TranslationField } from './welcome/TranslationField';
@@ -111,6 +113,8 @@ export function WelcomeScreenTab({ hotel, canEdit }: { hotel: Hotel; canEdit: bo
   const [assets, setAssets] = useState<Record<string, WelcomeAssetRef>>({});
   const [language, setLanguage] = useState(hotel.defaultLanguage);
   const [sampleGuest, setSampleGuest] = useState(true);
+  /** 'returning', a seasonal welcome's id, or '' for the everyday welcome. */
+  const [previewSpecial, setPreviewSpecial] = useState('');
   const [openTile, setOpenTile] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -207,6 +211,19 @@ export function WelcomeScreenTab({ hotel, canEdit }: { hotel: Hotel; canEdit: bo
               <FormControlLabel control={<Switch checked={s.showRoomNumber} disabled={disabled} onChange={(e) => set({ showRoomNumber: e.target.checked })} />} label="Room number" />
             </Stack>
           </Stack>
+        </Section>
+
+        <Section title="Welcome back" subheader="A warmer welcome for guests who have stayed with you before: checked in earlier under the same name." on={s.returning.enabled} disabled={disabled} onToggle={(on) => set({ returning: { ...s.returning, enabled: on } })}>
+          <Stack spacing={2}>
+            <TranslationField label="Title over the name" placeholder="Welcome back" value={s.returning.title} language={language} fallback={fallback} maxLength={WELCOME_LIMITS.title} disabled={disabled}
+              helperText="Empty shows “Welcome back” in the guest's language." onChange={(title) => set({ returning: { ...s.returning, title } })} />
+            <TranslationField label="Message" placeholder="It is lovely to see you again." value={s.returning.message} language={language} fallback={fallback} maxLength={WELCOME_LIMITS.text} disabled={disabled} multiline minRows={2}
+              helperText="Shown in place of the welcome message. Empty keeps the welcome message." onChange={(message) => set({ returning: { ...s.returning, message } })} />
+          </Stack>
+        </Section>
+
+        <Section title="Seasonal welcomes" subheader="Christmas, New Year, Easter: between the dates you choose, the welcome screen shows the season's title, message and photo.">
+          <SeasonsEditor seasons={s.seasons} language={language} fallback={fallback} assets={assets} disabled={disabled} onChange={(seasons) => set({ seasons })} onAsset={addAsset} />
         </Section>
 
         <Section title="Wi-Fi" subheader="Guests scan the QR code to join without typing." on={s.wifi.enabled} disabled={disabled} onToggle={(on) => set({ wifi: { ...s.wifi, enabled: on } })}>
@@ -410,6 +427,7 @@ export function WelcomeScreenTab({ hotel, canEdit }: { hotel: Hotel; canEdit: bo
                 themeMediaPath={theme?.mediaPath ?? ''}
                 language={language}
                 guest={sampleGuest ? { name: 'Anna Müller', roomNumber: '204' } : null}
+                special={previewSpecial || null}
                 weather={weather.data ?? null}
                 openTileId={openTile}
                 onOpenTile={(id) => setOpenTile((cur) => (cur === id ? null : id))}
@@ -419,6 +437,13 @@ export function WelcomeScreenTab({ hotel, canEdit }: { hotel: Hotel; canEdit: bo
                   {languages.map((l) => <MenuItem key={l} value={l}>{languageName(l)}</MenuItem>)}
                 </TextField>
                 <FormControlLabel control={<Switch checked={sampleGuest} onChange={(e) => setSampleGuest(e.target.checked)} />} label="With a checked-in guest" />
+                {(s.returning.enabled || s.seasons.length > 0) && (
+                  <TextField select size="small" label="Welcome" value={s.seasons.some((x) => x.id === previewSpecial) || previewSpecial === 'returning' ? previewSpecial : ''} onChange={(e) => setPreviewSpecial(e.target.value)} sx={{ minWidth: 180 }}>
+                    <MenuItem value="">Everyday</MenuItem>
+                    {s.returning.enabled && <MenuItem value="returning">Returning guest</MenuItem>}
+                    {s.seasons.map((x, i) => <MenuItem key={x.id} value={x.id}>{translate(x.title, language, fallback) || `Season ${i + 1}`}</MenuItem>)}
+                  </TextField>
+                )}
                 {openTile && <Button size="small" onClick={() => setOpenTile(null)}>Close tile</Button>}
               </Stack>
               <Typography variant="caption" color="text.secondary">Click a tile in the preview to see it open. Each TV shows its own room and guest.</Typography>

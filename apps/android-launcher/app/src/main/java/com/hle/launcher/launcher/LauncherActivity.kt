@@ -34,6 +34,7 @@ import com.hle.launcher.guest.TimeGreeting
 import com.hle.launcher.guide.GuideActivity
 import com.hle.launcher.home.MenuCardAdapter
 import com.hle.launcher.home.MenuEntry
+import com.hle.launcher.home.MenuTextAdapter
 import com.hle.launcher.home.SecretKeys
 import com.hle.launcher.iptv.PlayerActivity
 import com.hle.launcher.messages.MessageActivity
@@ -71,6 +72,8 @@ class LauncherActivity : AppCompatActivity() {
         else Toast.makeText(this, getString(R.string.app_cannot_open, tile.label), Toast.LENGTH_SHORT).show()
     }
     private val menuCards = MenuCardAdapter(::open, ::loadCardPhoto, ::onCardFocus)
+    /** The same menu as a list of names, for the "full photo" layout. */
+    private val menuNames = MenuTextAdapter(::open, ::onCardFocus)
     private var serverUrl: String = ""
     private var revealed = false
 
@@ -86,12 +89,15 @@ class LauncherActivity : AppCompatActivity() {
         binding.menuRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         binding.menuRow.adapter = menuCards
         binding.menuRow.itemAnimator = null
+        binding.menuList.layoutManager = LinearLayoutManager(this)
+        binding.menuList.adapter = menuNames
+        binding.menuList.itemAnimator = null
         binding.appsRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         binding.appsRow.adapter = appTiles
         Luxury.display(binding.hotelName, binding.clock, binding.guestGreeting)
         Luxury.light(binding.welcome, binding.weatherChip)
         Luxury.regular(binding.date, binding.stayInfo, binding.offerTitle)
-        Luxury.medium(binding.roomLabel, binding.offerLabel)
+        Luxury.medium(binding.roomLabel, binding.offerLabel, binding.sideGreeting)
 
         // HOME activity: Back must never leave the launcher.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -186,16 +192,32 @@ class LauncherActivity : AppCompatActivity() {
 
     // ---- Guest menu ----
 
+    /** The menu guests use with this theme: the row of cards, or the list of names on the left. */
+    private val activeMenu get() = if (style.fullPhoto) binding.menuList else binding.menuRow
+
     private fun renderMenu(entries: List<MenuEntry>) {
-        val hadFocus = binding.menuRow.hasFocus()
+        menuEntries = entries
+        menuNames.submitList(entries)
+        val hadFocus = activeMenu.hasFocus()
         menuCards.submitList(entries) {
-            binding.menuRow.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
-            if (entries.isNotEmpty() && !hadFocus && currentFocus == null) binding.menuRow.post { binding.menuRow.getChildAt(0)?.requestFocus() }
+            showMenus()
+            if (entries.isNotEmpty() && !hadFocus && currentFocus == null) activeMenu.post { activeMenu.getChildAt(0)?.requestFocus() }
             if (entries.isNotEmpty() && !revealed) {
                 revealed = true
-                revealInOrder(listOf(binding.welcomeBlock, binding.menuRow, binding.appsRow))
+                revealInOrder(listOf(binding.welcomeBlock, binding.sideMenu, binding.menuRow, binding.appsRow))
             }
         }
+    }
+
+    private var menuEntries: List<MenuEntry> = emptyList()
+
+    /** Shows the menu of the theme's layout and hides the other one. */
+    private fun showMenus() {
+        val any = menuEntries.isNotEmpty()
+        binding.menuRow.visibility = if (any && !style.fullPhoto) View.VISIBLE else View.GONE
+        binding.sideMenu.visibility = if (any && style.fullPhoto) View.VISIBLE else View.GONE
+        // The greeting moves to the top of the list; today's offer keeps its place on the right.
+        binding.welcomeBlock.visibility = if (style.fullPhoto) View.INVISIBLE else View.VISIBLE
     }
 
     private fun open(entry: MenuEntry) {
@@ -308,12 +330,21 @@ class LauncherActivity : AppCompatActivity() {
         binding.clock.format12Hour = clockPattern
         binding.clock.format24Hour = clockPattern
         binding.clockBlock.visibility = if (next.showClock) View.VISIBLE else View.GONE
-        applyMenuLayout(next.photoTiles)
+        applyMenuLayout(next)
         renderGuest(viewModel.guestContent.value)
     }
 
-    /** Small bronze cards, or the large photo tiles of the "photo tiles" layout. */
-    private fun applyMenuLayout(photoTiles: Boolean) {
+    /** Small bronze cards, the large photo tiles of the "photo tiles" layout, or the names of "full photo". */
+    private var fullPhotoShown = false
+
+    private fun applyMenuLayout(next: ThemeStyle) {
+        if (fullPhotoShown != next.fullPhoto) {
+            val hadFocus = binding.menuRow.hasFocus() || binding.menuList.hasFocus()
+            fullPhotoShown = next.fullPhoto
+            showMenus()
+            if (hadFocus) activeMenu.post { activeMenu.getChildAt(0)?.requestFocus() }
+        }
+        val photoTiles = next.photoTiles
         if (menuCards.photoTiles == photoTiles && binding.menuRow.layoutParams.height > 0) return
         val density = resources.displayMetrics.density
         binding.menuRow.layoutParams = binding.menuRow.layoutParams.apply {
@@ -392,6 +423,7 @@ class LauncherActivity : AppCompatActivity() {
         binding.roomLabel.text = listOfNotNull(TimeGreeting.format(content.language, now.minute), room).joinToString("  ·  ")
         binding.roomLabel.visibility = View.VISIBLE
         binding.goldRule.visibility = View.VISIBLE
+        binding.sideGreeting.text = binding.roomLabel.text
         val stayNote = if (style.showCheckout) TimeGreeting.checkOut(content.language, now.date, content.departureDate, content.checkOutTime) else null
         binding.stayInfo.text = stayNote
         binding.stayInfo.visibility = if (stayNote != null) View.VISIBLE else View.GONE
@@ -415,7 +447,7 @@ class LauncherActivity : AppCompatActivity() {
         // A TV that left the hotel (or was removed) shows its details again until it is added back.
         val show = !setUp || fleet is FleetState.NotEnrolled
         binding.statusBar.visibility = if (show) View.VISIBLE else View.GONE
-        if (!show && binding.settingsButton.hasFocus()) binding.menuRow.getChildAt(0)?.requestFocus()
+        if (!show && binding.settingsButton.hasFocus()) activeMenu.getChildAt(0)?.requestFocus()
         if (show && currentFocus == null) binding.settingsButton.requestFocus()
     }
 

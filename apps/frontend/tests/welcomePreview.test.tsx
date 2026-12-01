@@ -25,6 +25,24 @@ const base = (s: Partial<WelcomeScreenSettings> = {}): WelcomePreviewProps => ({
 });
 
 describe('WelcomePreview', () => {
+  it('shows a returning guest and a season the way the TV picks them', () => {
+    const special = base({
+      returning: { enabled: true, title: {}, message: { en: 'Lovely to see you again.' } },
+      seasons: [{ id: 'xmas', enabled: true, title: { en: "Season's greetings" }, message: { en: 'A warm and peaceful Christmas.' }, photoAssetId: 'p1', startDate: '2026-12-20', endDate: '2026-12-26' }],
+    });
+    const { rerender } = render(<WelcomePreview {...special} />);
+    expect(screen.queryByTestId('preview-special')).toBeNull();
+    expect(screen.getByText('Welcome to the harbour')).toBeTruthy();
+
+    rerender(<WelcomePreview {...special} special="returning" />);
+    expect(screen.getByTestId('preview-special').textContent).toContain('Welcome back');
+    expect(screen.getByText('Lovely to see you again.')).toBeTruthy();
+
+    rerender(<WelcomePreview {...special} special="xmas" language="de" />);
+    expect(screen.getByTestId('preview-special').textContent).toBe("Season's greetings");
+    expect(screen.getByText('A warm and peaceful Christmas.')).toBeTruthy();
+  });
+
   it('shows the guest, the stay, Wi-Fi with its QR code, reception and the tiles', () => {
     const { container } = render(<WelcomePreview {...base({ breakfast: { enabled: true, startTime: '07:00', endTime: '10:30', note: { en: 'Ground floor' } }, reception: { enabled: true, phone: '', extension: '9', callButton: true } })} />);
     expect(screen.getByText('Room 204')).toBeTruthy();

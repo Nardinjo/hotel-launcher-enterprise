@@ -92,7 +92,9 @@ opens server settings once guests no longer see them. `alarm/WakeUpAlarms` arms 
 screen and plays the hotel's music with a rising volume; `AlarmPlan` holds the timing rules.
 `StreamingPlan` picks the installed apps the Streaming card lists. With the theme layout
 `photo_tiles`, `home/MenuCardAdapter` draws the menu as large photo tiles (`item_photo_tile.xml`)
-instead of small cards. `welcome/OpeningActivity` shows the hotel's logo or name at power-on before
+instead of small cards; with `full_photo`, `home/MenuTextAdapter` draws it as a list of names on the
+left (`item_menu_text.xml`) and the photo behind follows the focused name. `welcome/SpecialWelcome`
+picks the welcome screen's "Welcome back" or seasonal greeting. `welcome/OpeningActivity` shows the hotel's logo or name at power-on before
 the welcome screen (`OpeningPlan`), `cast/CastActivity` explains casting from a phone (`CastPlan`),
 and guide pages draw a tile's QR codes with `ui/QrCode`.
 

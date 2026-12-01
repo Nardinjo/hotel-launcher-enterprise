@@ -251,7 +251,26 @@ data class DeviceConfig(
         val opening: Opening? = null,
         /** Show the "Cast to this TV" card. */
         val cast: Boolean = false,
+        /** "Welcome back" for returning guests; null when off (or on servers before 1.3). */
+        val returning: Returning? = null,
+        /** Seasonal welcomes that have not ended; the TV shows the one for today. */
+        val seasons: List<Season> = emptyList(),
     ) {
+        /** Title and message for a guest who has stayed before (Guest.returning). */
+        @Serializable
+        data class Returning(val title: Map<String, String> = emptyMap(), val message: Map<String, String> = emptyMap())
+
+        /** A welcome for a season, e.g. Christmas, between two hotel-local dates (YYYY-MM-DD, both included). */
+        @Serializable
+        data class Season(
+            val id: String,
+            val title: Map<String, String> = emptyMap(),
+            val message: Map<String, String> = emptyMap(),
+            val photoUrl: String? = null,
+            val startDate: String,
+            val endDate: String,
+        )
+
         /** The few seconds of the hotel's logo or name at power-on. */
         @Serializable
         data class Opening(val tagline: Map<String, String> = emptyMap(), val seconds: Int = 4)
@@ -470,6 +489,8 @@ data class DeviceConfig(
         val departureDate: String? = null,
         /** Changes with each check-in; null on servers before the welcome screen. */
         val stayId: String? = null,
+        /** The guest has stayed at the hotel before. */
+        val returning: Boolean = false,
     )
 }
 

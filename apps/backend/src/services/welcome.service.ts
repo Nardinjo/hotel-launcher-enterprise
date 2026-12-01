@@ -59,6 +59,8 @@ export function readWelcomeSettings(raw: unknown): WelcomeScreenSettings {
     languageSwitcher: obj(d.languageSwitcher, s.languageSwitcher),
     opening: obj(d.opening, s.opening),
     cast: obj(d.cast, s.cast),
+    returning: obj(d.returning, s.returning),
+    seasons: Array.isArray(s.seasons) ? s.seasons : d.seasons,
     tiles: Array.isArray(s.tiles) ? s.tiles.map((t) => ({ ...t, links: Array.isArray(t.links) ? t.links : [] })) : d.tiles,
     promotions: Array.isArray(s.promotions) ? s.promotions : d.promotions,
   };
@@ -73,6 +75,7 @@ export function referencedAssets(s: WelcomeScreenSettings): { id: string; kind: 
   if (s.intro.videoAssetId) out.push({ id: s.intro.videoAssetId, kind: 'video', path: 'intro.videoAssetId' });
   if (s.intro.musicAssetId) out.push({ id: s.intro.musicAssetId, kind: 'audio', path: 'intro.musicAssetId' });
   if (s.alarm.soundAssetId) out.push({ id: s.alarm.soundAssetId, kind: 'audio', path: 'alarm.soundAssetId' });
+  s.seasons.forEach((p, i) => p.photoAssetId && out.push({ id: p.photoAssetId, kind: 'image', path: `seasons.${i}.photoAssetId` }));
   return out;
 }
 
@@ -212,6 +215,17 @@ export class WelcomeService {
       streaming: s.streaming.enabled ? { apps: s.streaming.apps, showOtherApps: s.streaming.showOtherApps, hiddenPackages: s.streaming.hiddenPackages } : null,
       opening: s.opening.enabled ? { tagline: offeredOnly(s.opening.tagline, languages), seconds: s.opening.seconds } : null,
       cast: s.cast.enabled,
+      returning: s.returning.enabled ? { title: offeredOnly(s.returning.title, languages), message: offeredOnly(s.returning.message, languages) } : null,
+      seasons: s.seasons
+        .filter((p) => p.enabled && p.endDate >= today)
+        .map((p) => ({
+          id: p.id,
+          title: offeredOnly(p.title, languages),
+          message: offeredOnly(p.message, languages),
+          photoUrl: url(p.photoAssetId),
+          startDate: p.startDate,
+          endDate: p.endDate,
+        })),
     };
   }
 

@@ -71,6 +71,7 @@ export function TvPreview({ settings: s, mediaPath, hotel, roomNumber }: Props) 
   const wifi = hotel?.wifiSsid ? (hotel.wifiPassword ? `Wi-Fi ${hotel.wifiSsid} · password ${hotel.wifiPassword}` : `Wi-Fi ${hotel.wifiSsid}`) : null;
   const stay = [s.showWifi ? wifi : null, s.showCheckout && hotel ? `Check-out by ${hotel.checkOutTime}` : null].filter(Boolean).join('    ');
   const centered = s.layout === 'center';
+  const fullPhoto = s.layout === 'full_photo';
 
   return (
     <Box
@@ -97,7 +98,18 @@ export function TvPreview({ settings: s, mediaPath, hotel, roomNumber }: Props) 
             <Box sx={{ fontSize: dp(20), color: secondary }}>{date}</Box>
           </Box>
         )}
-        <Box sx={{ position: 'absolute', top: s.layout === 'photo_tiles' ? '30%' : '50%', transform: 'translateY(-50%)', left: dp(48), right: dp(48), display: 'flex', flexDirection: 'column', alignItems: centered ? 'center' : 'flex-start', textAlign: centered ? 'center' : 'left' }}>
+        {fullPhoto && (
+          <Box data-testid="preview-side-menu" aria-hidden sx={{ position: 'absolute', left: dp(48), top: dp(150), bottom: dp(40), display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: dp(6) }}>
+            <Box sx={{ fontSize: dp(13), letterSpacing: '0.28em', textTransform: 'uppercase', color: '#D4B67A', mb: dp(14) }}>Good evening</Box>
+            {['Watch TV', 'Restaurant', 'Spa & wellness', 'Explore the area', 'Reception', 'Wake-up alarm'].map((label, i) => (
+              <Box key={label} sx={{ display: 'flex', alignItems: 'center', gap: dp(14), fontFamily: 'Georgia, "Times New Roman", serif', fontSize: dp(i === 1 ? 34 : 26), color: i === 1 ? '#F4EBDD' : 'rgba(244,235,221,.62)' }}>
+                <Box sx={{ width: dp(26), height: '1px', bgcolor: i === 1 ? '#D4B67A' : 'transparent' }} />
+                {label}
+              </Box>
+            ))}
+          </Box>
+        )}
+        <Box sx={{ display: fullPhoto ? 'none' : 'flex', position: 'absolute', top: s.layout === 'photo_tiles' ? '30%' : '50%', transform: 'translateY(-50%)', left: dp(48), right: dp(48), flexDirection: 'column', alignItems: centered ? 'center' : 'flex-start', textAlign: centered ? 'center' : 'left' }}>
           {s.showRoomNumber && roomNumber && <Box sx={{ fontSize: dp(22), fontWeight: 700, color: accent }}>Room {roomNumber}</Box>}
           <Box sx={{ fontSize: dp(48), fontWeight: font.weight === 300 ? 300 : 700, maxWidth: dp(900), lineHeight: 1.2, whiteSpace: 'pre-line' }}>{welcome}</Box>
           {stay && <Box sx={{ fontSize: dp(20), color: secondary, mt: dp(16), whiteSpace: 'pre' }}>{stay}</Box>}

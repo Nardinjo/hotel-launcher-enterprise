@@ -157,7 +157,11 @@ class WelcomeActivity : AppCompatActivity() {
         val fallback = welcome.languages.firstOrNull() ?: hotel?.defaultLanguage ?: "en"
         val label = { key: String -> WelcomePlan.label(welcome, language, key) }
 
-        showPhoto(WelcomePlan.absolute(serverUrl, welcome.photoUrl))
+        // "Welcome back" for a returning guest, or the season's welcome (e.g. Christmas) between its dates.
+        val now = MediaPlan.clock(hotel?.timezone ?: java.util.TimeZone.getDefault().id, System.currentTimeMillis())
+        val special = SpecialWelcome.pick(welcome, guest, now.date, language, fallback)
+
+        showPhoto(WelcomePlan.absolute(serverUrl, special?.photoUrl ?: welcome.photoUrl))
 
         // Top bar.
         binding.hotelName.text = hotel?.name.orEmpty()
@@ -180,16 +184,20 @@ class WelcomeActivity : AppCompatActivity() {
         binding.languageButton.visibility = if (welcome.languageSwitcher) View.VISIBLE else View.GONE
         binding.languageButton.text = languageName(language)
 
-        // Greeting: "Good evening · Room 204" in gold, then the guest's name, large.
-        val now = MediaPlan.clock(hotel?.timezone ?: java.util.TimeZone.getDefault().id, System.currentTimeMillis())
+        // Greeting: "Good evening · Room 204" in gold (or "☆ Welcome back", "Season's greetings"), then the guest's name, large.
         val room = cfg.room?.number?.takeIf { welcome.showRoomNumber }
-        binding.roomLabel.text = listOfNotNull(TimeGreeting.format(language, now.minute), room?.let { "${label("room")} $it" }).joinToString("  ·  ")
+        val eyebrow = when {
+            special == null || special.title.isEmpty() -> TimeGreeting.format(language, now.minute)
+            special.returning -> "☆  ${special.title}"
+            else -> special.title
+        }
+        binding.roomLabel.text = listOfNotNull(eyebrow, room?.let { "${label("room")} $it" }).joinToString("  ·  ")
         binding.roomLabel.visibility = View.VISIBLE
         // "Check-out tomorrow, 11:00" in gold on the last two days, in place of the plain check-out chip.
         val checkOutNote = TimeGreeting.checkOut(language, now.date, guest?.departureDate, welcome.checkOutTime ?: hotel?.checkOutTime)
         val name = guest?.name?.takeIf { welcome.showGuestName && it.isNotBlank() }
         binding.greeting.text = name?.let { GuestGreeting.format(language, it) } ?: label("welcome")
-        val message = hotel?.let { WelcomePlan.translate(it.welcomeMessages, language, fallback) }.orEmpty()
+        val message = special?.message?.ifEmpty { null } ?: hotel?.let { WelcomePlan.translate(it.welcomeMessages, language, fallback) }.orEmpty()
         binding.message.text = message
         binding.message.visibility = if (message.isNotEmpty()) View.VISIBLE else View.GONE
 

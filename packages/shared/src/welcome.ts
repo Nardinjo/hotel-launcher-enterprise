@@ -50,6 +50,8 @@ export const WELCOME_LIMITS = {
   url: 500,
   openingSeconds: { min: 2, max: 10 },
   tagline: 60,
+  /** Seasonal welcomes, e.g. Christmas, New Year and Easter. */
+  seasons: 6,
 } as const;
 
 export interface WelcomeTileItem {
@@ -100,6 +102,33 @@ export interface CastSettings {
   enabled: boolean;
 }
 
+/**
+ * "Welcome back" for a returning guest: the welcome screen greets a guest who has stayed at the
+ * hotel before (an earlier stay under the same name) with this title and message.
+ */
+export interface ReturningWelcome {
+  enabled: boolean;
+  /** Small gold title over the name; empty uses the built-in "Welcome back". */
+  title: Translations;
+  /** Replaces the hotel's welcome message for returning guests. */
+  message: Translations;
+}
+
+/** A welcome for a season, e.g. Christmas: between its dates the welcome screen shows its title, message and photo. */
+export interface SeasonalWelcome {
+  id: string;
+  enabled: boolean;
+  /** Small gold title over the name, e.g. "Season's greetings". */
+  title: Translations;
+  /** Replaces the hotel's welcome message between the dates. */
+  message: Translations;
+  /** Replaces the welcome photo between the dates; null keeps it. */
+  photoAssetId: string | null;
+  /** Hotel-local YYYY-MM-DD, both days included. */
+  startDate: string;
+  endDate: string;
+}
+
 export interface WelcomePromotion {
   id: string;
   enabled: boolean;
@@ -142,6 +171,8 @@ export interface WelcomeScreenSettings {
   streaming: StreamingSettings;
   opening: OpeningSettings;
   cast: CastSettings;
+  returning: ReturningWelcome;
+  seasons: SeasonalWelcome[];
 }
 
 /** An Android app by its package name; the label is what guests see (empty uses the TV's own name). */
@@ -232,6 +263,8 @@ export const DEFAULT_WELCOME_SETTINGS: WelcomeScreenSettings = {
   streaming: { enabled: true, apps: KNOWN_STREAMING_APPS.slice(0, 5), showOtherApps: true, hiddenPackages: [] },
   opening: { enabled: false, tagline: {}, seconds: 4 },
   cast: { enabled: false },
+  returning: { enabled: false, title: {}, message: {} },
+  seasons: [],
 };
 
 /** A media file the welcome screen uses, as the web admin shows it. */
@@ -343,6 +376,10 @@ export interface DeviceWelcome {
   opening: { tagline: Translations; seconds: number } | null;
   /** Show the "Cast to this TV" card. */
   cast: boolean;
+  /** Null when off. Used when DeviceConfig.guest.returning is true. */
+  returning: { title: Translations; message: Translations } | null;
+  /** Switched-on seasons that have not ended; the TV shows the one for today. */
+  seasons: { id: string; title: Translations; message: Translations; photoUrl: string | null; startDate: string; endDate: string }[];
 }
 
 export interface DeviceMeal {
@@ -447,6 +484,8 @@ export function translate(t: Translations | undefined, language: string, fallbac
 
 export interface WelcomeLabels extends MenuLabels, CastLabels {
   welcome: string;
+  /** Title over a returning guest's name when the hotel wrote none. */
+  welcomeBack: string;
   room: string;
   wifi: string;
   network: string;
@@ -559,6 +598,13 @@ const MENU_LABELS: Record<string, MenuLabels> = {
   ko: { tile_about: "호텔 소개", lunch: "점심", dinner: "저녁", mealTimes: "레스토랑 운영 시간", watchTv: "TV 보기", apps: "앱", messages: "메시지", weather: "날씨", wakeUp: "모닝콜 알람", noAlarm: "알람 없음", alarmSetFor: "알람 시각", setAlarm: "알람 설정", cancelAlarm: "알람 끄기", everyDay: "매일", once: "한 번", today: "오늘", tomorrow: "내일", goodMorning: "좋은 아침입니다", snooze: "다시 알림", stop: "정지", setByReception: "프런트에서 설정", streaming: "스트리밍" },
 };
 
+/** "Welcome back", for returning guests. */
+const WELCOME_BACK: Record<string, string> = {
+  en: 'Welcome back', ar: 'أهلاً بعودتكم', it: 'Bentornati', fr: 'Bon retour parmi nous', de: 'Willkommen zurück', es: 'Bienvenido de nuevo',
+  sq: 'Mirë se u kthyet', tr: 'Tekrar hoş geldiniz', ru: 'С возвращением', zh: '欢迎再次光临', pt: 'Bem-vindo de volta', nl: 'Welkom terug',
+  el: 'Καλώς ήρθατε ξανά', ja: 'おかえりなさいませ', ko: '다시 오신 것을 환영합니다',
+};
+
 const L = (
   welcome: string, room: string, wifi: string, network: string, password: string, scanToConnect: string, checkOut: string, breakfast: string,
   reception: string, dial: string, extension: string, callReception: string, callRequested: string, callPending: string, todaysOffers: string,
@@ -571,6 +617,7 @@ const L = (
   weather_rain: weather[5], weather_snow: weather[6], weather_showers: weather[7], weather_thunderstorm: weather[8],
   ...MENU_LABELS.en!,
   ...CAST_LABELS.en!,
+  welcomeBack: WELCOME_BACK.en!,
 });
 
 const WELCOME_BASE: Record<string, WelcomeLabels> = {
@@ -608,7 +655,7 @@ const WELCOME_BASE: Record<string, WelcomeLabels> = {
 
 /** The screen's own words in every guest language the platform offers (GUEST_LANGUAGES). */
 export const WELCOME_LABELS: Record<string, WelcomeLabels> = Object.fromEntries(
-  Object.entries(WELCOME_BASE).map(([l, base]) => [l, { ...base, ...(MENU_LABELS[l] ?? MENU_LABELS.en!), ...(CAST_LABELS[l] ?? CAST_LABELS.en!) }]),
+  Object.entries(WELCOME_BASE).map(([l, base]) => [l, { ...base, ...(MENU_LABELS[l] ?? MENU_LABELS.en!), ...(CAST_LABELS[l] ?? CAST_LABELS.en!), welcomeBack: WELCOME_BACK[l] ?? WELCOME_BACK.en! }]),
 );
 
 /** Built-in words in a language ("de" or "de-AT"), falling back to English. */

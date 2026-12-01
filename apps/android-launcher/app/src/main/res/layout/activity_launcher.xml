@@ -140,6 +140,43 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!--
+      Full photo layout only (LauncherActivity.applyMenuLayout): the greeting in gold, then the guest
+      menu as a slim list of names on the left; the photo behind follows the focused name.
+    -->
+    <LinearLayout
+        android:id="@+id/sideMenu"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:layout_marginBottom="48dp"
+        android:layout_marginStart="56dp"
+        android:layout_marginTop="132dp"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/sideGreeting"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="18dp"
+            android:letterSpacing="0.28"
+            android:textAllCaps="true"
+            android:textColor="@color/gold"
+            android:textDirection="anyRtl"
+            android:textSize="14sp" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/menuList"
+            android:layout_width="520dp"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical"
+            android:paddingVertical="8dp" />
+    </LinearLayout>
+
     <!-- Guest menu, then the hotel's apps. -->
     <LinearLayout
         android:layout_width="match_parent"
