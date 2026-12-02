@@ -284,7 +284,7 @@ export function DeviceDetailDrawer({ deviceId, onClose, onSelect }: { deviceId: 
                     <Button color="error" variant="outlined" onClick={() => setConfirmDelete(true)}>Remove TV</Button>
                   </Stack>
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                    Replacing moves this TV's name, room and tags to a newly enrolled TV. Removing disconnects it; it has to be enrolled again with a new code.
+                    Replacing moves this TV's name, room and tags to a newly enrolled TV. Removing disconnects it; if it is still switched on it shows up again under New TVs waiting to be added.
                   </Typography>
                 </Box>
               )}

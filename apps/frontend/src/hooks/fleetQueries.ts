@@ -75,7 +75,7 @@ export function useHotelMutations() {
   return {
     create: useMutation({ mutationFn: (b: HotelInput) => hotelsApi.create(b), onSuccess: done }),
     update: useMutation({ mutationFn: ({ id, body }: { id: string; body: Partial<HotelInput> }) => hotelsApi.update(id, body), onSuccess: done }),
-    remove: useMutation({ mutationFn: (id: string) => hotelsApi.remove(id), onSuccess: done }),
+    remove: useMutation({ mutationFn: ({ id, removeTvs }: { id: string; removeTvs?: boolean }) => hotelsApi.remove(id, removeTvs), onSuccess: () => invalidate(fleetKeys.hotels, fleetKeys.dashboard, fleetKeys.devices) }),
     uploadLogo: useMutation({ mutationFn: ({ id, file }: { id: string; file: File }) => hotelsApi.uploadLogo(id, file), onSuccess: done }),
     removeLogo: useMutation({ mutationFn: (id: string) => hotelsApi.removeLogo(id), onSuccess: done }),
   };

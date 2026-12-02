@@ -180,16 +180,37 @@ export class HotelService {
     return this.get(actor.hotelScope, id);
   }
 
-  async delete(actor: Actor, id: string): Promise<void> {
+  /**
+   * Deletes a hotel. A hotel with TVs is only deleted with `removeTvs` (and `devices.delete`): its
+   * TVs are removed with it, so their credentials stop working and any that are still on ask to be
+   * added again.
+   */
+  async delete(actor: Actor, id: string, options: { removeTvs?: boolean } = {}): Promise<void> {
     const existing = await this.hotels.findById(id);
     if (!existing) throw Errors.notFound('Hotel');
     assertHotelAccess(actor.hotelScope, id);
     const counts = (await this.hotels.counts([id])).get(id)!;
-    if (counts.deviceCount > 0) throw Errors.conflict(`This hotel still has ${counts.deviceCount} TV(s). Remove or move them first.`, counts);
+    if (counts.deviceCount > 0 && !options.removeTvs) throw Errors.conflict(`This hotel still has ${counts.deviceCount} TV(s). Remove or move them first.`, counts);
+    if (counts.deviceCount > 0 && !actor.permissions.has('devices.delete')) throw Errors.forbidden('Removing the hotel\'s TVs needs the devices.delete permission');
+    const tvs = (await db('devices').where({ hotel_id: id }).select('id', 'name', 'hardware_id')) as { id: string; name: string; hardware_id: string }[];
     await db.transaction(async (trx) => {
+      if (tvs.length) await trx('devices').whereIn('id', tvs.map((t) => t.id)).delete();
       await new HotelRepository(trx).delete(id);
-      await auditService.record(actor.ctx, { action: 'hotel.delete', entityType: 'hotel', entityId: id, metadata: { code: existing.code, name: existing.name, rooms: counts.roomCount } }, trx);
+      await auditService.record(
+        actor.ctx,
+        {
+          action: 'hotel.delete',
+          entityType: 'hotel',
+          entityId: id,
+          metadata: { code: existing.code, name: existing.name, rooms: counts.roomCount, removedTvs: tvs.map((t) => ({ id: t.id, name: t.name, hardwareId: t.hardware_id })) },
+        },
+        trx,
+      );
     });
+    for (const tv of tvs) {
+      eventBus.emit('device.revoked', { deviceId: tv.id });
+      eventBus.emit('device.offline', { deviceId: tv.id, hotelId: id });
+    }
     await mediaService.removeHotelDir(id);
   }
 }

@@ -126,6 +126,23 @@ describe('Adding TVs without codes', () => {
     expect(ids.sort()).toEqual([real.pendingId, second.pendingId].sort());
   });
 
+  it('deletes a hotel together with its TVs when asked; a TV still switched on can then be added again', async () => {
+    const doomed = (await request(app).post('/api/v1/hotels').set(auth(token)).send({ code: 'PAIR-DEL', name: 'Closing Hotel', timezone: 'UTC' }).expect(201)).body as Hotel;
+    const first = await announce('pair-tv-0011');
+    const device = (await request(app).post(`/api/v1/pending-devices/${first.pendingId}/claim`).set(auth(token)).send({ hotelId: doomed.id }).expect(200)).body as Device;
+
+    // Without asking, a hotel with TVs is kept.
+    await request(app).delete(`/api/v1/hotels/${doomed.id}`).set(auth(token)).expect(409);
+    await request(app).delete(`/api/v1/hotels/${doomed.id}`).query({ removeTvs: 'true' }).set(auth(token)).expect(204);
+    await request(app).get(`/api/v1/devices/${device.id}`).set(auth(token)).expect(404);
+    await request(app).get('/api/v1/device/config').set('authorization', `Device ${device.id}:${first.pendingSecret}`).expect(401);
+
+    // The TV asks again and shows up as waiting.
+    const again = await announce('pair-tv-0011');
+    const waiting = (await pendingList()).find((p) => p.id === again.pendingId)!;
+    expect(waiting.knownDevice).toBeNull();
+  });
+
   it('only lets staff who can update TVs see and add waiting TVs, and only to their hotels', async () => {
     const tv = await announce('pair-tv-0008');
     const email = 'scoped-installer@hotel.test';
