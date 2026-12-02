@@ -283,6 +283,16 @@ export interface WelcomeScreen {
   assets: Record<string, WelcomeAssetRef>;
   updatedBy: string | null;
   updatedAt: string | null;
+  /**
+   * Secret part of the web welcome page's address (`/tv/<key>`), for Samsung and LG hotel TVs that
+   * open a web page at power-on. Null until staff create the link.
+   */
+  webPageKey: string | null;
+}
+
+/** Answer when staff create or renew the web welcome page link. */
+export interface WelcomeWebPageLink {
+  key: string | null;
 }
 
 // ---- Weather ----

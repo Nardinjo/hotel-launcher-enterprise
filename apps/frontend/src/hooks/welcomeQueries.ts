@@ -30,3 +30,12 @@ export function useWelcomeMutation(hotelId: string) {
     onSuccess: (data) => qc.setQueryData(welcomeKeys.screen(hotelId), data),
   });
 }
+
+/** Creates, renews (on: true) or switches off (on: false) the web welcome page link for Samsung and LG TVs. */
+export function useWebPageMutation(hotelId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (on: boolean) => (on ? welcomeApi.renewWebPage(hotelId) : welcomeApi.removeWebPage(hotelId)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: welcomeKeys.screen(hotelId) }),
+  });
+}

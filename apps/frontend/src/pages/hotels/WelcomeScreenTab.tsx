@@ -51,6 +51,7 @@ import { StreamingEditor } from './welcome/StreamingEditor';
 import { TilesEditor } from './welcome/TilesEditor';
 import { TranslationField } from './welcome/TranslationField';
 import { WakeUpAlarmsCard } from './welcome/WakeUpAlarmsCard';
+import { WebPageCard } from './welcome/WebPageCard';
 
 /** The hotel's own guest settings the welcome screen shows, edited here too. */
 interface HotelPart {
@@ -414,7 +415,7 @@ export function WelcomeScreenTab({ hotel, canEdit }: { hotel: Hotel; canEdit: bo
         )}
       </Stack>
 
-      <Box sx={{ position: { lg: 'sticky' }, top: { lg: 16 } }}>
+      <Stack spacing={2} sx={{ position: { lg: 'sticky' }, top: { lg: 16 } }}>
         <Card>
           <CardHeader title="Live preview" subheader={s.enabled ? 'As the TVs will show it once saved.' : 'Switched off: TVs go straight to the home screen.'} slotProps={{ title: { variant: 'subtitle1', component: 'h2' } }} />
           <CardContent sx={{ pt: 0 }}>
@@ -450,7 +451,8 @@ export function WelcomeScreenTab({ hotel, canEdit }: { hotel: Hotel; canEdit: bo
             </Stack>
           </CardContent>
         </Card>
-      </Box>
+        <WebPageCard hotelId={hotel.id} webPageKey={screen.data?.webPageKey ?? null} canEdit={canEdit} />
+      </Stack>
     </Box>
   );
 }

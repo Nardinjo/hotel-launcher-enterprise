@@ -38,6 +38,8 @@ hotelRouter.get('/:hotelId/apps', requirePermission('apps.read'), appController.
 hotelRouter.put('/:hotelId/apps/order', requirePermission('apps.manage'), appController.setOrder);
 hotelRouter.get('/:hotelId/welcome', requirePermission('hotels.read'), welcomeController.get);
 hotelRouter.put('/:hotelId/welcome', requirePermission('hotels.update'), welcomeController.update);
+hotelRouter.post('/:hotelId/welcome/web-page', requirePermission('hotels.update'), welcomeController.renewWebPage);
+hotelRouter.delete('/:hotelId/welcome/web-page', requirePermission('hotels.update'), welcomeController.removeWebPage);
 hotelRouter.get('/:hotelId/enrollment-codes', requirePermission('devices.update'), hotelController.listEnrollment);
 hotelRouter.post('/:hotelId/enrollment-codes', requirePermission('devices.update'), hotelController.createEnrollment);
 hotelRouter.delete('/:hotelId/enrollment-codes/:tokenId', requirePermission('devices.update'), hotelController.revokeEnrollment);

@@ -40,6 +40,7 @@ export default defineConfig({
       '/api': { target: apiTarget, changeOrigin: false },
       '/socket.io': { target: apiTarget, ws: true },
       '/media': { target: apiTarget, changeOrigin: false },
+      '/tv': { target: apiTarget, changeOrigin: false },
     },
   },
   preview: {
@@ -48,6 +49,7 @@ export default defineConfig({
       '/api': { target: apiTarget, changeOrigin: false },
       '/socket.io': { target: apiTarget, ws: true },
       '/media': { target: apiTarget, changeOrigin: false },
+      '/tv': { target: apiTarget, changeOrigin: false },
     },
   },
   build: {

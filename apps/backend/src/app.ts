@@ -8,7 +8,8 @@ import { API_PREFIX } from '@hle/shared';
 import { corsOrigins, env, httpsEnforced } from './config/env.js';
 import { logger } from './config/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
-import { failureLimiter } from './middleware/rate-limit.js';
+import { failureLimiter, publicLimiter } from './middleware/rate-limit.js';
+import { welcomeController } from './controllers/welcome.controller.js';
 import { requestContext } from './middleware/request-context.js';
 import { requireHttps, requireJsonBodies } from './middleware/transport.js';
 import { apiRouter } from './routes/index.js';
@@ -64,6 +65,8 @@ export function createApp(): Express {
     next();
   });
 
+  // The web welcome page for Samsung and LG hotel TVs (no sign-in: the secret key in the address is the access).
+  app.get('/tv/:key', publicLimiter, welcomeController.webPage);
   app.use(API_PREFIX, failureLimiter, apiRouter);
   app.use(notFoundHandler);
   app.use(errorHandler);
