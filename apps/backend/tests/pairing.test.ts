@@ -44,6 +44,16 @@ describe('Adding TVs without codes', () => {
     await request(app).post('/api/v1/device/pairing').send({ hardwareId: 'pair-tv-0010', ipAddress: '<script>' }).expect(422);
   });
 
+  it('keeps a waiting TV\'s address current when the router gives it another one', async () => {
+    const tv = await announce('pair-tv-0012', { ipAddress: '192.168.1.50' });
+    await poll(tv).query({ ipAddress: '192.168.1.63' }).expect(200);
+    expect((await pendingList()).find((p) => p.id === tv.pendingId)?.ipAddress).toBe('192.168.1.63');
+    // Older launchers poll without it, and junk is ignored: the address stays.
+    await poll(tv).expect(200);
+    await poll(tv).query({ ipAddress: '<script>' }).expect(200);
+    expect((await pendingList()).find((p) => p.id === tv.pendingId)?.ipAddress).toBe('192.168.1.63');
+  });
+
   it('marks TVs that reach the server from the same internet address as the viewer', async () => {
     // Tests talk to the API over loopback, so the TV and the browser share an address here.
     const tv = await announce('pair-tv-0011', { ipAddress: '192.168.1.101' });

@@ -70,8 +70,10 @@ export class PendingDeviceRepository {
     await this.conn('pending_devices').insert(row);
   }
 
-  async touch(id: string, lastSeenAt: string, publicIp?: string): Promise<void> {
-    await this.conn('pending_devices').where({ id }).update({ last_seen_at: lastSeenAt, ...(publicIp ? { public_ip: publicIp } : {}) });
+  async touch(id: string, lastSeenAt: string, publicIp?: string, localIp?: string): Promise<void> {
+    await this.conn('pending_devices')
+      .where({ id })
+      .update({ last_seen_at: lastSeenAt, ...(publicIp ? { public_ip: publicIp } : {}), ...(localIp ? { ip_address: localIp } : {}) });
   }
 
   /** Marks the TV added; false when it was added or dismissed meanwhile. */

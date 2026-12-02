@@ -7,7 +7,10 @@ import { registrationSchema } from './device.controller.js';
 import { actorOf } from './user.controller.js';
 
 /** `ipAddress` is the TV's own (local network) address; the address the request came from is used without it. */
-const announceSchema = registrationSchema.omit({ enrollmentCode: true }).extend({ ipAddress: z.string().trim().max(64).regex(/^[0-9a-fA-F.:]+$/).optional() });
+const localIpSchema = z.string().trim().max(64).regex(/^[0-9a-fA-F.:]+$/);
+const announceSchema = registrationSchema.omit({ enrollmentCode: true }).extend({ ipAddress: localIpSchema.optional() });
+/** A waiting TV sends its current local address with each poll, as it may have changed. */
+const statusQuerySchema = z.object({ ipAddress: localIpSchema.optional() });
 const idSchema = z.object({ id: z.uuid() });
 const claimSchema = z
   .object({
@@ -32,7 +35,9 @@ export const pairingController = {
   async status(req: Request, res: Response) {
     const creds = pendingCredentials(req);
     if (!creds) throw new AppError(401, 'PAIRING_UNKNOWN', 'Pending TV credentials required');
-    res.set('Cache-Control', 'no-store').json(await pairingService.status(creds.id, creds.secret, req.ctx.ipAddress));
+    const query = statusQuerySchema.safeParse(req.query);
+    const localIp = query.success ? query.data.ipAddress : undefined;
+    res.set('Cache-Control', 'no-store').json(await pairingService.status(creds.id, creds.secret, req.ctx.ipAddress, localIp));
   },
   async list(req: Request, res: Response) {
     res.json({ data: await pairingService.list(req.ctx.ipAddress) });

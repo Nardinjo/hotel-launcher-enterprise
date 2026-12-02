@@ -20,6 +20,7 @@ import com.hle.launcher.enrollment.PairingTicketStore
 import com.hle.launcher.fleet.DeviceIdentity
 import com.hle.launcher.fleet.FleetConnection
 import com.hle.launcher.fleet.MetricsCollector
+import com.hle.launcher.fleet.NetworkWatcher
 import com.hle.launcher.guest.GuestConfigRepository
 import com.hle.launcher.home.HomeKeeper
 import com.hle.launcher.branding.WallpaperLoader
@@ -76,6 +77,8 @@ class AppContainer(app: Application) {
     val credentials = CredentialStore(database.configDao(), KeystoreSecretProtector())
     val deviceIdentity = DeviceIdentity(app, database.configDao())
     private val metricsCollector = MetricsCollector(app)
+    /** The router may give the TV another address at any time (DHCP); the TV then reconnects from it. */
+    val networkWatcher = NetworkWatcher(app).also { it.start() }
 
     /** Without credentials the TV asks to be added and waits for staff to add it in the web admin. */
     val pairing = PairingRepository(
@@ -114,6 +117,7 @@ class AppContainer(app: Application) {
         commands = commandExecutor,
         assist = assist,
         managementMode = { runCatching { deviceControls.managementMode().wire }.getOrNull() },
+        networkMoves = networkWatcher.moves,
     )
 
     val apps = AppManager(app, appScope, credentials, apiClientFactory, guestConfig.config, localAdb) {

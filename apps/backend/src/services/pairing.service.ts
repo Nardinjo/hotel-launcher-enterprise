@@ -128,10 +128,14 @@ export class PairingService {
   }
 
   /** What a waiting TV learns when it polls: still waiting, or added (and where). */
-  async status(id: string, secret: string, ipAddress?: string | null): Promise<PairingStatus> {
+  /**
+   * `ipAddress` is where the request came from (the hotel's internet address). `localIp` is the
+   * address the TV has now on the hotel network: routers may hand it another one while it waits.
+   */
+  async status(id: string, secret: string, ipAddress?: string | null, localIp?: string | null): Promise<PairingStatus> {
     const row = await this.authenticate(id, secret);
     if (!row) throw unknownPairing();
-    await this.pending.touch(row.id, nowIso(), normalizeIp(ipAddress));
+    await this.pending.touch(row.id, nowIso(), normalizeIp(ipAddress), localIp?.trim() || undefined);
     if (!row.claimed_device_id) return { status: 'pending', pairingCode: row.pairing_code };
     const device = await new DeviceRepository().findById(row.claimed_device_id);
     const hotel = device?.hotel_id ? await new HotelRepository().findById(device.hotel_id) : undefined;

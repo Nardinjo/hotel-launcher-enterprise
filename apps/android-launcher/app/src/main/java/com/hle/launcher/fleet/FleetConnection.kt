@@ -16,11 +16,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -38,6 +40,10 @@ sealed interface FleetState {
  * Keeps this TV connected to the server's /device namespace while it is enrolled and sends a
  * heartbeat with health metrics at the interval the server asks for. Socket.IO reconnects with
  * backoff after network drops; server-side rejections are handled here.
+ *
+ * The server knows the TV by its device id and secret, never by its address, so a new address from
+ * the hotel's router (DHCP) needs no setup: on [networkMoves] the TV checks its connection still
+ * answers and otherwise reconnects at once from the new address, then reports that address.
  */
 class FleetConnection(
     private val scope: CoroutineScope,
@@ -51,11 +57,15 @@ class FleetConnection(
     private val assist: AssistController,
     /** Reported in heartbeats; see ManagementMode. */
     private val managementMode: () -> String?,
+    /** Emits when the TV moved to another network or got another address; see NetworkWatcher. */
+    private val networkMoves: Flow<String> = emptyFlow(),
 ) {
     private val _state = MutableStateFlow<FleetState>(FleetState.NotEnrolled())
     val state: StateFlow<FleetState> = _state.asStateFlow()
     private var started = false
     @Volatile private var revoked = false
+    /** When the server last answered a heartbeat (elapsed counter, not wall clock). */
+    @Volatile private var heartbeatAnswers = 0L
 
     @Synchronized
     fun start() {
@@ -147,9 +157,26 @@ class FleetConnection(
         }
 
         socket.connect()
+        val networkJob = scope.launch {
+            networkMoves.collectLatest { ip ->
+                if (socket.connected()) {
+                    // A connection opened from the old address usually dies without a word: only an
+                    // answer proves it still works. The heartbeat also tells the server the new address.
+                    val before = heartbeatAnswers
+                    sendHeartbeat(socket, c)
+                    delay(MOVE_CHECK_MS)
+                    if (heartbeatAnswers != before) return@collectLatest
+                }
+                Log.i(TAG, "Network moved (now $ip): reconnecting")
+                retryJob?.cancel()
+                socket.disconnect()
+                socket.connect()
+            }
+        }
         try {
             awaitCancellation()
         } finally {
+            networkJob.cancel()
             heartbeatJob?.cancel()
             retryJob?.cancel()
             assist.detach(socket)
@@ -167,6 +194,7 @@ class FleetConnection(
         socket.emit(EVENT_HEARTBEAT, arrayOf<Any>(body), Ack { args ->
             val ack = args.firstOrNull() as? JSONObject
             if (ack?.optBoolean("ok") == true) {
+                heartbeatAnswers++
                 _state.value = FleetState.Connected(c.hotelName, ack.optString("status").ifBlank { null }, System.currentTimeMillis())
             } else {
                 Log.w(TAG, "Heartbeat rejected: ${ack?.optString("error")}")
@@ -201,5 +229,7 @@ class FleetConnection(
         const val CODE_UNAUTHORIZED = "DEVICE_UNAUTHORIZED"
         const val DEFAULT_INTERVAL = 30
         const val RETRY_AFTER_SERVER_ERROR_MS = 15_000L
+        /** How long a heartbeat answer may take after a network move before the TV reconnects. */
+        const val MOVE_CHECK_MS = 8_000L
     }
 }
