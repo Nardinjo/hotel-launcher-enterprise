@@ -2,6 +2,7 @@ package com.hle.launcher.apps
 
 import android.content.Context
 import android.os.Build
+import android.provider.Settings
 import android.util.Log
 import com.hle.launcher.commands.SelfUpdateAccess
 import dadb.AdbAuthException
@@ -63,7 +64,11 @@ class LocalAdb(context: Context, private val scope: CoroutineScope) : SelfUpdate
         asking = true
         scope.launch {
             try {
-                lock.withLock { setAllowed(probe(ALLOW_TIMEOUT_MS)) }
+                lock.withLock {
+                    val ok = probe(ALLOW_TIMEOUT_MS)
+                    setAllowed(ok)
+                    if (ok) grantMissing()
+                }
             } finally {
                 asking = false
             }
@@ -77,11 +82,16 @@ class LocalAdb(context: Context, private val scope: CoroutineScope) : SelfUpdate
     fun start() {
         if (!supported) return
         scope.launch {
+            var granted = false
+            var grantTries = 0
             while (true) {
-                if (allowed && System.currentTimeMillis() - prefs.getLong(KEY_LAST_OK, 0) > KEEP_ALIVE_MS) {
-                    lock.withLock { if (allowed) probe(PROBE_TIMEOUT_MS) }
+                val stale = System.currentTimeMillis() - prefs.getLong(KEY_LAST_OK, 0) > KEEP_ALIVE_MS
+                val tryGrants = !granted && grantTries < GRANT_TRIES && grantsMissing()
+                if (allowed && (stale || tryGrants)) {
+                    if (tryGrants) grantTries++
+                    lock.withLock { if (allowed && probe(PROBE_TIMEOUT_MS)) granted = grantMissing() }
                 }
-                delay(CHECK_INTERVAL_MS)
+                delay(if (allowed && !granted && grantTries < GRANT_TRIES) GRANT_RETRY_MS else CHECK_INTERVAL_MS)
             }
         }
     }
@@ -126,6 +136,55 @@ class LocalAdb(context: Context, private val scope: CoroutineScope) : SelfUpdate
         } finally {
             lock.unlock()
         }
+    }
+
+    /**
+     * Runs a short shell command through adb on the TV, e.g. `am start`, which Android never blocks.
+     * False when adb is not allowed, busy with an install, or the command fails; it never waits for
+     * someone to press OK.
+     */
+    suspend fun shell(command: String): Boolean {
+        if (!allowed || !lock.tryLock()) return false
+        try {
+            return exec(command)
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    private suspend fun exec(command: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            open(KEY_TIMEOUT_MS).use { it.shell(command).exitCode == 0 }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: AdbAuthException) {
+            Log.w(TAG, "The TV no longer allows the launcher's adb key")
+            setAllowed(false)
+            false
+        } catch (e: Exception) {
+            Log.w(TAG, "adb shell '$command' failed: ${e.message}")
+            false
+        }
+    }
+
+    /**
+     * Whether the launcher still lacks what it needs to bring its screens up from the background
+     * ("display over other apps") or to show Android's Install screen ("install unknown apps").
+     * TVs set up by hand, rather than with the TV installer, usually lack both, which is why some
+     * TVs ignored "Go to home screen" or "Open app".
+     */
+    private fun grantsMissing(): Boolean =
+        !Settings.canDrawOverlays(app) || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !app.packageManager.canRequestPackageInstalls())
+
+    /** Grants those through adb, as the TV installer does. Call with [lock] held. True when nothing is missing any more. */
+    private suspend fun grantMissing(): Boolean {
+        if (!grantsMissing()) return true
+        val pkg = app.packageName
+        exec("appops set $pkg SYSTEM_ALERT_WINDOW allow")
+        exec("appops set $pkg REQUEST_INSTALL_PACKAGES allow")
+        val done = !grantsMissing()
+        Log.i(TAG, if (done) "Allowed the launcher to open its screens and Android's Install screen" else "Some TVs refuse appops: permissions still missing")
+        return done
     }
 
     /** Kept open during remote assistance, so key presses do not each connect again. */
@@ -257,6 +316,9 @@ class LocalAdb(context: Context, private val scope: CoroutineScope) : SelfUpdate
         const val PNG_HEADER_BYTES = 8
         const val KEEP_ALIVE_MS = 20 * 60 * 60_000L
         const val CHECK_INTERVAL_MS = 60 * 60_000L
+        /** Network debugging may come up some minutes after boot: try the missing permissions again soon. */
+        const val GRANT_RETRY_MS = 5 * 60_000L
+        const val GRANT_TRIES = 6
         const val NETWORK_DEBUGGING_OFF = "adb on the TV did not answer: check that Network debugging is still on in the TV's Developer options"
     }
 }

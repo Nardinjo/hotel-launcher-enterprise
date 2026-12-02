@@ -8,6 +8,8 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
+import com.hle.launcher.HotelLauncherApp
+import com.hle.launcher.home.HomeKeeper
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -114,6 +116,11 @@ class PackageGateway(context: Context, private val localAdb: LocalAdb) {
 
 /** Receives PackageInstaller results for [PackageGateway]. */
 class PackageResultReceiver : BroadcastReceiver() {
+    private companion object {
+        const val PROMPT_BLOCKED =
+            "The TV would not show Android's Install screen because another app was on screen. Send 'Go to home screen', or 'Allow self-updates' once, then try again"
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         val token = intent.getIntExtra(PackageGateway.EXTRA_TOKEN, -1)
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
@@ -121,6 +128,14 @@ class PackageResultReceiver : BroadcastReceiver() {
             // Show Android's Install screen; the final result comes to this receiver again.
             @Suppress("DEPRECATION")
             val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+            // Android 10+ drops a screen opened from the background without any error, and the
+            // update would then wait 5 minutes for nothing: say at once what the TV needs instead.
+            val app = context.applicationContext as? HotelLauncherApp
+            val mayOpen = app == null || app.container.activityTracker.front != null || HomeKeeper.canOpenFromBackground(context)
+            if (!mayOpen) {
+                PackageGateway.deliver(token, PackageResult(false, PROMPT_BLOCKED))
+                return
+            }
             val shown = confirm != null && runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
             if (!shown) PackageGateway.deliver(token, PackageResult(false, "The TV did not show its Install screen"))
             return

@@ -34,6 +34,16 @@ import type { Actor } from './user.service.js';
 /** Sends one command to a connected TV and resolves with its answer; rejects on timeout. */
 export type CommandSender = (message: CommandMessage) => Promise<CommandResultMessage>;
 
+/** A CommandSender's rejection when the TV's connection closed before it answered. */
+export class CommandConnectionLost extends Error {}
+
+/**
+ * Commands a TV may safely get twice: if the TV dropped its connection before answering (Wi-Fi
+ * asleep in standby, a new address from the router), these go out again when it reconnects instead
+ * of failing. Restarting, erasing app data and setting up other TVs are never sent twice.
+ */
+const RESEND_SAFE: ReadonlySet<string> = new Set<CommandType>(['reload_config', 'go_home', 'set_volume', 'mute', 'unmute', 'launch_app', 'screen_on', 'screen_off', 'lan_scan']);
+
 const MESSAGE_MAX = 500;
 
 const emptyCounts = (): CommandCounts => Object.fromEntries(COMMAND_STATUSES.map((s) => [s, 0])) as CommandCounts;
@@ -88,7 +98,8 @@ interface TargetDevice {
 export class CommandService {
   /** Devices currently being delivered to, so two triggers never send a command twice. */
   private readonly delivering = new Map<string, Promise<void>>();
-  private readonly redeliver = new Set<string>();
+  /** Devices to look at again once the running delivery ends, with the sender of their newest connection. */
+  private readonly redeliver = new Map<string, CommandSender>();
 
   constructor(private readonly commands = new CommandRepository()) {}
 
@@ -216,14 +227,17 @@ export class CommandService {
   deliverPending(deviceId: string, send: CommandSender): Promise<void> {
     const running = this.delivering.get(deviceId);
     if (running) {
-      this.redeliver.add(deviceId);
+      // A TV that reconnected meanwhile gets the rest over its new connection, not the dead one.
+      this.redeliver.set(deviceId, send);
       return running;
     }
     const run = (async () => {
       do {
+        send = this.redeliver.get(deviceId) ?? send;
         this.redeliver.delete(deviceId);
         for (const cmd of await this.commands.pendingFor(deviceId, new Date().toISOString())) {
-          await this.deliverOne(cmd, send);
+          // The connection is gone: the rest waits for the TV to reconnect.
+          if ((await this.deliverOne(cmd, send)) === 'connection_lost') break;
         }
       } while (this.redeliver.has(deviceId));
     })()
@@ -233,17 +247,34 @@ export class CommandService {
     return run;
   }
 
-  private async deliverOne(cmd: DeviceCommandRow, send: CommandSender): Promise<void> {
-    if (!(await this.commands.transition(cmd.id, ['queued'], { status: 'sent', sent_at: new Date().toISOString() }))) return;
+  private async deliverOne(cmd: DeviceCommandRow, send: CommandSender): Promise<'done' | 'connection_lost'> {
+    if (!(await this.commands.transition(cmd.id, ['queued'], { status: 'sent', sent_at: new Date().toISOString() }))) return 'done';
     this.publish(cmd, 'sent');
     let outcome: { status: 'succeeded' | 'failed'; message: string | null };
     try {
       outcome = normalizeResult(await send({ id: cmd.id, type: cmd.type as CommandType, payload: parseJson<Record<string, unknown>>(cmd.payload) ?? {} }));
-    } catch {
-      outcome = { status: 'failed', message: 'The TV did not answer in time. It may have lost its connection; check it before sending again' };
+    } catch (err) {
+      const lost = err instanceof CommandConnectionLost;
+      if (lost && RESEND_SAFE.has(cmd.type)) {
+        // Back in the queue until it expires; delivered again when the TV reconnects.
+        if (await this.commands.transition(cmd.id, ['sent'], { status: 'queued', sent_at: null, message: 'The TV lost its connection; sending again when it is back' })) {
+          this.publish(cmd, 'queued');
+        }
+        return 'connection_lost';
+      }
+      outcome = {
+        status: 'failed',
+        message: lost
+          ? 'The TV lost its connection before answering. Check whether it ran before sending again'
+          : 'The TV did not answer in time. It may have lost its connection; check it before sending again',
+      };
+      await this.commands.transition(cmd.id, ['sent'], { status: outcome.status, message: outcome.message, completed_at: new Date().toISOString() });
+      this.publish(cmd, outcome.status);
+      return lost ? 'connection_lost' : 'done';
     }
     await this.commands.transition(cmd.id, ['sent'], { status: outcome.status, message: outcome.message, completed_at: new Date().toISOString() });
     this.publish(cmd, outcome.status);
+    return 'done';
   }
 
   /** Marks queued commands past their deadline as expired. */

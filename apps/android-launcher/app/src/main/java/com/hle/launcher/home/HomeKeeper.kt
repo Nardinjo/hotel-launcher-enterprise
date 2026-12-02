@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -48,8 +49,18 @@ object HomeKeeper {
         }
     }
 
-    /** Whether Android lets this app bring its home screen up on its own, from the background. */
-    fun canOpenFromBackground(context: Context): Boolean = isDeviceOwner(context) || Settings.canDrawOverlays(context)
+    /** Whether Hotel Launcher is the TV's home app now (chosen by someone, the TV installer or as device owner). */
+    fun isHomeApp(context: Context): Boolean {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolved = runCatching { context.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY) }.getOrNull()
+        return resolved?.activityInfo?.packageName == context.packageName
+    }
+
+    /**
+     * Whether Android lets this app bring a screen up on its own, from the background: Android
+     * always allows the TV's home app and the device owner, and apps allowed to display over others.
+     */
+    fun canOpenFromBackground(context: Context): Boolean = isDeviceOwner(context) || Settings.canDrawOverlays(context) || isHomeApp(context)
 
     /** Opens the home screen (which shows the welcome screen after power-on) where Android allows it. */
     fun openHome(context: Context) {

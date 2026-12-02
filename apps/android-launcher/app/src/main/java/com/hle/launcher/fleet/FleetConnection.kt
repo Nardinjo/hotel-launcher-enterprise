@@ -131,7 +131,19 @@ class FleetConnection(
             heartbeatJob?.cancel()
             // The server ends any assistance session when the TV disconnects.
             assist.stop()
-            _state.value = FleetState.Disconnected(c.hotelName, args.firstOrNull()?.toString() ?: "disconnected")
+            val reason = args.firstOrNull()?.toString() ?: "disconnected"
+            _state.value = FleetState.Disconnected(c.hotelName, reason)
+            if (reason == SERVER_DISCONNECT) {
+                // Socket.IO never reconnects by itself after the server closed the connection (a
+                // server restart or a brief database fault), which left such TVs offline until they
+                // were switched off and on. Connect again; a TV removed in the web admin is then
+                // refused and goes back to the pairing screen.
+                retryJob?.cancel()
+                retryJob = scope.launch {
+                    delay(RETRY_AFTER_SERVER_ERROR_MS)
+                    if (!socket.connected()) socket.connect()
+                }
+            }
         }
         socket.on(Socket.EVENT_CONNECT_ERROR) { args ->
             val error = args.firstOrNull()
@@ -149,7 +161,7 @@ class FleetConnection(
                     retryJob?.cancel()
                     retryJob = scope.launch {
                         delay(RETRY_AFTER_SERVER_ERROR_MS)
-                        socket.connect()
+                        if (!socket.connected()) socket.connect()
                     }
                 }
                 else -> _state.value = FleetState.Disconnected(c.hotelName, (error as? Exception)?.message ?: "connection failed")
@@ -229,6 +241,8 @@ class FleetConnection(
         const val CODE_UNAUTHORIZED = "DEVICE_UNAUTHORIZED"
         const val DEFAULT_INTERVAL = 30
         const val RETRY_AFTER_SERVER_ERROR_MS = 15_000L
+        /** Socket.IO's reason when the server, not the network, ended the connection. */
+        const val SERVER_DISCONNECT = "io server disconnect"
         /** How long a heartbeat answer may take after a network move before the TV reconnects. */
         const val MOVE_CHECK_MS = 8_000L
     }

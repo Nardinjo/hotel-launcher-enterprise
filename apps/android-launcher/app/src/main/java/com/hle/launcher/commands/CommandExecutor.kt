@@ -32,7 +32,16 @@ interface DeviceControls {
     fun isAppInstalled(packageName: String): Boolean
     /** True when the app has a launchable TV or phone entry point and was started. */
     fun launchApp(packageName: String): Boolean
+    /** Whether Android lets the launcher open a screen right now (see [CommandExecutor.goHome]). */
+    fun mayOpenScreens(): Boolean = true
+    /** Opens the app through adb on the TV itself: false when this TV does not allow it, null when the app has no screen. */
+    suspend fun launchAppThroughAdb(packageName: String): Boolean? = false
+    /** Asks Android to bring the home screen up. Android may refuse silently, see [launcherInFront]. */
     fun goHome()
+    /** Whether one of the launcher's own screens is in front now. */
+    fun launcherInFront(): Boolean = true
+    /** Brings the home screen up through adb on the TV itself; false when this TV does not allow it. */
+    suspend fun goHomeThroughAdb(): Boolean = false
     fun screenOff()
     fun screenOn()
     /** Called after the answer is sent, so the server hears back before the TV goes down. */
@@ -73,10 +82,7 @@ class CommandExecutor(
             reloadConfig()
             CommandResult.ok("Settings reloaded")
         }
-        "go_home" -> {
-            controls.goHome()
-            CommandResult.ok("Home screen shown")
-        }
+        "go_home" -> goHome()
         "set_volume" -> {
             val level = (r.payload["level"] as? Number)?.toInt()
             when {
@@ -96,8 +102,14 @@ class CommandExecutor(
         "launch_app" -> withPackage(r) { pkg ->
             when {
                 !controls.isAppInstalled(pkg) -> CommandResult.fail("APP_NOT_INSTALLED", "$pkg is not installed")
-                !controls.launchApp(pkg) -> CommandResult.fail("NOT_LAUNCHABLE", "$pkg has no screen to open")
-                else -> CommandResult.ok("Opened $pkg")
+                controls.mayOpenScreens() ->
+                    if (controls.launchApp(pkg)) CommandResult.ok("Opened $pkg") else CommandResult.fail("NOT_LAUNCHABLE", "$pkg has no screen to open")
+                // Android would ignore the request without a word: go through adb on the TV instead.
+                else -> when (controls.launchAppThroughAdb(pkg)) {
+                    true -> CommandResult.ok("Opened $pkg")
+                    null -> CommandResult.fail("NOT_LAUNCHABLE", "$pkg has no screen to open")
+                    false -> CommandResult.fail("BLOCKED_BY_TV", OPEN_BLOCKED)
+                }
             }
         }
         "screen_off" ->
@@ -131,6 +143,27 @@ class CommandExecutor(
         "lan_scan" -> lanScan()
         "lan_install" -> lanInstall(r)
         else -> CommandResult.fail("UNSUPPORTED", "This launcher version does not know ${r.type}")
+    }
+
+    /**
+     * Android 10+ ignores, without any error, an app that opens a screen from the background unless
+     * it is the TV's home app, the device owner or may "display over other apps". Which of these a
+     * TV has differs from model to model, so check the home screen really came up, try adb on the
+     * TV itself next, and otherwise say why instead of reporting a success that did not happen.
+     */
+    private suspend fun goHome(): CommandResult {
+        controls.goHome()
+        if (awaitLauncherInFront()) return CommandResult.ok("Home screen shown")
+        if (controls.goHomeThroughAdb() && awaitLauncherInFront()) return CommandResult.ok("Home screen shown")
+        return CommandResult.fail("BLOCKED_BY_TV", HOME_BLOCKED)
+    }
+
+    private suspend fun awaitLauncherInFront(): Boolean {
+        repeat(HOME_POLLS) {
+            if (controls.launcherInFront()) return true
+            delay(HOME_POLL_MS)
+        }
+        return controls.launcherInFront()
     }
 
     private suspend fun lanScan(): CommandResult {
@@ -180,6 +213,12 @@ class CommandExecutor(
     }
 
     private companion object {
+        const val HOME_POLLS = 12
+        const val HOME_POLL_MS = 250L
+        const val HOME_BLOCKED =
+            "This TV did not let Hotel Launcher come to the front. Make Hotel Launcher the TV's home app, or send 'Allow self-updates' once and press OK on the TV, then try again"
+        const val OPEN_BLOCKED =
+            "This TV does not let Hotel Launcher open apps while another app is on screen. Make Hotel Launcher the TV's home app, or send 'Allow self-updates' once and press OK on the TV, then try again"
         const val ALLOW_POLLS = 14
         const val ALLOW_POLL_MS = 1_000L
         val PACKAGE = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$")

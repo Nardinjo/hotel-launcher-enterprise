@@ -19,6 +19,7 @@ import com.hle.launcher.enrollment.PairingRepository
 import com.hle.launcher.enrollment.PairingTicketStore
 import com.hle.launcher.fleet.DeviceIdentity
 import com.hle.launcher.fleet.FleetConnection
+import com.hle.launcher.fleet.FleetService
 import com.hle.launcher.fleet.MetricsCollector
 import com.hle.launcher.fleet.NetworkWatcher
 import com.hle.launcher.guest.GuestConfigRepository
@@ -62,6 +63,11 @@ class HotelLauncherApp : Application() {
         HomeKeeper.claimHome(this)
         HomeKeeper.watchPowerOn(this, container.activityTracker)
         ServerHealthWorker.schedule(this)
+        // Some TVs (many TCL, Hisense, Xiaomi builds) never tell apps the TV started, and on others
+        // Hotel Launcher is not the home screen, so neither the boot broadcast nor the home screen
+        // would connect the TV. Connect whenever Android starts the launcher for any reason.
+        container.fleetConnection.start()
+        FleetService.start(this)
     }
 }
 
@@ -92,13 +98,13 @@ class AppContainer(app: Application) {
     val iptv = IptvRepository(database.configDao(), credentials, apiClientFactory, app.filesDir)
     val logoLoader = LogoLoader(apiClientFactory.http, app.cacheDir)
     val wallpaperLoader = WallpaperLoader(apiClientFactory.http, app.cacheDir)
-    val deviceControls = AndroidDeviceControls(app)
+    val activityTracker = ActivityTracker()
     /** adb on the TV itself: installs silently once the TV allowed the launcher's key. */
     val localAdb = LocalAdb(app, appScope).also { it.start() }
+    val deviceControls = AndroidDeviceControls(app, activityTracker, localAdb)
     /** Sets up other TVs on this TV's network for the web admin. */
     val lanSetup = LanSetup(app, appScope, credentials, apiClientFactory, localAdb) { metricsCollector.localIpAddress() }
     val commandExecutor = CommandExecutor(deviceControls, localAdb, lanSetup) { guestConfig.refresh() }
-    val activityTracker = ActivityTracker()
     val assist = AssistController(
         context = app,
         scope = appScope,
