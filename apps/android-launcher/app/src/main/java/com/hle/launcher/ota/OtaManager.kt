@@ -91,7 +91,10 @@ class OtaManager(
             nowMillis = System.currentTimeMillis(),
         )
         when (step) {
-            OtaStep.None, is OtaStep.Wait -> Unit
+            OtaStep.None -> Unit
+            // Say why, so the dashboard does not just show "Waiting".
+            is OtaStep.Wait -> report(ota!!, "waiting", "Waiting: ${step.reason}")
+            OtaStep.Prompt -> install(ota!!, null)
             OtaStep.ReportUpdated -> report(ota!!, "updated", null)
             // The wire state keeps its old name; the message says what to do now.
             OtaStep.NeedsSetup -> report(ota!!, "needs_device_owner", AppPlan.NEEDS_SETUP_MESSAGE)
@@ -99,16 +102,17 @@ class OtaManager(
         }
     }
 
-    private suspend fun install(ota: DeviceConfig.Ota, route: InstallRoute) {
+    /** Installs by [route], or with null asks on the TV: Android shows its Install screen. */
+    private suspend fun install(ota: DeviceConfig.Ota, route: InstallRoute?) {
         val error = try {
             report(ota, "downloading", null)
             val apk = downloader.download(ota.build)
             if (apk == null) {
                 "Could not download launcher ${ota.build.versionName}"
             } else {
-                report(ota, "installing", null)
+                report(ota, "installing", if (route == null) PROMPT_MESSAGE else null)
                 // On success Android stops this process to replace it, so this rarely returns.
-                val result = packages.install(apk, app.packageName, route)
+                val result = if (route == null) packages.installWithPrompt(apk, app.packageName) else packages.install(apk, app.packageName, route)
                 apk.delete()
                 if (!result.ok && route == InstallRoute.SELF_UPDATE && result.message == AppPlan.NEEDS_SETUP_MESSAGE) {
                     // This TV wants someone to confirm: say what it needs instead of counting a failure.
@@ -150,5 +154,7 @@ class OtaManager(
     private companion object {
         const val TAG = "Ota"
         const val CHECK_INTERVAL_MS = 60_000L
+        const val PROMPT_MESSAGE = "Asking on the TV: press Install with the remote"
+
     }
 }

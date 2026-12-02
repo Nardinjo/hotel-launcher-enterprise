@@ -23,7 +23,7 @@ const uploadSchema = z.object({ notes: z.string().trim().max(500).default('') })
 const devicesQuery = z.object({ state: z.enum(OTA_DEVICE_STATES).optional() });
 const reportSchema = z.object({
   campaignId: z.uuid(),
-  state: z.enum(['downloading', 'installing', 'updated', 'failed', 'needs_device_owner']),
+  state: z.enum(OTA_DEVICE_STATES),
   error: z.string().max(2000).nullable().optional(),
 });
 const idParam = z.object({ id: z.uuid() });

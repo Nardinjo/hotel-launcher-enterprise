@@ -17,6 +17,9 @@ sealed interface OtaStep {
     data class Wait(val reason: String) : OtaStep
 
     data object Install : OtaStep
+
+    /** Staff asked for this build now, but nothing is silent: install and let someone press Install on the TV. */
+    data object Prompt : OtaStep
 }
 
 object OtaPlan {
@@ -49,10 +52,11 @@ object OtaPlan {
     ): OtaStep = when {
         ota == null -> OtaStep.None
         ownVersionCode >= ota.build.versionCode -> OtaStep.ReportUpdated
-        !canInstall -> OtaStep.NeedsSetup
+        retryAtMillis != null && nowMillis < retryAtMillis -> OtaStep.Wait("retrying after a failure")
+        !canInstall -> if (ota.immediate) OtaStep.Prompt else OtaStep.NeedsSetup
+        ota.immediate -> OtaStep.Install
         !inWindow(nowMinutes, ota.windowStart, ota.windowEnd) -> OtaStep.Wait("outside the update window")
         !homeVisible -> OtaStep.Wait("the TV is in use")
-        retryAtMillis != null && nowMillis < retryAtMillis -> OtaStep.Wait("retrying after a failure")
         else -> OtaStep.Install
     }
 }

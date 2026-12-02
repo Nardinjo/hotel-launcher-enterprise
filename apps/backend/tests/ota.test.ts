@@ -203,6 +203,7 @@ describe('Installing a build on one TV', () => {
     const hotelC = (await api().post('/api/v1/hotels').set(auth(token)).send({ code: 'OTA-C', name: 'OTA Hotel C', timezone: 'UTC' }).expect(201)).body as Hotel;
     const tvC1 = await enroll(hotelC, 'ota-tv-c-0001', 1);
     const tvC2 = await enroll(hotelC, 'ota-tv-c-0002', 1);
+    await deviceService.heartbeat(tvC1.deviceId, { launcherVersionCode: 1, metrics: {} }, null);
     const builds = (await api().get('/api/v1/ota/builds').set(auth(token)).expect(200)).body as LauncherBuild[];
     const build2 = builds.find((b) => b.versionCode === 2)!;
     const build5 = (await upload(launcher(5)).expect(201)).body as LauncherBuild;
@@ -213,7 +214,16 @@ describe('Installing a build on one TV', () => {
     expect(first).toMatchObject({ status: 'running', buildVersionCode: 5, rolloutPercent: 100, windowStart: '00:00', windowEnd: '00:00', hotels: [{ id: hotelC.id }] });
     expect(first.device?.id).toBe(tvC1.deviceId);
     expect(first.progress).toMatchObject({ targeted: 1, waiting: 1, notYetReached: 0 });
-    expect(await otaOf(tvC1)).toMatchObject({ campaignId: first.id, windowStart: '00:00', windowEnd: '00:00', build: { versionCode: 5 } });
+    expect(await otaOf(tvC1)).toMatchObject({ campaignId: first.id, windowStart: '00:00', windowEnd: '00:00', immediate: true, build: { versionCode: 5 } });
+    // The TV says why it has not started; the dashboard shows it.
+    await report(tvC1, { campaignId: first.id, state: 'waiting', error: 'Waiting: the TV is in use' }).expect(204);
+    const waiting = (await api().get(`/api/v1/ota/campaigns/${first.id}/devices`).set(auth(token)).expect(200)).body as OtaDeviceProgress[];
+    expect(waiting).toEqual([expect.objectContaining({ deviceId: tvC1.deviceId, state: 'waiting', error: 'Waiting: the TV is in use' })]);
+    const status = (await api().get(`/api/v1/devices/${tvC1.deviceId}`).set(auth(token)).expect(200)).body.status as string;
+    const sent = (await api().get(`/api/v1/devices/${tvC1.deviceId}/commands`).set(auth(token)).expect(200)).body.data as { type: string }[];
+    // Online: the home screen is brought up so launchers that wait for it start now.
+    expect(status).not.toBe('offline');
+    expect(sent.map((x) => x.type)).toContain('go_home');
     expect(await otaOf(tvC2)).toBeNull();
     const ota = (await otaOf(tvC1))!;
     expect((await api().get(ota.build.downloadPath).set(deviceAuth(tvC2))).status).toBe(404);
