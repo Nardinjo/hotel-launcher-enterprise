@@ -29,6 +29,8 @@ export interface OtaCampaignRow {
   window_start: string;
   window_end: string;
   pause_after_failures: number;
+  /** Set when the campaign installs a build on this one TV only. */
+  device_id: string | null;
   created_by: string | null;
   created_at: string | Date;
   updated_at: string | Date;
@@ -38,6 +40,7 @@ export interface OtaCampaignRow {
 
 export interface OtaCampaignListRow extends OtaCampaignRow {
   created_by_email: string | null;
+  device_name: string | null;
   build_version_code: number;
   build_version_name: string;
   build_sha256: string;
@@ -116,9 +119,11 @@ export class OtaRepository {
     return this.conn('ota_campaigns as c')
       .join('launcher_builds as b', 'b.id', 'c.build_id')
       .leftJoin('users as u', 'u.id', 'c.created_by')
+      .leftJoin('devices as d', 'd.id', 'c.device_id')
       .select(
         'c.*',
         'u.email as created_by_email',
+        'd.name as device_name',
         'b.version_code as build_version_code',
         'b.version_name as build_version_name',
         'b.sha256 as build_sha256',
@@ -153,6 +158,11 @@ export class OtaRepository {
   /** Changes the status only if it is still `from`, so two staff acting at once cannot both win. */
   async transition(id: string, from: string[], patch: Partial<OtaCampaignRow>): Promise<boolean> {
     return (await this.conn('ota_campaigns').where({ id }).whereIn('status', from).update(patch)) > 0;
+  }
+
+  /** Ends the TV's earlier one-TV campaigns that have not finished; returns how many. */
+  async cancelForDevice(deviceId: string, now: string): Promise<number> {
+    return this.conn('ota_campaigns').where({ device_id: deviceId }).whereIn('status', ['draft', 'running', 'paused']).update({ status: 'cancelled', updated_at: now });
   }
 
   async deleteCampaign(id: string): Promise<void> {

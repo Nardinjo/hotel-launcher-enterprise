@@ -58,6 +58,10 @@ export const otaController = {
   async act(req: Request, res: Response) {
     res.json(await otaService.act(actorOf(req), parse(idParam, req.params).id, parse(actionSchema, req.body).action));
   },
+  async installOnDevice(req: Request, res: Response) {
+    const { buildId } = parse(z.object({ buildId: z.uuid() }).strict(), req.body);
+    res.status(201).json(await otaService.installOnDevice(actorOf(req), parse(idParam, req.params).id, buildId));
+  },
   async deleteCampaign(req: Request, res: Response) {
     await otaService.deleteCampaign(actorOf(req), parse(idParam, req.params).id);
     res.status(204).end();

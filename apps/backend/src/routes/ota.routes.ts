@@ -16,4 +16,5 @@ otaRouter.get('/campaigns/:id', requirePermission('ota.read'), otaController.get
 otaRouter.put('/campaigns/:id', requirePermission('ota.manage'), otaController.updateCampaign);
 otaRouter.post('/campaigns/:id/actions', requirePermission('ota.manage'), otaController.act);
 otaRouter.delete('/campaigns/:id', requirePermission('ota.manage'), otaController.deleteCampaign);
+otaRouter.post('/devices/:id/install', requirePermission('ota.manage'), otaController.installOnDevice);
 otaRouter.get('/campaigns/:id/devices', requirePermission('ota.read'), otaController.devices);
