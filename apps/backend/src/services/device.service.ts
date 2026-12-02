@@ -110,6 +110,18 @@ export function toMetricSample(deviceId: string, m: DeviceMetrics, at: number): 
   };
 }
 
+/**
+ * The address to store after a heartbeat, or undefined to keep the stored one. The TV's own report
+ * (its address on the hotel network) wins. The address the connection came from is the hotel's
+ * internet address or the proxy's, so it only fills in an empty field, never replaces a real one.
+ */
+export function nextIpAddress(stored: string | null | undefined, reported: string | null | undefined, connectedFrom: string | null | undefined): string | undefined {
+  const own = reported?.trim();
+  if (own) return own === stored ? undefined : own;
+  const from = connectedFrom?.trim();
+  return !stored && from ? from : undefined;
+}
+
 const CONNECTED_AFTER: Record<string, boolean> = { online: true, offline: false, registered: false, re_enrolled: false };
 
 /**
@@ -335,6 +347,12 @@ export class DeviceService {
     const now = Date.now();
     const history = new DeviceHistoryRepository();
     if (wasOffline) await history.addEvent(deviceId, 'online', new Date(now).toISOString());
+    // The TV is known by its id and secret, never by its address: hotel routers hand out addresses
+    // (DHCP) and may give it another one at any time. The address it reports is just kept current.
+    const newIp = nextIpAddress(row.ip_address, payload.ipAddress, ipAddress);
+    if (newIp !== undefined && row.ip_address && newIp !== row.ip_address) {
+      await history.addEvent(deviceId, 'address_changed', new Date(now).toISOString(), { from: row.ip_address, to: newIp });
+    }
     await history.addSample(toMetricSample(deviceId, payload.metrics, now));
     await this.devices.update(deviceId, {
       status,
@@ -344,7 +362,7 @@ export class DeviceService {
       ...(payload.launcherVersion ? { launcher_version: payload.launcherVersion } : {}),
       ...(payload.launcherVersionCode !== undefined ? { launcher_version_code: payload.launcherVersionCode } : {}),
       ...(payload.managementMode ? { management_mode: payload.managementMode } : {}),
-      ...(payload.ipAddress || ipAddress ? { ip_address: payload.ipAddress ?? ipAddress ?? '' } : {}),
+      ...(newIp !== undefined ? { ip_address: newIp } : {}),
     });
     await this.alerts.syncDevice(row.hotel_id, deviceId, HEALTH_ALERT_TYPES, issues);
     if (wasOffline) {

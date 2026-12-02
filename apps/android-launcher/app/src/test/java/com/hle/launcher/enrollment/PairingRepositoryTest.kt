@@ -92,6 +92,8 @@ class PairingRepositoryTest {
         val poll = server.takeRequest()
         assertEquals("GET", poll.method)
         assertEquals("Pending p-1:s3cret", poll.getHeader("Authorization"))
+        // Its current address, in case the router gave it a new one since it announced itself.
+        assertEquals("/api/v1/device/pairing?ipAddress=192.168.1.40", poll.path)
         assertEquals(DeviceCredentials(url, "d-1", "s3cret", "h-1", "Harbour View"), store.current())
         assertNull(tickets.current())
     }

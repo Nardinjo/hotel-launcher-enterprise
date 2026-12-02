@@ -94,9 +94,11 @@ const EVENT_VIEW: Record<DeviceEvent['type'], { label: string; icon: React.React
   registered: { label: 'Enrolled', icon: <QrCode2Outlined fontSize="small" />, color: 'primary.main' },
   re_enrolled: { label: 'Enrolled again', icon: <QrCode2Outlined fontSize="small" />, color: 'primary.main' },
   replaced: { label: 'Replaced another TV', icon: <SwapHorizOutlined fontSize="small" />, color: 'primary.main' },
+  address_changed: { label: 'New network address', icon: <SwapHorizOutlined fontSize="small" />, color: 'text.secondary' },
 };
 
 function eventDetail(e: DeviceEvent): string | null {
+  if (e.type === 'address_changed' && e.details) return `${String(e.details.from ?? '?')} → ${String(e.details.to ?? '?')} (the router gave it a new address)`;
   if (e.type === 'replaced' && e.details) return `Took over from ${String(e.details.replacedName ?? 'a TV')}${e.details.replacedModel ? ` (${String(e.details.replacedModel)})` : ''}`;
   return null;
 }

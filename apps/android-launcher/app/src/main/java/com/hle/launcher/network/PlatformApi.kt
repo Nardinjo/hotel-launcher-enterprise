@@ -20,9 +20,15 @@ interface PlatformApi {
     @POST("api/v1/device/pairing")
     suspend fun announce(@Body body: PairingAnnouncement): PairingTicketResponse
 
-    /** Whether staff added this TV yet. `authorization` is "Pending <pendingId>:<secret>". */
+    /**
+     * Whether staff added this TV yet. `authorization` is "Pending <pendingId>:<secret>".
+     * `ipAddress` is the TV's address on the hotel network now: the router may have given it another.
+     */
     @GET("api/v1/device/pairing")
-    suspend fun pairingStatus(@Header("Authorization") authorization: String): PairingStatusResponse
+    suspend fun pairingStatus(
+        @Header("Authorization") authorization: String,
+        @Query("ipAddress") ipAddress: String?,
+    ): PairingStatusResponse
 
     /** Guest home screen configuration. `authorization` is "Device <deviceId>:<secret>". */
     @GET("api/v1/device/config")

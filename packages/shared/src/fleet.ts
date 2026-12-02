@@ -271,7 +271,7 @@ export interface DeviceMetricSample {
   wifiRssi: number | null;
 }
 
-export type DeviceEventType = 'registered' | 're_enrolled' | 'online' | 'offline' | 'replaced';
+export type DeviceEventType = 'registered' | 're_enrolled' | 'online' | 'offline' | 'replaced' | 'address_changed';
 
 export interface DeviceEvent {
   id: string;

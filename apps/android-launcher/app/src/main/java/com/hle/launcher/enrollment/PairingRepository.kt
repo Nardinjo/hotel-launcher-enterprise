@@ -143,7 +143,8 @@ class PairingRepository(
                 tickets.save(PairingTicket(url, issued.pendingId, issued.pendingSecret, issued.pairingCode))
                 return PairingStep.Waiting(issued.pairingCode)
             }
-            val status = api.pairingStatus("Pending ${ticket.pendingId}:${ticket.secret}")
+            // Staff find a waiting TV by its address, so send the one it has now with every poll.
+            val status = api.pairingStatus("Pending ${ticket.pendingId}:${ticket.secret}", announcement().ipAddress)
             val deviceId = status.deviceId
             if (status.status == "claimed" && deviceId != null) {
                 val hotelName = status.hotelName.orEmpty()

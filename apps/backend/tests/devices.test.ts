@@ -5,7 +5,7 @@ import { io as ioClient, type Socket } from 'socket.io-client';
 import type { Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Device, DeviceConfig, DeviceFacets, DeviceHistory, DeviceRegistrationResponse, Hotel, Paginated, Room } from '@hle/shared';
-import { computeAvailability, toMetricSample } from '../src/services/device.service.js';
+import { computeAvailability, nextIpAddress, toMetricSample } from '../src/services/device.service.js';
 import { createSocketServer } from '../src/socket/index.js';
 import { parseCsv } from '../src/utils/csv.js';
 import { ADMIN, auth, login, setupApp } from './helpers.js';
@@ -96,6 +96,41 @@ describe('health history', () => {
 
     await request(app).get(`/api/v1/devices/${tvs[0]!.deviceId}/history`).query({ hours: 0 }).set(auth(token)).expect(422);
     await request(app).get(`/api/v1/devices/${tvs[0]!.deviceId}/history`).query({ hours: 24 * 15 }).set(auth(token)).expect(422);
+  });
+});
+
+describe('TVs whose router gives them a new address (DHCP)', () => {
+  it('stay the same TV, signed in by id and secret; the stored address follows the one they report', async () => {
+    const reg = tvs[2]!;
+    const tv = await connect(reg);
+    await tv.emitWithAck('heartbeat', { ipAddress: '192.168.1.40', metrics: {} });
+    expect((await get<Device>(`/devices/${reg.deviceId}`)).ipAddress).toBe('192.168.1.40');
+    tv.close();
+
+    // Next morning the router hands the TV another address: it connects again with the same credentials.
+    const again = await connect(reg);
+    const ack = await again.emitWithAck('heartbeat', { ipAddress: '192.168.1.77', metrics: {} });
+    expect(ack).toMatchObject({ ok: true });
+    const device = await get<Device>(`/devices/${reg.deviceId}`);
+    expect(device.ipAddress).toBe('192.168.1.77');
+    expect(device.status).not.toBe('offline');
+
+    const history = await get<DeviceHistory>(`/devices/${reg.deviceId}/history`);
+    const moves = history.events.filter((e) => e.type === 'address_changed').map((e) => e.details);
+    expect(moves[0]).toEqual({ from: '192.168.1.40', to: '192.168.1.77' });
+
+    // A heartbeat without an address keeps the one the TV reported.
+    await again.emitWithAck('heartbeat', { metrics: {} });
+    expect((await get<Device>(`/devices/${reg.deviceId}`)).ipAddress).toBe('192.168.1.77');
+    again.close();
+  });
+
+  it('picks the address to store', () => {
+    expect(nextIpAddress('192.168.1.40', '192.168.1.77', '203.0.113.9')).toBe('192.168.1.77');
+    expect(nextIpAddress('192.168.1.77', '192.168.1.77', '203.0.113.9')).toBeUndefined();
+    expect(nextIpAddress('192.168.1.77', undefined, '203.0.113.9')).toBeUndefined();
+    expect(nextIpAddress('', undefined, '203.0.113.9')).toBe('203.0.113.9');
+    expect(nextIpAddress('', '  ', null)).toBeUndefined();
   });
 });
 
