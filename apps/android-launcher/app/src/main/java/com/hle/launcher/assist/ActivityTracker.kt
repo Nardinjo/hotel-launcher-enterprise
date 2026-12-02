@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** Knows which of the launcher's own screens is in front, so assistance can show and drive it. */
 class ActivityTracker : Application.ActivityLifecycleCallbacks {
+    @Volatile
     private var resumed = WeakReference<Activity>(null)
     private val _front = MutableStateFlow<WeakReference<Activity>>(resumed)
 

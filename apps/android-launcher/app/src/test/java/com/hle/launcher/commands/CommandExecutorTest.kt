@@ -26,6 +26,15 @@ private class FakeControls(var mode: ManagementMode = ManagementMode.DEVICE_OWNE
     override fun reboot() { calls += "reboot" }
     override fun clearAppData(packageName: String): Boolean { calls += "clear:$packageName"; return true }
     override fun ownPackageName() = "com.hle.launcher"
+
+    /** A TV that silently ignores screens opened from the background, unless adb opens them. */
+    var blocksBackground = false
+    var adbAllowed = false
+    private var inFront = false
+    override fun launcherInFront() = !blocksBackground || inFront
+    override fun mayOpenScreens() = !blocksBackground
+    override suspend fun goHomeThroughAdb(): Boolean { calls += "adb:home"; if (adbAllowed) inFront = true; return adbAllowed }
+    override suspend fun launchAppThroughAdb(packageName: String): Boolean? { calls += "adb:launch:$packageName"; return adbAllowed }
 }
 
 class CommandExecutorTest {
@@ -81,6 +90,20 @@ class CommandExecutorTest {
         val result = runBlocking { CommandExecutor(c) {}.execute(CommandRequest("c", "go_home", emptyMap())) }
         assertFalse(result.succeeded)
         assertEquals("PERMISSION_DENIED", result.code)
+    }
+
+    @Test
+    fun `says when the TV ignores going home or opening an app, and uses adb when it can`() {
+        val c = FakeControls(ManagementMode.STANDARD).apply { blocksBackground = true }
+        assertEquals("BLOCKED_BY_TV", run(c, "go_home").code)
+        assertEquals("BLOCKED_BY_TV", run(c, "launch_app", mapOf("packageName" to "com.netflix.ninja")).code)
+        assertEquals(listOf("home", "adb:home", "adb:launch:com.netflix.ninja"), c.calls)
+
+        c.adbAllowed = true
+        c.calls.clear()
+        assertTrue(run(c, "go_home").succeeded)
+        assertTrue(run(c, "launch_app", mapOf("packageName" to "com.netflix.ninja")).succeeded)
+        assertEquals(listOf("home", "adb:home", "adb:launch:com.netflix.ninja"), c.calls)
     }
 
     private class FakeSelfUpdates(var status: LocalAdb.Status, val afterRequest: LocalAdb.Status) : SelfUpdateAccess {

@@ -6,7 +6,7 @@ import type { Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CommandBatch, CommandMessage, CommandResultMessage, Device, DeviceCommand, DeviceRegistrationResponse, Hotel, Paginated } from '@hle/shared';
 import { db } from '../src/database/knex.js';
-import { commandService, normalizeResult } from '../src/services/command.service.js';
+import { CommandConnectionLost, commandService, normalizeResult } from '../src/services/command.service.js';
 import { createSocketServer } from '../src/socket/index.js';
 import { ADMIN, auth, login, setupApp } from './helpers.js';
 
@@ -164,6 +164,33 @@ describe('delivery', () => {
     expect(b.counts.failed).toBe(1);
     const rows = (await request(app).get(`/api/v1/commands/${created.id}/devices`).set(auth(token))).body as Paginated<DeviceCommand>;
     expect(rows.data[0]!.message).toMatch(/did not answer in time/);
+  });
+
+  it('sends safe commands again when the TV drops its connection before answering, never a restart', async () => {
+    const reg = await register(hotel.id, 'cmd-tv-0077');
+    const mute = (await send({ type: 'mute', target: { deviceIds: [reg.deviceId] } }).expect(201)).body as CommandBatch;
+    const reboot = (await send({ type: 'reboot', target: { deviceIds: [reg.deviceId] } }).expect(201)).body as CommandBatch;
+    const sent: string[] = [];
+    const dropped = async (m: CommandMessage): Promise<CommandResultMessage> => {
+      sent.push(m.type);
+      throw new CommandConnectionLost('gone');
+    };
+    await commandService.deliverPending(reg.deviceId, dropped);
+    // The connection is gone, so the restart behind the mute is not even tried.
+    expect(sent).toEqual(['mute']);
+    expect((await batch(mute.id)).counts).toMatchObject({ queued: 1, failed: 0 });
+
+    // The TV is back: the mute goes out again; the restart goes out once and, lost too, fails.
+    await commandService.deliverPending(reg.deviceId, async (m) => {
+      sent.push(m.type);
+      if (m.type === 'reboot') throw new CommandConnectionLost('gone again');
+      return { status: 'succeeded' };
+    });
+    expect(sent).toEqual(['mute', 'mute', 'reboot']);
+    expect((await batch(mute.id)).counts.succeeded).toBe(1);
+    expect((await batch(reboot.id)).counts.failed).toBe(1);
+    const rows = (await request(app).get(`/api/v1/commands/${reboot.id}/devices`).set(auth(token))).body as Paginated<DeviceCommand>;
+    expect(rows.data[0]!.message).toMatch(/lost its connection before answering/);
   });
 
   it('expires and cancels commands that were never delivered', async () => {

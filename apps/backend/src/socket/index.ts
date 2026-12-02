@@ -13,7 +13,7 @@ import {
 import { z } from 'zod';
 import { realtimeStats } from '../realtime/stats.js';
 import { assistService } from '../services/assist.service.js';
-import { commandService, type CommandSender } from '../services/command.service.js';
+import { CommandConnectionLost, commandService, type CommandSender } from '../services/command.service.js';
 import { deviceGateway } from '../realtime/device-gateway.js';
 import { deviceService } from '../services/device.service.js';
 import { corsOrigins, httpsEnforced } from '../config/env.js';
@@ -191,7 +191,27 @@ type DeviceSocket = Socket<DeviceClientToServerEvents, DeviceServerToClientEvent
 const commandSender =
   (socket: DeviceSocket): CommandSender =>
   (message) =>
-    socket.timeout(COMMAND_ACK_TIMEOUT_SECONDS * 1000).emitWithAck('command', message);
+    socket
+      .timeout(COMMAND_ACK_TIMEOUT_SECONDS * 1000)
+      .emitWithAck('command', message)
+      .catch((err: unknown) => {
+        // A TV whose connection died mid-command (standby, a new address) gets safe commands again later.
+        throw socket.connected ? err : new CommandConnectionLost('The TV lost its connection');
+      });
+
+/** Retries a TV's registration briefly: a closed connection is never reopened by older launchers. */
+async function loadDevice(socket: DeviceSocket, deviceId: string) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await deviceService.get({ all: true }, deviceId);
+    } catch (err) {
+      if (attempt >= REGISTER_ATTEMPTS || !socket.connected) throw err;
+      logger.warn({ err, deviceId, attempt }, 'Loading a connecting TV failed; retrying');
+      await new Promise((resolve) => setTimeout(resolve, attempt * 2000));
+    }
+  }
+}
+const REGISTER_ATTEMPTS = 3;
 
 const assistConsentSchema = z.object({ sessionId: z.uuid(), granted: z.boolean() });
 const assistReach = z.enum(['full', 'launcher', 'none']);
@@ -249,15 +269,18 @@ function setupDeviceNamespace(nsp: DeviceNamespace): () => void {
     void socket.join(deviceRoom(deviceId));
     const ip = socket.handshake.address ?? null;
 
-    void deviceService
-      .get({ all: true }, deviceId)
+    void loadDevice(socket, deviceId)
       .then((d) => {
+        if (!socket.connected) return;
         if (d.hotelId) void socket.join(deviceHotelRoom(d.hotelId));
         socket.emit('registered', { deviceId, hotelId: d.hotelId, roomId: d.roomId, heartbeatIntervalSeconds: DEVICE_HEARTBEAT_INTERVAL_SECONDS });
         deviceGateway.register(deviceId, socket);
         void commandService.deliverPending(deviceId, commandSender(socket));
       })
-      .catch(() => socket.disconnect(true));
+      .catch((err: unknown) => {
+        logger.error({ err, deviceId }, 'Could not register a connecting TV');
+        socket.disconnect(true);
+      });
 
     socket.on('heartbeat', (payload, ack) => {
       const parsed = heartbeatSchema.safeParse(payload);

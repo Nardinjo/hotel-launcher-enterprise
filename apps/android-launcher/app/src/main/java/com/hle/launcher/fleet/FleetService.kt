@@ -58,7 +58,10 @@ class FleetService : Service() {
             try {
                 ContextCompat.startForegroundService(context, Intent(context, FleetService::class.java))
             } catch (e: IllegalStateException) {
+                // Android 12+ from the background; the connection still runs while the process lives.
                 Log.w(TAG, "Cannot start the fleet service from the background", e)
+            } catch (e: SecurityException) {
+                Log.w(TAG, "The TV does not allow the fleet service", e)
             }
         }
     }

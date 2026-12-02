@@ -9,6 +9,9 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.PowerManager
 import androidx.annotation.RequiresApi
+import com.hle.launcher.apps.LocalAdb
+import com.hle.launcher.assist.ActivityTracker
+import com.hle.launcher.home.HomeKeeper
 import com.hle.launcher.launcher.LauncherActivity
 import com.hle.launcher.security.LauncherAdminReceiver
 import java.util.concurrent.CountDownLatch
@@ -19,7 +22,11 @@ import java.util.concurrent.TimeUnit
  * be provisioned as device owner (`dpm set-device-owner`) or device admin; without that they fail
  * with an explanation instead of silently doing nothing.
  */
-class AndroidDeviceControls(context: Context) : DeviceControls {
+class AndroidDeviceControls(
+    context: Context,
+    private val tracker: ActivityTracker,
+    private val localAdb: LocalAdb?,
+) : DeviceControls {
     private val app = context.applicationContext
     private val audio = app.getSystemService(AudioManager::class.java)
     private val dpm = app.getSystemService(DevicePolicyManager::class.java)
@@ -49,17 +56,38 @@ class AndroidDeviceControls(context: Context) : DeviceControls {
     override fun isAppInstalled(packageName: String): Boolean =
         runCatching { app.packageManager.getApplicationInfo(packageName, 0) }.isSuccess
 
-    override fun launchApp(packageName: String): Boolean {
+    private fun launchIntent(packageName: String): Intent? {
         val pm = app.packageManager
-        val intent = pm.getLeanbackLaunchIntentForPackage(packageName) ?: pm.getLaunchIntentForPackage(packageName) ?: return false
+        return pm.getLeanbackLaunchIntentForPackage(packageName) ?: pm.getLaunchIntentForPackage(packageName)
+    }
+
+    override fun launchApp(packageName: String): Boolean {
+        val intent = launchIntent(packageName) ?: return false
         app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
         return true
+    }
+
+    override fun mayOpenScreens(): Boolean = tracker.front != null || HomeKeeper.canOpenFromBackground(app)
+
+    override suspend fun launchAppThroughAdb(packageName: String): Boolean? {
+        val component = launchIntent(packageName)?.component ?: return null
+        val adb = localAdb ?: return false
+        // NEW_TASK | RESET_TASK_IF_NEEDED, as launchApp() uses.
+        return adb.shell("am start -n ${component.flattenToShortString()} -f 0x10200000")
     }
 
     override fun goHome() {
         app.startActivity(
             Intent(app, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         )
+    }
+
+    override fun launcherInFront(): Boolean = tracker.front != null
+
+    override suspend fun goHomeThroughAdb(): Boolean {
+        val adb = localAdb ?: return false
+        // NEW_TASK | CLEAR_TOP | SINGLE_TOP, as goHome() uses. adb's shell may always open screens.
+        return adb.shell("am start -n ${app.packageName}/${LauncherActivity::class.java.name} -f 0x34000000")
     }
 
     override fun screenOff() = dpm.lockNow()
