@@ -275,6 +275,7 @@ updated once it runs that version code or newer, whatever it reported.
 | PUT | `/ota/campaigns/:id` | `ota.manage` | Same body. While running only the name, window, failure limit and a wider rollout may change (409 otherwise) |
 | POST | `/ota/campaigns/:id/actions` | `ota.manage` | Body: `action`: `start` (draft), `pause` (running), `resume` (paused), `cancel` (draft, running or paused). 409 from any other status |
 | DELETE | `/ota/campaigns/:id` | `ota.manage` | 409 while running or paused |
+| POST | `/ota/devices/:id/install` | `ota.manage` | `{ buildId }`. Installs that build on this one TV now: creates a running campaign that reaches only this TV, at any time of day (`device: { id, name }` on the campaign), and cancels the TV's earlier unfinished one-TV campaigns. The TV is told at once if online, otherwise when it connects. 409 when the TV already runs that version or newer, or has no hotel; 404 for a TV outside the user's hotels |
 | GET | `/ota/campaigns/:id/devices?state=` | `ota.read` | One row per TV the campaign reaches (within the user's hotels): `deviceId`, `deviceName`, `hotelId`, `hotelName`, `roomNumber`, `online`, `launcherVersion`, `launcherVersionCode`, `state` (`waiting`, or the TV states above), `error`, `updatedAt`. Optional `state` filter |
 
 A running campaign pauses itself when as many TVs as `pauseAfterFailures` failed, and completes when

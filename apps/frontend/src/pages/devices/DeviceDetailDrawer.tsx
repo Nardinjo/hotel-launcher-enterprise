@@ -31,6 +31,7 @@ import { useDebounce } from '../../hooks/useDebounce';
 import { formatDateTime, formatRelative } from '../../utils/format';
 import { DeviceCommands } from './DeviceCommands';
 import { DeviceHealthHistory } from './DeviceHealthHistory';
+import { InstallBuildBox } from './InstallBuildBox';
 import { NearbyTvs } from './NearbyTvs';
 import { ReplaceDeviceDialog } from './ReplaceDeviceDialog';
 import { ScreenshotButton } from './ScreenshotButton';
@@ -264,6 +265,7 @@ export function DeviceDetailDrawer({ deviceId, onClose, onSelect }: { deviceId: 
                   ]}
                 />
               </Box>
+              {can('ota.manage') && can('ota.read') && <InstallBuildBox device={d} />}
               {can('devices.update') && (
                 <Box>
                   <Typography variant="subtitle2" sx={{ mb: 1.5 }}>Settings</Typography>

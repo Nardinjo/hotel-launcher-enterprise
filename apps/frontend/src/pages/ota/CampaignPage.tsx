@@ -138,6 +138,7 @@ export function CampaignPage() {
               </Stack>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                 Launcher {c.buildVersionName || c.buildVersionCode} (code {c.buildVersionCode}) · {c.hotels.map((h) => h.name).join(', ')}
+                {c.device && ` · only TV ${c.device.name}`}
                 {c.tags.length > 0 && ` · tagged ${c.tags.join(', ')}`} · {windowText(c.windowStart, c.windowEnd)}
               </Typography>
             </Box>

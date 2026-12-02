@@ -32,5 +32,6 @@ export function useOtaMutations() {
     update: useMutation({ mutationFn: ({ id, body }: { id: string; body: OtaCampaignInput }) => otaApi.update(id, body), onSuccess: done }),
     act: useMutation({ mutationFn: ({ id, action }: { id: string; action: OtaCampaignAction }) => otaApi.act(id, action), onSuccess: done }),
     remove: useMutation({ mutationFn: (id: string) => otaApi.remove(id), onSuccess: done }),
+    installOnDevice: useMutation({ mutationFn: ({ deviceId, buildId }: { deviceId: string; buildId: string }) => otaApi.installOnDevice(deviceId, buildId), onSuccess: done }),
   };
 }

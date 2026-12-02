@@ -49,6 +49,8 @@ export function rolloutBucket(campaignId: string, deviceId: string): number {
 
 interface Targeting {
   id: string;
+  /** Set for a one-TV campaign: it reaches that TV and no other. */
+  deviceId?: string | null;
   tags: string[];
   rolloutPercent: number;
   buildVersionCode: number;
@@ -56,6 +58,7 @@ interface Targeting {
 
 /** Whether the campaign covers the TV (its tags) and reaches it (rollout percentage). */
 export function coverage(c: Targeting, device: { id: string; tags: string[] }): 'reached' | 'not_yet' | 'excluded' {
+  if (c.deviceId) return c.deviceId === device.id ? 'reached' : 'excluded';
   if (c.tags.length && !device.tags.some((t) => c.tags.includes(t))) return 'excluded';
   return rolloutBucket(c.id, device.id) < c.rolloutPercent ? 'reached' : 'not_yet';
 }
@@ -83,6 +86,7 @@ const toBuild = (r: LauncherBuildListRow, devices: Map<number, number>): Launche
 
 const targeting = (c: OtaCampaignListRow): Targeting => ({
   id: c.id,
+  deviceId: c.device_id,
   tags: parseJson<string[]>(c.tags) ?? [],
   rolloutPercent: Number(c.rollout_percent),
   buildVersionCode: Number(c.build_version_code),
@@ -268,6 +272,7 @@ export class OtaService {
         buildVersionName: r.build_version_name,
         status: r.status as OtaCampaignStatus,
         hotels: visible,
+        device: r.device_id ? { id: r.device_id, name: r.device_name ?? '' } : null,
         tags: parseJson<string[]>(r.tags) ?? [],
         rolloutPercent: Number(r.rollout_percent),
         windowStart: r.window_start,
@@ -325,7 +330,7 @@ export class OtaService {
       await repo.insertCampaign({
         id, name: input.name, build_id: input.buildId, status: 'draft', tags: JSON.stringify([...new Set(input.tags)]), rollout_percent: input.rolloutPercent,
         window_start: input.windowStart, window_end: input.windowEnd, pause_after_failures: input.pauseAfterFailures,
-        created_by: actor.ctx.actorId, created_at: now, updated_at: now, started_at: null, completed_at: null,
+        device_id: null, created_by: actor.ctx.actorId, created_at: now, updated_at: now, started_at: null, completed_at: null,
       });
       await repo.setCampaignHotels(id, [...new Set(input.hotelIds)]);
       await auditService.record(actor.ctx, { action: 'ota.campaign_create', entityType: 'ota_campaign', entityId: id, metadata: { name: input.name, buildId: input.buildId, hotelIds: input.hotelIds, rolloutPercent: input.rolloutPercent } }, trx);
@@ -378,6 +383,42 @@ export class OtaService {
     return this.getCampaign(actor.hotelScope, id);
   }
 
+  /**
+   * Installs a build on one TV now: a running campaign that reaches only that TV, at any time of
+   * day. An online TV gets it at once; an offline one when it next connects. The TV's earlier
+   * one-TV campaigns that have not finished are cancelled, so the latest choice wins.
+   */
+  async installOnDevice(actor: Actor, deviceId: string, buildId: string): Promise<OtaCampaign> {
+    const device = await new DeviceRepository().findById(deviceId);
+    if (!device || (device.hotel_id && !canAccessHotel(actor.hotelScope, device.hotel_id))) throw Errors.notFound('TV');
+    if (!device.hotel_id) throw Errors.conflict('Add this TV to a hotel first');
+    const build = await this.ota.build(buildId);
+    if (!build) throw Errors.validation([{ path: 'buildId', message: 'Choose an uploaded build' }]);
+    const current = device.launcher_version_code == null ? null : Number(device.launcher_version_code);
+    if (current !== null && Number(build.version_code) <= current) {
+      throw Errors.conflict('This TV already runs this version or a newer one. Android cannot go back to an older launcher, so choose a newer build');
+    }
+    const id = randomUUID();
+    const now = nowIso();
+    const hotelId = device.hotel_id;
+    await db.transaction(async (trx) => {
+      const repo = new OtaRepository(trx);
+      const cancelled = await repo.cancelForDevice(deviceId, now);
+      await repo.insertCampaign({
+        id, name: `${build.version_name || build.version_code} on ${device.name}`.slice(0, 120), build_id: build.id, status: 'running', tags: '[]', rollout_percent: 100,
+        window_start: '00:00', window_end: '00:00', pause_after_failures: 0, device_id: deviceId,
+        created_by: actor.ctx.actorId, created_at: now, updated_at: now, started_at: now, completed_at: null,
+      });
+      await repo.setCampaignHotels(id, [hotelId]);
+      await auditService.record(actor.ctx, {
+        action: 'ota.install_on_device', entityType: 'ota_campaign', entityId: id,
+        metadata: { deviceId, deviceName: device.name, buildId: build.id, versionCode: Number(build.version_code), cancelledEarlier: cancelled },
+      }, trx);
+    });
+    eventBus.emit('device.config_changed', { deviceId });
+    return this.getCampaign(actor.hotelScope, id);
+  }
+
   async deleteCampaign(actor: Actor, id: string): Promise<void> {
     const { row } = await this.editable(actor, id);
     if (row.status === 'running' || row.status === 'paused') throw Errors.conflict('Cancel the campaign before deleting it');
@@ -416,7 +457,9 @@ export class OtaService {
     if (!device?.hotel_id) return undefined;
     const code = device.launcher_version_code == null ? null : Number(device.launcher_version_code);
     const tags = known?.tags ?? (await this.ota.deviceTags(deviceId));
-    return (await this.ota.runningForHotel(device.hotel_id)).find(
+    const running = await this.ota.runningForHotel(device.hotel_id);
+    // A build picked for this TV alone comes before hotel-wide campaigns.
+    return [...running.filter((c) => c.device_id === deviceId), ...running.filter((c) => c.device_id !== deviceId)].find(
       (c) => (code === null || Number(c.build_version_code) > code) && coverage(targeting(c), { id: deviceId, tags }) === 'reached',
     );
   }

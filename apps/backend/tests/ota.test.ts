@@ -198,6 +198,51 @@ describe('Launcher builds and campaigns', () => {
   });
 });
 
+describe('Installing a build on one TV', () => {
+  it('offers the picked build to that TV only, at any time, and the latest pick wins', async () => {
+    const hotelC = (await api().post('/api/v1/hotels').set(auth(token)).send({ code: 'OTA-C', name: 'OTA Hotel C', timezone: 'UTC' }).expect(201)).body as Hotel;
+    const tvC1 = await enroll(hotelC, 'ota-tv-c-0001', 1);
+    const tvC2 = await enroll(hotelC, 'ota-tv-c-0002', 1);
+    const builds = (await api().get('/api/v1/ota/builds').set(auth(token)).expect(200)).body as LauncherBuild[];
+    const build2 = builds.find((b) => b.versionCode === 2)!;
+    const build5 = (await upload(launcher(5)).expect(201)).body as LauncherBuild;
+    const install = (tv: DeviceRegistrationResponse | string, buildId: string, as = token) =>
+      api().post(`/api/v1/ota/devices/${typeof tv === 'string' ? tv : tv.deviceId}/install`).set(auth(as)).send({ buildId });
+
+    const first = (await install(tvC1, build5.id).expect(201)).body as OtaCampaign;
+    expect(first).toMatchObject({ status: 'running', buildVersionCode: 5, rolloutPercent: 100, windowStart: '00:00', windowEnd: '00:00', hotels: [{ id: hotelC.id }] });
+    expect(first.device?.id).toBe(tvC1.deviceId);
+    expect(first.progress).toMatchObject({ targeted: 1, waiting: 1, notYetReached: 0 });
+    expect(await otaOf(tvC1)).toMatchObject({ campaignId: first.id, windowStart: '00:00', windowEnd: '00:00', build: { versionCode: 5 } });
+    expect(await otaOf(tvC2)).toBeNull();
+    const ota = (await otaOf(tvC1))!;
+    expect((await api().get(ota.build.downloadPath).set(deviceAuth(tvC2))).status).toBe(404);
+    await api().get(ota.build.downloadPath).set(deviceAuth(tvC1)).expect(200);
+
+    // Picking again replaces the earlier pick.
+    const second = (await install(tvC1, build2.id).expect(201)).body as OtaCampaign;
+    expect((await campaign(first.id)).status).toBe('cancelled');
+    expect((await otaOf(tvC1))?.build.versionCode).toBe(2);
+
+    // Not older than what the TV runs, not outside the user's hotels, not an unknown TV or build.
+    expect((await install(tvB, build2.id)).status).toBe(409);
+    expect((await install(tvC1, '00000000-0000-4000-8000-000000000000')).status).toBe(422);
+    expect((await install('00000000-0000-4000-8000-000000000000', build5.id)).status).toBe(404);
+    const scoped = (await login(app, 'ota-a@hotel.test', 'Strong-Password-9')).accessToken;
+    expect((await install(tvC1, build5.id, scoped)).status).toBe(404);
+
+    // The TV restarts on the new launcher: the pick is done.
+    await deviceService.heartbeat(tvC1.deviceId, { launcherVersionCode: 2, metrics: {} }, null);
+    const done = await campaign(second.id);
+    expect(done.status).toBe('completed');
+    expect(done.progress).toMatchObject({ targeted: 1, updated: 1 });
+    expect(await otaOf(tvC1)).toBeNull();
+
+    const audit = (await api().get('/api/v1/audit-logs').query({ action: 'ota.install_on_device' }).set(auth(token)).expect(200)).body as { data: unknown[] };
+    expect(audit.data).toHaveLength(2);
+  });
+});
+
 describe('launcher shipped with a release', () => {
   it('lists the APK in the release image under Launcher updates once, and ignores other files', async () => {
     const { mkdtemp, writeFile, readdir } = await import('node:fs/promises');

@@ -51,6 +51,8 @@ export interface OtaCampaign {
   buildVersionName: string;
   status: OtaCampaignStatus;
   hotels: { id: string; name: string }[];
+  /** Set when the campaign installs its build on this one TV only (picked on the TV's page). */
+  device: { id: string; name: string } | null;
   /** TVs must carry at least one of these tags; empty for every TV of the hotels. */
   tags: string[];
   /** Share of the matching TVs that get the update, 1-100. Raising it adds TVs; it never drops any. */

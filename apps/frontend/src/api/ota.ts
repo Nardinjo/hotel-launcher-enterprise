@@ -12,5 +12,6 @@ export const otaApi = {
   update: (id: string, b: OtaCampaignInput) => api.put<OtaCampaign>(`/ota/campaigns/${id}`, b).then((r) => r.data),
   act: (id: string, action: OtaCampaignAction) => api.post<OtaCampaign>(`/ota/campaigns/${id}/actions`, { action }).then((r) => r.data),
   remove: (id: string) => api.delete(`/ota/campaigns/${id}`).then(() => undefined),
+  installOnDevice: (deviceId: string, buildId: string) => api.post<OtaCampaign>(`/ota/devices/${deviceId}/install`, { buildId }).then((r) => r.data),
   devices: (id: string, state?: OtaDeviceState) => api.get<OtaDeviceProgress[]>(`/ota/campaigns/${id}/devices`, { params: state ? { state } : {} }).then((r) => r.data),
 };

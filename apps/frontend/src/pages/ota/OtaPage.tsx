@@ -49,6 +49,7 @@ function CampaignsTab() {
                     <TableCell><CampaignStatusChip status={c.status} /></TableCell>
                     <TableCell>
                       {c.hotels.map((h) => h.name).join(', ')}
+                      {c.device && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Only TV {c.device.name}</Typography>}
                       {c.tags.length > 0 && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Tagged {c.tags.join(', ')}</Typography>}
                     </TableCell>
                     <TableCell>{c.rolloutPercent}%</TableCell>
