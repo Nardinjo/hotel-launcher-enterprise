@@ -105,7 +105,7 @@ export class WelcomeService {
   }
 
   async get(scope: HotelScope, hotelId: string): Promise<WelcomeScreen> {
-    await this.hotel(scope, hotelId);
+    const hotel = await this.hotel(scope, hotelId);
     const row = await this.repo.find(hotelId);
     const settings = readWelcomeSettings(row?.settings);
     const assets = await this.media.assetsByIds([...new Set(referencedAssets(settings).map((a) => a.id))]);
@@ -115,6 +115,7 @@ export class WelcomeService {
       assets: Object.fromEntries(assets.map((a) => [a.id, toRef(a)])),
       updatedBy: row?.updated_by_email ?? null,
       updatedAt: toIso(row?.updated_at),
+      webPageKey: hotel.web_page_key ?? null,
     };
   }
 

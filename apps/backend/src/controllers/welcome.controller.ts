@@ -14,6 +14,8 @@ import {
   isLinkUrl,
   type WelcomeScreenSettings,
 } from '@hle/shared';
+import { randomBytes } from 'node:crypto';
+import { renderMissingPage, webPageService } from '../services/web-page.service.js';
 import { welcomeService } from '../services/welcome.service.js';
 import { weatherService } from '../services/weather.service.js';
 import { parse } from '../utils/validation.js';
@@ -181,6 +183,7 @@ export const settingsSchema = z
   .strict() satisfies z.ZodType<WelcomeScreenSettings, unknown>;
 
 const hotelParam = z.object({ hotelId: z.uuid() });
+const webPageQuery = z.object({ room: z.string().max(40).optional().catch(undefined), lang: z.string().max(20).optional().catch(undefined) });
 const weatherQuery = z.object({
   latitude: z.coerce.number().min(-90).max(90),
   longitude: z.coerce.number().min(-180).max(180),
@@ -206,6 +209,28 @@ export const welcomeController = {
   async geocode(req: Request, res: Response) {
     const q = parse(geocodeQuery, req.query);
     res.json(await weatherService.geocode(q.q, q.language));
+  },
+
+  /** Creates or renews the web welcome page link for Samsung and LG hotel TVs. */
+  async renewWebPage(req: Request, res: Response) {
+    res.json(await webPageService.renew(actorOf(req), parse(hotelParam, req.params).hotelId));
+  },
+  async removeWebPage(req: Request, res: Response) {
+    res.json(await webPageService.remove(actorOf(req), parse(hotelParam, req.params).hotelId));
+  },
+
+  /** The public web welcome page (`/tv/:key`), opened by Samsung and LG hotel TVs at power-on. */
+  async webPage(req: Request, res: Response) {
+    const nonce = randomBytes(16).toString('base64');
+    const query = parse(webPageQuery, req.query);
+    const html = await webPageService.page(String(req.params.key ?? ''), query, nonce);
+    // Inline style and script with a nonce; 'unsafe-inline' is only for old TV browsers that ignore nonces.
+    res.setHeader(
+      'Content-Security-Policy',
+      `default-src 'none'; img-src 'self' data:; style-src 'self' 'nonce-${nonce}' 'unsafe-inline'; script-src 'nonce-${nonce}' 'unsafe-inline'; connect-src 'self'; frame-ancestors *`,
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(html ? 200 : 404).type('html').send(html ?? renderMissingPage());
   },
 
   // ---- TVs ----

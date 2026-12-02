@@ -15,8 +15,9 @@
 {$SITE_ADDRESS} {
 	encode zstd gzip
 
-	# The API, Socket.IO for TVs and the web admin, and uploaded media all live on the API server.
-	@api path /api/* /socket.io/* /media/*
+	# The API, Socket.IO for TVs and the web admin, uploaded media and the web welcome page for
+	# Samsung and LG hotel TVs (/tv/*) all live on the API server.
+	@api path /api/* /socket.io/* /media/* /tv/*
 	handle @api {
 		reverse_proxy {$API_UPSTREAM:api:4000} {
 			# Readiness, so a restarting API is not sent traffic it cannot answer.

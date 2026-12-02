@@ -451,3 +451,57 @@ describe('call reception', () => {
     expect((await api().post('/api/v1/device/reception-call').set(deviceAuth(tv)).expect(200)).body).toEqual({ status: 'requested' });
   });
 });
+
+describe('web welcome page for Samsung and LG TVs', () => {
+  const pageUrl = () => `${welcomeUrl()}/web-page`;
+
+  it('shows the welcome screen at a secret link, with the guest of a room', async () => {
+    await api().put(welcomeUrl()).set(auth(token)).send(settings({ photoAssetId: photo.id, showRoomNumber: true, wifi: { enabled: true, showQr: true, security: 'WPA' } })).expect(200);
+    expect(((await api().get(welcomeUrl()).set(auth(token)).expect(200)).body as WelcomeScreen).webPageKey).toBeNull();
+    await api().get('/tv/no-such-key-0000000000').expect(404);
+
+    const { key } = (await api().post(pageUrl()).set(auth(token)).expect(200)).body as { key: string };
+    expect(key).toMatch(/^[A-Za-z0-9_-]{16}$/);
+    expect(((await api().get(welcomeUrl()).set(auth(token)).expect(200)).body as WelcomeScreen).webPageKey).toBe(key);
+
+    const page = await api().get(`/tv/${key}`).expect(200).expect('Content-Type', /html/);
+    expect(page.headers['cache-control']).toBe('no-store');
+    const nonce = /script-src 'nonce-([^']+)'/.exec(page.headers['content-security-policy'] as string)?.[1];
+    expect(page.text).toContain(`<script nonce="${nonce}">`);
+    expect(page.text).toContain('Welcome to Hotel Welcome');
+    expect(page.text).toContain(photo.url);
+    expect(page.text).toContain('Guest;Net');
+    expect(page.text).toContain('<svg');
+    expect(page.text).toContain('11:00');
+    expect(page.text).not.toContain('class="name"');
+
+    const roomId = ((await api().post(`/api/v1/hotels/${hotel.id}/rooms`).set(auth(token)).send({ number: '305', floor: '3' }).expect(201)).body as { id: string }).id;
+    await api().post(`/api/v1/hotels/${hotel.id}/rooms/${roomId}/check-in`).set(auth(token)).send({ guestName: 'Jo <b>Smith</b>', language: 'de' }).expect(200);
+    const guest = await api().get(`/tv/${key}?room=305`).expect(200);
+    expect(guest.text).toContain('Jo &lt;b&gt;Smith&lt;/b&gt;');
+    expect(guest.text).toContain('Willkommen im Hotel Welcome');
+    expect(guest.text).toContain('lang="de"');
+    expect(guest.text).toContain('305');
+    expect((await api().get(`/tv/${key}?room=305&lang=en`).expect(200)).text).toContain('Welcome to Hotel Welcome');
+    // An unknown room shows the page without a guest.
+    expect((await api().get(`/tv/${key}?room=999`).expect(200)).text).not.toContain('Smith');
+  });
+
+  it('stops the old link when renewed or switched off', async () => {
+    const first = ((await api().post(pageUrl()).set(auth(token)).expect(200)).body as { key: string }).key;
+    const second = ((await api().post(pageUrl()).set(auth(token)).expect(200)).body as { key: string }).key;
+    expect(second).not.toBe(first);
+    await api().get(`/tv/${first}`).expect(404);
+    await api().get(`/tv/${second}`).expect(200);
+    expect((await api().delete(pageUrl()).set(auth(token)).expect(200)).body).toEqual({ key: null });
+    await api().get(`/tv/${second}`).expect(404);
+  });
+
+  it('shows the name and message while the welcome screen is off', async () => {
+    const { key } = (await api().post(pageUrl()).set(auth(token)).expect(200)).body as { key: string };
+    await api().put(welcomeUrl()).set(auth(token)).send({ ...settings(), enabled: false }).expect(200);
+    const page = await api().get(`/tv/${key}`).expect(200);
+    expect(page.text).toContain('Welcome to Hotel Welcome');
+    expect(page.text).not.toContain('Guest;Net');
+  });
+});

@@ -26,6 +26,10 @@ export class HotelRepository {
     return this.conn<HotelRow>('hotels').where({ id }).first();
   }
 
+  findByWebPageKey(key: string): Promise<HotelRow | undefined> {
+    return this.conn<HotelRow>('hotels').where({ web_page_key: key }).first();
+  }
+
   findByCode(code: string): Promise<HotelRow | undefined> {
     return this.conn<HotelRow>('hotels').whereRaw('LOWER(code) = ?', [code.toLowerCase()]).first();
   }

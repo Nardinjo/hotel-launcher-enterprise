@@ -21,6 +21,7 @@ import * as m20261129000020 from './20261129000020_tv_pairing.js';
 import * as m20261129000021 from './20261129000021_wake_up_alarms.js';
 import * as m20261129000022 from './20261129000022_pending_public_ip.js';
 import * as m20261202000023 from './20261202000023_ota_single_tv.js';
+import * as m20261202000024 from './20261202000024_web_welcome_page.js';
 import * as m20261128000004 from './20261128000004_room_stays.js';
 
 interface Migration {
@@ -53,6 +54,7 @@ const migrations: Record<string, Migration> = {
   '20261129000021_wake_up_alarms': m20261129000021,
   '20261129000022_pending_public_ip': m20261129000022,
   '20261202000023_ota_single_tv': m20261202000023,
+  '20261202000024_web_welcome_page': m20261202000024,
 };
 
 /** Bundled migration source so migrations work identically from tsx and compiled dist. */

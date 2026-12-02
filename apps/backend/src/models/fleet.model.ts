@@ -24,6 +24,8 @@ export interface HotelRow {
   wifi_ssid: string;
   wifi_password: string;
   logo_file: string | null;
+  /** Secret of the web welcome page address; see the web_welcome_page migration. */
+  web_page_key?: string | null;
   accent_color: string;
   theme_id: string | null;
   lineup_id: string | null;

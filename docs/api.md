@@ -559,10 +559,19 @@ Reading needs `hotels.read`, changing `hotels.update`; hotels outside the user's
 
 | Method | Path | Permission | Notes |
 | --- | --- | --- | --- |
-| GET | `/hotels/:hotelId/welcome` | `hotels.read` | `WelcomeScreen`: `hotelId`, `settings` (`WelcomeScreenSettings`, the defaults until first saved), `assets` (the library files the settings name, by id: `name`, `kind`, `url`, `thumbnailUrl`), `updatedBy`, `updatedAt` |
+| GET | `/hotels/:hotelId/welcome` | `hotels.read` | `WelcomeScreen`: `hotelId`, `settings` (`WelcomeScreenSettings`, the defaults until first saved), `assets` (the library files the settings name, by id: `name`, `kind`, `url`, `thumbnailUrl`), `updatedBy`, `updatedAt`, `webPageKey` (the web welcome page key, or null) |
 | PUT | `/hotels/:hotelId/welcome` | `hotels.update` | Body: the whole `WelcomeScreenSettings`. 422 when a file is missing or of the wrong kind. Pushes `configChanged` to the hotel's TVs |
+| POST/DELETE | `/hotels/:hotelId/welcome/web-page` | `hotels.update` | Creates or renews (POST) or switches off (DELETE) the hotel's web welcome page link: `{ key }` (null after DELETE). Renewing stops the old link at once |
 | GET | `/welcome/weather?latitude=&longitude=&unit=` | `hotels.read` | `WeatherReport` for a place, for the preview. 503 `WEATHER_UNAVAILABLE` when Open-Meteo cannot be reached |
 | GET | `/welcome/geocode?q=&language=` | `hotels.update` | Up to 8 places matching a name (`name`, `label`, `latitude`, `longitude`, `timezone`), from Open-Meteo geocoding |
+
+**Web welcome page** (outside `/api/v1`, no sign-in): `GET /tv/:key` shows the welcome screen as a
+view-only web page for Samsung and LG hotel TVs that open a web page at power-on instead of running
+the launcher. `?room=101` adds that room's checked-in guest (name, language) when the screen shows
+names; `?lang=de` picks a language. It shows the photo (whole, over a blurred copy), logo, the
+welcome or seasonal message, clock, weather, Wi-Fi with its QR code, meal hours, check-out time and
+the reception phone, and reloads itself every 5 minutes while the server answers. Plain ES5 and CSS
+for older TV browsers. 404 for an unknown, renewed or switched-off key, or an inactive hotel.
 
 `WelcomeScreenSettings`, each part with its own switch:
 
