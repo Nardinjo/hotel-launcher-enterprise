@@ -105,12 +105,17 @@ export interface DeviceOta {
   build: { id: string; versionCode: number; versionName: string; sha256: string; sizeBytes: number; downloadPath: string };
   windowStart: string;
   windowEnd: string;
+  /**
+   * Picked for this one TV with "Install now": install at once, even outside the window or while
+   * the TV is in use, and ask on the TV when it cannot install silently.
+   */
+  immediate: boolean;
 }
 
-/** POST /device/ota/report body. */
+/** POST /device/ota/report body. "waiting" carries why the TV has not started yet. */
 export interface DeviceOtaReport {
   campaignId: string;
-  state: Exclude<OtaDeviceState, 'waiting'>;
+  state: OtaDeviceState;
   error?: string | null;
 }
 

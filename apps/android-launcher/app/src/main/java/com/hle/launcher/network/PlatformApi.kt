@@ -409,6 +409,8 @@ data class DeviceConfig(
         /** Hotel-local "HH:MM"; equal start and end means any time. */
         val windowStart: String,
         val windowEnd: String,
+        /** Picked for this TV with "Install now": ignore the window and the guest, ask on the TV if nothing is silent. */
+        val immediate: Boolean = false,
     )
 
     @Serializable

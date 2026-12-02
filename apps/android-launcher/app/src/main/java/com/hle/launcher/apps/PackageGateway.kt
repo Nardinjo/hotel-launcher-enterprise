@@ -47,11 +47,17 @@ class PackageGateway(context: Context, private val localAdb: LocalAdb) {
         InstallRoute.DEVICE_OWNER, InstallRoute.SELF_UPDATE -> sessionInstall(apk, packageName)
     }
 
-    private suspend fun sessionInstall(apk: File, packageName: String): PackageResult {
+    /**
+     * Installs with Android's own Install screen on the TV, for when nothing silent works. Someone
+     * presses Install with the remote; the TV may first ask to allow Hotel Launcher to install apps.
+     */
+    suspend fun installWithPrompt(apk: File, packageName: String): PackageResult = sessionInstall(apk, packageName, prompt = true)
+
+    private suspend fun sessionInstall(apk: File, packageName: String, prompt: Boolean = false): PackageResult {
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(packageName)
             setSize(apk.length())
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            if (!prompt && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val sessionId = withContext(Dispatchers.IO) {
             val id = installer.createSession(params)
@@ -70,7 +76,7 @@ class PackageGateway(context: Context, private val localAdb: LocalAdb) {
             }
             id
         }
-        return await { sender -> installer.openSession(sessionId).use { it.commit(sender) } }
+        return await(prompt) { sender -> installer.openSession(sessionId).use { it.commit(sender) } }
             .also { if (!it.ok) runCatching { installer.abandonSession(sessionId) } }
     }
 
@@ -78,12 +84,12 @@ class PackageGateway(context: Context, private val localAdb: LocalAdb) {
     suspend fun uninstall(packageName: String, route: InstallRoute): PackageResult =
         if (route == InstallRoute.LOCAL_ADB) localAdb.uninstall(packageName) else await { sender -> installer.uninstall(packageName, sender) }
 
-    private suspend fun await(start: (android.content.IntentSender) -> Unit): PackageResult {
+    private suspend fun await(prompt: Boolean = false, start: (android.content.IntentSender) -> Unit): PackageResult {
         val token = nextToken.incrementAndGet()
         val result = CompletableDeferred<PackageResult>()
         pending[token] = result
         try {
-            val intent = Intent(app, PackageResultReceiver::class.java).setPackage(app.packageName).putExtra(EXTRA_TOKEN, token)
+            val intent = Intent(app, PackageResultReceiver::class.java).setPackage(app.packageName).putExtra(EXTRA_TOKEN, token).putExtra(EXTRA_PROMPT, prompt)
             // The system adds the status extras, so the intent must be mutable on Android 12+.
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
             start(PendingIntent.getBroadcast(app, token, intent, flags).intentSender)
@@ -95,6 +101,7 @@ class PackageGateway(context: Context, private val localAdb: LocalAdb) {
 
     internal companion object {
         const val EXTRA_TOKEN = "com.hle.launcher.apps.TOKEN"
+        const val EXTRA_PROMPT = "com.hle.launcher.apps.PROMPT"
         const val RESULT_TIMEOUT_MS = 5 * 60_000L
         private val nextToken = AtomicInteger()
         private val pending = ConcurrentHashMap<Int, CompletableDeferred<PackageResult>>()
@@ -109,7 +116,16 @@ class PackageGateway(context: Context, private val localAdb: LocalAdb) {
 class PackageResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val token = intent.getIntExtra(PackageGateway.EXTRA_TOKEN, -1)
-        val result = when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION && intent.getBooleanExtra(PackageGateway.EXTRA_PROMPT, false)) {
+            // Show Android's Install screen; the final result comes to this receiver again.
+            @Suppress("DEPRECATION")
+            val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+            val shown = confirm != null && runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+            if (!shown) PackageGateway.deliver(token, PackageResult(false, "The TV did not show its Install screen"))
+            return
+        }
+        val result = when (status) {
             PackageInstaller.STATUS_SUCCESS -> PackageResult(true, null)
             // Android wants the guest to confirm. Never shown on a hotel TV.
             PackageInstaller.STATUS_PENDING_USER_ACTION -> PackageResult(false, AppPlan.NEEDS_SETUP_MESSAGE)

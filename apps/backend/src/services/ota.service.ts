@@ -31,6 +31,7 @@ import { Errors } from '../utils/errors.js';
 import { nowIso, parseJson, toIso, toIsoRequired } from '../utils/time.js';
 import { APK_UPLOAD_DIR, appStorage } from './app-storage.js';
 import { auditService } from './audit.service.js';
+import { commandService } from './command.service.js';
 import { ALL_HOTELS, canAccessHotel, type HotelScope } from './hotel-scope.js';
 import { systemContext, type RequestContext } from './request-context.js';
 import type { Actor } from './user.service.js';
@@ -416,6 +417,15 @@ export class OtaService {
       }, trx);
     });
     eventBus.emit('device.config_changed', { deviceId });
+    // Launchers up to 1.3.2 install only while their home screen shows: bring it up now. It closes
+    // whatever is on screen, which is what "Install now" asks for.
+    if (device.status !== 'offline') {
+      try {
+        await commandService.create(actor, { type: 'go_home', target: { deviceIds: [deviceId] }, payload: {}, ttlMinutes: 10 });
+      } catch (err) {
+        logger.warn({ err, deviceId }, 'Could not show the home screen for an install');
+      }
+    }
     return this.getCampaign(actor.hotelScope, id);
   }
 
@@ -444,7 +454,7 @@ export class OtaService {
         launcherVersion: r.launcher_version,
         launcherVersionCode: r.launcher_version_code === null ? null : Number(r.launcher_version_code),
         state: s,
-        error: s === 'failed' || s === 'needs_device_owner' ? r.error : null,
+        error: s === 'failed' || s === 'needs_device_owner' || s === 'waiting' ? r.error : null,
         updatedAt: toIso(r.state_updated_at),
       }));
   }
@@ -476,6 +486,7 @@ export class OtaService {
       },
       windowStart: c.window_start,
       windowEnd: c.window_end,
+      immediate: !!c.device_id,
     };
   }
 

@@ -15,12 +15,12 @@ function stateText(state: OtaDeviceState, online: boolean): string {
   switch (state) {
     case 'waiting':
       return online
-        ? 'Sent to the TV. It installs as soon as its home screen is showing (it waits while a guest is in another app).'
+        ? 'Sent to the TV. It should start downloading within a minute. If it stays here, the TV has not answered yet: check that it is switched on.'
         : 'The TV is offline. It installs this version as soon as it connects again.';
     case 'downloading':
       return 'The TV is downloading the update.';
     case 'installing':
-      return 'The TV is installing the update. It restarts Hotel Launcher by itself.';
+      return 'The TV is installing the update. It restarts Hotel Launcher by itself. If the TV shows an Install screen, press Install with the remote.';
     case 'updated':
       return 'Installed.';
     case 'failed':
@@ -49,7 +49,7 @@ function PickStatus({ device, campaign }: { device: Device; campaign: OtaCampaig
         <OtaDeviceChip state={state} />
       </Stack>
       <Typography variant="body2">{stateText(state, device.status !== 'offline')}</Typography>
-      {mine?.error && state !== 'updated' && <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>{mine.error}</Typography>}
+      {mine?.error && state !== 'updated' && <Typography variant="body2" sx={{ display: 'block', mt: 0.5, fontWeight: 600 }}>The TV says: {mine.error}</Typography>}
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
         Sent {formatRelative(campaign.startedAt ?? campaign.createdAt)} · <Link component={RouterLink} to={`/ota/campaigns/${campaign.id}`}>Details</Link>
       </Typography>
@@ -109,7 +109,7 @@ export function InstallBuildBox({ device }: { device: Device }) {
         )}
         {error && <Alert severity="error">{error}</Alert>}
         <Typography variant="caption" color="text.secondary">
-          Only this TV gets it, at any time of day. An online TV installs right away; an offline one when it connects again. Android cannot go back to an older version, so only newer builds are listed.
+          Only this TV gets it, at any time of day. An online TV goes to its home screen and installs right away, even if a guest is using it; an offline one installs when it connects again. If the TV cannot install by itself, it shows an Install screen to press on the remote. Android cannot go back to an older version, so only newer builds are listed.
         </Typography>
       </Stack>
     </Box>
